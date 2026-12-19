@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { LayoutDashboard, Building2, BarChart3, Settings, HelpCircle, Sparkles, LogIn, LogOut, ShieldAlert, Printer, UserCog, Compass, FlaskConical, Menu, X } from 'lucide-react';
 import { signOutAdmin } from '@/lib/adminAuth';
-import { useAccount, canEnterDevConsole } from '@/lib/account';
+import { useAccount, canEnterDevConsole, canSeeInternalRegions } from '@/lib/account';
 import { useDemoToast } from '@/components/DemoBadge';
 import { useT } from '@/lib/i18n/I18nProvider';
 import { ADMIN_DEMO_PATHS, adminDemoHref, useAdminDemo } from '@/lib/adminDemo';
@@ -14,6 +14,10 @@ import { ADMIN_DEMO_PATHS, adminDemoHref, useAdminDemo } from '@/lib/adminDemo';
 // 경주 관제의 메뉴에 서 있으면 첫인상이 서울이 된다. 화면 자체는 /admin/engine-validation 으로 그대로
 // 열린다(질의응답용 · 대시보드 맨 아래 링크). 심사가 끝나면 이 집합에서 빼기만 하면 메뉴로 돌아온다.
 const HIDDEN_FROM_MENU = new Set<string>(['/admin/engine-validation']);
+
+// 서울 데이터를 보여 주는 화면 — developer 전용(2026-10-31 사용자 결정 1). admin(외부 기관 관제 · 공용 심사 계정)에게는
+// 심사 기간이 끝나 HIDDEN_FROM_MENU 에서 빠져도 메뉴에 서지 않는다. 서버도 같은 화면의 API 를 admin 에게 403 으로 닫는다.
+const INTERNAL_REGION_ONLY = new Set<string>(['/admin/engine-validation']);
 
 // 관제 데모(`?demo=1`, lib/adminDemo.ts): 메뉴는 데모로 열리는 화면(ADMIN_DEMO_PATHS)으로 **데모를 유지한 채**
 // 이동하고, 데모가 없는 화면만 토스트를 띄운다 — 세션이 없어 로그인 게이트로 튕기면 심사위원에게는 '고장' 으로 읽힌다.
@@ -46,7 +50,7 @@ export function AdminSidebar({ demo: demoProp = false }: { demo?: boolean } = {}
     // 서울 실시간 파이프라인 상태 + 혼잡 추정기를 서울 실측과 대조한 성적표(SEOUL_TESTBED_PLAN §6 S6 —
     // 옛 이름 '엔진 검증'). 표본이 없어도 들어가서 수집 상태를 확인할 수 있어야 하므로 조건 없이 보인다
     // (심사 기간에만 위 HIDDEN_FROM_MENU 가 감춘다).
-    { name: '엔진 검증', path: '/admin/engine-validation', icon: FlaskConical }, // 재심사(11-12) — 심사 당시 이름. 10-31 S6 이름은 '실시간 데이터 리허설'
+    { name: '실시간 데이터 리허설', path: '/admin/engine-validation', icon: FlaskConical },
     { name: '문의 관리', path: '/admin/support', icon: HelpCircle },
     { name: '시스템 설정', path: '/admin/settings', icon: Settings },
     // 개발자 콘솔은 팀 전용이라 developer 에게만 보인다 — 관제 화면(정부기관 관계자)에는
@@ -56,7 +60,8 @@ export function AdminSidebar({ demo: demoProp = false }: { demo?: boolean } = {}
     ...(canEnterDevConsole(account) && process.env.NODE_ENV !== 'production'
       ? [{ name: '개발자 콘솔', path: '/dev', icon: UserCog }]
       : []),
-  ].filter((item) => !HIDDEN_FROM_MENU.has(item.path));
+  ].filter((item) => !HIDDEN_FROM_MENU.has(item.path))
+    .filter((item) => !INTERNAL_REGION_ONLY.has(item.path) || canSeeInternalRegions(account));
 
   // 휴대폰 폭(lg 미만)에서 여는 메뉴 서랍. 연 경로를 기억해 두고 그 경로에 있는 동안만 열려 있다 —
   // 서랍 안 링크로 다른 화면에 가면 저절로 닫힌다(경로 변화를 이펙트로 쫓아 setState 하지 않는다).

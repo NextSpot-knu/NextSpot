@@ -1364,15 +1364,26 @@ def test_admin_impact_invalid_since_422(client):
 
 
 def test_admin_impact_aggregation(client):
-    # 수락 추천 3건: 실측(original_wait_time) 1건 + 레거시 근사(incentive_relief×15분) 1건 + 데이터 없음 1건
+    # 재배치 3건(수락 · 원본 ≠ 목적지 · 도착 확인 — 2026-10-31 정의):
+    # 실측(original_wait_time) 1건 + 레거시 근사(incentive_relief×15분) 1건 + 데이터 없음 1건
     accepted_rows = [
-        {"created_at": "2026-07-09T01:00:00+00:00",
+        {"id": "r-1", "accepted": True, "original_facility_id": "f-hot", "recommended_facility_id": "f-alt-1",
+         "created_at": "2026-07-09T01:00:00+00:00",
          "score_breakdown": {"original_wait_time": 20.0, "wait_time": 5.0}},   # 절감 15.0분(실측)
-        {"created_at": "2026-07-09T02:00:00+00:00",
+        {"id": "r-2", "accepted": True, "original_facility_id": "f-hot", "recommended_facility_id": "f-alt-2",
+         "created_at": "2026-07-09T02:00:00+00:00",
          "score_breakdown": {"incentive_relief": 0.4, "wait_time": 3.0}},      # 절감 0.4×15=6.0분(근사)
-        {"created_at": "2026-07-09T03:00:00+00:00", "score_breakdown": {}},    # 절감 산정 불가 — 건수만 집계
+        {"id": "r-3", "accepted": True, "original_facility_id": "f-hot", "recommended_facility_id": "f-alt-3",
+         "created_at": "2026-07-09T03:00:00+00:00", "score_breakdown": {}},    # 절감 산정 불가 — 건수만 집계
     ]
-    with patch("app.routers.admin.supabase_admin", new=FakeSupabase({"recommendations": accepted_rows})):
+    arrivals = [
+        {"recommendation_id": rid, "created_at": "2026-07-09T04:00:00+00:00",
+         "arrival_confirmed_at": "2026-07-09T04:00:00+00:00"}
+        for rid in ("r-1", "r-2", "r-3")
+    ]
+    with patch("app.routers.admin.supabase_admin", new=FakeSupabase(
+        {"recommendations": accepted_rows, "recommendation_outcomes": arrivals}
+    )):
         res = client.get("/api/v1/admin/impact?since=2026-07-09T00:00:00Z", headers=_admin_headers())
 
     assert res.status_code == 200
@@ -1428,7 +1439,7 @@ class FilteringFakeTable:
     def execute(self):
         rows = list(self._data)
         for column, value in self._eq:
-            rows = [r for r in rows if r.get(column) == value]
+            rows = [r for r in rows if r.get(column, "gyeongju" if column == "region" else None) == value]  # S3: region 칸이 없는 픽스처 행은 컬럼 기본값 'gyeongju'
         for column, value in self._neq:
             rows = [r for r in rows if r.get(column, "spot") != value]
         for column, value in self._gte:
@@ -1461,22 +1472,30 @@ def test_admin_metrics_excludes_browse_from_acceptance_denominator(client):
 def test_admin_impact_filters_accepted_and_since(client):
     # 필터 회귀 방지: /impact 의 .eq("accepted",True)·.gte("created_at",since) 가 실제로 동작해
     # accepted=False 행과 since 이전 행이 집계에서 제외되는지 검증한다.
+    # 네 행 모두 '원본 ≠ 목적지 · 도착 확인' 을 갖춰, 필터가 빠지면 재배치로 잘못 세이게 해 둔다.
+    def _moved(rid, accepted, created_at, breakdown):
+        return {"id": rid, "accepted": accepted, "original_facility_id": "f-hot",
+                "recommended_facility_id": f"f-alt-{rid}", "created_at": created_at,
+                "score_breakdown": breakdown}
+
     rows = [
         # 포함(실측): accepted & since 이후 → 절감 15.0분
-        {"accepted": True, "created_at": "2026-07-09T01:00:00+00:00",
-         "score_breakdown": {"original_wait_time": 20.0, "wait_time": 5.0}},
+        _moved("r-1", True, "2026-07-09T01:00:00+00:00", {"original_wait_time": 20.0, "wait_time": 5.0}),
         # 포함(근사): accepted & since 이후 → 0.4×15=6.0분
-        {"accepted": True, "created_at": "2026-07-09T02:00:00+00:00",
-         "score_breakdown": {"incentive_relief": 0.4, "wait_time": 3.0}},
+        _moved("r-2", True, "2026-07-09T02:00:00+00:00", {"incentive_relief": 0.4, "wait_time": 3.0}),
         # 제외: accepted=False(미수락 추천) — 큰 값이라 잘못 포함되면 즉시 드러난다.
-        {"accepted": False, "created_at": "2026-07-09T04:00:00+00:00",
-         "score_breakdown": {"original_wait_time": 99.0, "wait_time": 1.0}},
+        _moved("r-3", False, "2026-07-09T04:00:00+00:00", {"original_wait_time": 99.0, "wait_time": 1.0}),
         # 제외: since 이전(윈도우 밖) — 역시 큰 값으로 회귀를 노출한다.
-        {"accepted": True, "created_at": "2026-07-08T23:00:00+00:00",
-         "score_breakdown": {"original_wait_time": 88.0, "wait_time": 1.0}},
+        _moved("r-4", True, "2026-07-08T23:00:00+00:00", {"original_wait_time": 88.0, "wait_time": 1.0}),
+    ]
+    # 결과 행도 같은 창(created_at ≥ since)으로 읽힌다 — 결과는 추천 뒤에 생기므로 모두 창 안이다.
+    arrivals = [
+        {"recommendation_id": rid, "created_at": "2026-07-09T05:00:00+00:00",
+         "arrival_confirmed_at": "2026-07-09T05:00:00+00:00"}
+        for rid in ("r-1", "r-2", "r-3", "r-4")
     ]
     with patch("app.routers.admin.supabase_admin",
-               new=FilteringFakeSupabase({"recommendations": rows})):
+               new=FilteringFakeSupabase({"recommendations": rows, "recommendation_outcomes": arrivals})):
         res = client.get("/api/v1/admin/impact?since=2026-07-09T00:00:00Z", headers=_admin_headers())
 
     assert res.status_code == 200
@@ -1891,6 +1910,16 @@ _CONGESTION_URL = "/api/v1/reports/congestion"
 _CONGESTION_BODY = {"facility_id": "f-1", "level": "혼잡"}
 
 
+class _NoWriteSupabase:
+    """게스트 거부는 DB 를 건드리기 전에 끝나야 한다 — 어떤 표·RPC 든 열면 실패."""
+
+    def table(self, name):
+        raise AssertionError(f"게스트 제보가 {name} 표에 닿았다")
+
+    def rpc(self, name, _params):
+        raise AssertionError(f"게스트 제보가 {name} RPC 를 불렀다")
+
+
 def _as_user(user_id: str, *, anonymous: bool = False) -> None:
     app.dependency_overrides[get_current_user] = lambda: {
         "id": user_id,
@@ -1927,15 +1956,23 @@ def report_client():
         app.dependency_overrides.pop(get_current_user, None)
 
 
-def test_report_congestion_guest_is_recorded_and_still_one_account_per_ip(report_client):
-    # 2026-11-12 재심사 — 게스트 제보를 다시 받는다(REJUDGE_REVERT A5). 재심사 뒤 get_registered_user 로
-    # 되돌릴 때 이 테스트도 403 기대로 함께 되돌린다.
-    c = report_client
+@pytest.mark.parametrize("path, body", [
+    (_CONGESTION_URL, _CONGESTION_BODY),
+    ("/api/v1/reports/availability", {"facility_id": "f-1", "status": "closed"}),
+])
+def test_reports_reject_guest_session_before_touching_db(path, body):
+    from app.core import authz
+
     _as_user("guest-1", anonymous=True)
-    assert c.post(_CONGESTION_URL, json=_CONGESTION_BODY, headers={"x-forwarded-for": _IP_A}).status_code == 200
-    # 같은 IP 의 두 번째 게스트 — IP·시설당 한 계정(30분)이 남은 방어다.
-    _as_user("guest-2", anonymous=True)
-    assert c.post(_CONGESTION_URL, json=_CONGESTION_BODY, headers={"x-forwarded-for": _IP_A}).status_code == 429
+    try:
+        with TestClient(app) as c, patch("app.routers.reports.supabase_admin", new=_NoWriteSupabase()):
+            res = c.post(path, json=body)
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+    assert res.status_code == 403
+    assert "게스트" in res.json()["detail"]
+    # 프로필(users 표) 조회도 하지 않는다 — 조회 장애가 게스트 거부를 503 으로 바꾸지 않게.
+    authz._load_profile.assert_not_awaited()
 
 
 def test_report_congestion_one_account_per_ip_for_the_whole_corroboration_window(report_client):
