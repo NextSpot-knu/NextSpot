@@ -269,8 +269,8 @@ const estimateView = stripComments(read('lib/adminEstimateView.ts'));
   assert.match(read('app/admin/dashboard/page.tsx'), /if \(demo\) return <AdminDemoDashboard \/>;/, '데모 진입점이 바뀌었다');
   const demo = stripComments(read('components/admin/DemoDashboard.tsx'));
   assert.match(demo, /<DashboardCharts distribution=\{distribution\} mode="demo" \/>/, '데모 화면의 시나리오 차트가 바뀌었다');
-  // 'AI 브리핑 · Solar' 배지는 LLM 이 실제로 쓴 브리핑에만.
-  assert.match(page, /briefing\.llmStatus === 'llm' && \(/, "꺼진 브리핑에도 'AI 브리핑 · Solar' 배지가 붙는다");
+  // 'AI 브리핑' 배지는 LLM 이 실제로 쓴 브리핑에만.
+  assert.match(page, /briefing\.llmStatus === 'llm' && \(/, "꺼진 브리핑에도 'AI 브리핑' 배지가 붙는다");
   // 이상 알림이 없을 때 '안정적으로 운영 중' 같은 판단을 말하지 않는다.
   assert.doesNotMatch(page, /안정적으로 운영 중|이내로 유지/, '이상 알림 목록이 판단 문장을 말한다');
 }

@@ -602,7 +602,7 @@ async function fetchTrend(): Promise<TrendSlice> {
 // 오늘의 브리핑(P0-2) 슬라이스 — 서버(briefing_service)가 대시보드 집계를 Solar 로 프로즈화.
 // KPI 타일 렌더를 막지 않는 후행 fetch 이며, null(스킵/폐기/장애/미기동)이면 카드 자체를 렌더하지
 // 않는다(무해 폴백). 디버그 배지 이벤트는 getDashboardBriefing 이 중앙 발행한다(api-client 관례).
-// llmStatus 를 함께 들고 간다 — 'AI 브리핑 · Solar' 배지는 LLM 이 실제로 쓴 문장(llmStatus='llm')에만 단다.
+// llmStatus 를 함께 들고 간다 — 'AI 브리핑' 배지는 LLM 이 실제로 쓴 문장(llmStatus='llm')에만 단다.
 async function fetchBriefing(): Promise<{ text: string; llmStatus: string } | null> {
   try {
     const res = await getDashboardBriefing();
@@ -950,7 +950,7 @@ function DashboardPage() {
 
           {/* 오늘의 브리핑(P0-2) — 서버 집계 사실만 프로즈화한 문장(게이트 통과분).
               briefing 이 null(로딩/스킵/폐기/장애/키 미설정)이면 카드 자체를 렌더하지 않는다.
-              'AI 브리핑 · Solar' 배지는 LLM 이 실제로 쓴 문장(llmStatus='llm')에만 단다 — 꺼진 브리핑에 붙이지 않는다. */}
+              'AI 브리핑' 배지는 LLM 이 실제로 쓴 문장(llmStatus='llm')에만 단다 — 꺼진 브리핑에 붙이지 않는다. */}
           {briefing && (
             <div className="bg-hanok-panel p-5 rounded-2xl border border-gold/30 shadow-sm flex items-start gap-3">
               <div className="p-2.5 bg-gold/10 rounded-xl text-gold-deep flex-shrink-0">
@@ -961,7 +961,7 @@ function DashboardPage() {
                   <span className="text-sm font-bold text-hanok-ink">오늘의 브리핑</span>
                   {briefing.llmStatus === 'llm' && (
                     <span className="px-2 py-0.5 text-[10px] font-semibold text-gold-deep border border-gold/30 rounded-full bg-gold/5">
-                      AI 브리핑 · Solar
+                      AI 브리핑
                     </span>
                   )}
                 </div>

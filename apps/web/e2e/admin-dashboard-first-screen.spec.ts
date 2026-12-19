@@ -335,8 +335,8 @@ test('1536×730 — 수락률 타일은 결정 기준 비율과 표본 수를 �
   const kpis = page.locator('#dashboard-kpis');
   await expect(kpis.getByText('25.0%', { exact: true })).toBeVisible();
   await expect(kpis.getByText('결정 12건 중 3건 수락(거절 9건)', { exact: true })).toBeVisible();
-  // 오늘의 브리핑은 LLM 이 쓴 문장일 때만 'AI 브리핑 · Solar' 배지를 단다(이 스텁은 llmStatus='llm').
-  await expect(page.getByText('AI 브리핑 · Solar', { exact: true })).toBeVisible();
+  // 오늘의 브리핑은 LLM 이 쓴 문장일 때만 'AI 브리핑' 배지를 단다(이 스텁은 llmStatus='llm').
+  await expect(page.getByText('AI 브리핑', { exact: true })).toBeVisible();
 });
 
 test('1536×730 — 추천 수락 결과는 도착이 확인된 재배치와 나머지 수락을 나눠 적는다', async ({ page }) => {
