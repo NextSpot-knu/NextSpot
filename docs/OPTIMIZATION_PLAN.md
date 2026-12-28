@@ -248,5 +248,5 @@ DB 항목은 마이그레이션 파일과 쿼리만 보고 판단했다. 운영 
 | 다. 웹 관광객 | 3 · 9 · 10 · 12 · 13 · 21 · 결정 다 | `layout` · `main` · `recommend` · `saved` · 첫 화면 · `sw.js` · `vercel.json` · `oauthFlow` | 진행 중 | |
 | 라. 웹 관제 | 1 · 8 · 20 · 결정 가·나 | `app/admin/*` · `app/dev` · `app/merchant` · `components/admin` | 진행 중 | |
 | 마. 모바일 | 19 중 앱 · 결정 라·바 | `apps/mobile` | 진행 중 | |
-| 바. 작은 것 | 결정 사·자 | `ingest.yml` · `SYSTEM_MAP` | 진행 중(메인) | |
+| 바. 작은 것 | 결정 사·자 | `ingest.yml` · `SYSTEM_MAP` | 끝(실제 야간 실행은 main 반영 뒤에만 확인됨) | 이 줄을 넣은 커밋 |
 | 사. 정리 | 19 중 웹·API · 결정 마 | 앞 묶음이 커밋된 뒤 | 대기 | |

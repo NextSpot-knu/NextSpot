@@ -57,9 +57,9 @@ jobs:
   ingest:
     name: ingest (TourAPI → facilities)
     runs-on: ubuntu-latest
-    # 25분 = 준비(~2분) + TourAPI 스텝 상한 15분 + 경주 음식점 스텝 상한 5분 + 여유.
+    # 35분 = 준비(~2분) + TourAPI 스텝 상한 15분 + 경주 음식점 스텝 상한 5분 + TourAPI 가 실패해도 도는 카카오·LOCALDATA + 여유.
     # 잡 timeout 에 걸리면 결과가 cancelled 라 실패 요약·retry 가 돌지 않으므로 스텝 상한 합보다 크게 둔다.
-    timeout-minutes: 25
+    timeout-minutes: 35
     # retry 잡이 읽는다 — 75(목록 호출 일시 오류, 상세 조회·DB 쓰기 전)일 때만 새 러너로 다시 돈다.
     outputs:
       tourapi_exit_code: ${{ steps.tourapi.outputs.exit_code }}
@@ -95,7 +95,7 @@ jobs:
 
       # --details: POI 당 상세(운영시간·배리어프리·개요) 호출 추가 — 상세 4콜/장소 × ~90곳 ≈ 360콜(일 쿼터 내).
       # --radius 3000: 2026-07-17 확장(황리단길 도보 회랑) — 기본 2000 으로 두면 일배치가 확장분 상세를 안 돈다.
-      # 스텝 timeout — 잡 timeout(25분)에 걸리면 결과가 cancelled 라 실패 요약이 남지 않는다.
+      # 스텝 timeout — 잡 timeout(35분)에 걸리면 결과가 cancelled 라 실패 요약이 남지 않는다.
       # 정상 소요는 2~3분이다. 상세 조회 중 망이 끊겨 건별 10초 타임아웃이 쌓여도 failure 로 끝나게 한다
       # (시간 초과는 종료 코드가 없어 75 가 아니다 — 상세 조회 도중이라 자동 재시도하지 않는다).
       # 종료 코드를 step output 으로 남긴다: 0 성공 · 75 목록 호출 일시 오류(재시도 대상) · 그 밖 실패.
@@ -120,8 +120,9 @@ jobs:
 
       # TourAPI가 놓치는 실제 카페·식당을 Kakao 장소 ID·주소·좌표 묶음으로 보완한다.
       # 별도 스키마 변경 없이 features.kakao_place_id로 재실행 중복을 막는다.
+      # !cancelled() — TourAPI 적재가 실패한 밤에도 돈다(독립 데이터원).
       - name: Discover relevant Kakao cafes and restaurants
-        if: ${{ env.KAKAO_REST_API_KEY_CONFIGURED != '' && vars.KAKAO_PLACE_DISCOVERY_ENABLED == 'true' }}
+        if: ${{ !cancelled() && env.KAKAO_REST_API_KEY_CONFIGURED != '' && vars.KAKAO_PLACE_DISCOVERY_ENABLED == 'true' }}
         run: python scripts/ingest_kakao_places.py --apply --report ../../scratch/kakao_places.json
         env:
           KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
@@ -157,8 +158,9 @@ jobs:
 
       # TourAPI와 독립된 공공 인허가 변경분 동기화. 최초/7일 초과 공백은 스크립트가
       # fail-closed하며 baseline 재수집을 요구한다.
+      # !cancelled() — TourAPI 가 실패한 밤마다 건너뛰면 그 7일 공백이 쌓인다.
       - name: Sync LOCALDATA restaurant licenses
-        if: ${{ env.LOCALDATA_AUTH_KEY_CONFIGURED != '' }}
+        if: ${{ !cancelled() && env.LOCALDATA_AUTH_KEY_CONFIGURED != '' }}
         run: python scripts/ingest_localdata.py delta --apply --report ../../scratch/localdata_delta.json
         env:
           LOCALDATA_AUTH_KEY: ${{ secrets.LOCALDATA_AUTH_KEY }}

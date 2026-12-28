@@ -728,6 +728,7 @@ Supabase 시크릿(`SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY`)도 `BACKEND_HEAL
 `ingest_tourapi.py` · `ingest_localdata.py` · `ingest_kakao_places.py` · `ingest_tourism_insights.py`
 `train.py --dry-run` (후보 평가만, 등록 없음) · `recommendation_quality.py`
 `reconcile_kakao_coordinates.py` · `tag_cuisines.py` · `translate_overviews.py`
+`evaluate_tourism_demand.py [--forecast-date YYYY-MM-DD]` — 관광공사 집중률 예측이 추천 상위 3곳을 얼마나 바꾸는지 잰다(운영 DB 읽기 전용, 추천 정확도는 재지 않음)
 
 `crowd_dispersion_replay.py` — 서울 S4 **분산 결정 재생**(오프라인 · DB·네트워크 없음). `sql` 은 읽기 전용 반출 SELECT 를 인쇄하고
 (사람이 SQL Editor 에서 실행 → CSV), `run` 은 그 CSV 를 운영 정규화 사슬(`parse_citydata` → `snapshot_row` → `reading_from_snapshot`)로
