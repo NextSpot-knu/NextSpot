@@ -245,8 +245,8 @@ DB 항목은 마이그레이션 파일과 쿼리만 보고 판단했다. 운영 
 |---|---|---|---|---|
 | 가. API 추천 | 2 · 5 · 16 중 종류별 추천 · 17 중 입력 | `routers/{recommendations,courses,preferences,reports}` · `preference_vector_service` · `coupon_service` · `facility_cache` | 끝(게이트·검토 통과) | `984346e` |
 | 나. API 신호·배치 | 4 · 6 · 7 · 11 · 14 · 15 · 16 나머지 · 17 중 호출 · 18 · 22 | `area_demand*` · 날씨·카카오·화장실·주차·축제 서비스 · `impact` · 추정 두 서비스 · `scripts/{train,ingest_tourapi}` · 새 마이그레이션 | 끝(게이트·검토 통과). **11번은 못 했다**(아래) | `perf(api)` 12-28 |
-| 다. 웹 관광객 | 3 · 9 · 10 · 12 · 13 · 21 · 결정 다 | `layout` · `main` · `recommend` · `saved` · 첫 화면 · `sw.js` · `vercel.json` · `oauthFlow` | 진행 중 | |
-| 라. 웹 관제 | 1 · 8 · 20 · 결정 가·나 | `app/admin/*` · `app/dev` · `app/merchant` · `components/admin` | 고침, 검토 중 | |
+| 다. 웹 관광객 | 3 · 9 · 10 · 12 · 13 · 21 · 결정 다 | `layout` · `main` · `recommend` · `saved` · 첫 화면 · `sw.js` · `vercel.json` · `oauthFlow` | 커밋함, **독립 검토 남음** | `ad20c03` |
+| 라. 웹 관제 | 1 · 8 · 20 · 결정 가·나 | `app/admin/*` · `app/dev` · `app/merchant` · `components/admin` | 커밋함, **독립 검토 남음** | `8dfdf5b` |
 | 마. 모바일 | 19 중 앱 · 결정 라·바 | `apps/mobile` | 끝(게이트·검토 통과, 기기 확인은 사람) | `2804cc2` |
 | 바. 작은 것 | 결정 사·자 | `ingest.yml` · `SYSTEM_MAP` | 끝(실제 야간 실행은 main 반영 뒤에만 확인됨) | 이 줄을 넣은 커밋 |
 | 사. 정리 | 19 중 웹·API · 결정 마 | 앞 묶음이 커밋된 뒤 | 대기 | |
@@ -262,3 +262,11 @@ DB 항목은 마이그레이션 파일과 쿼리만 보고 판단했다. 운영 
   축제 시간 조회가 한 번 실패하면 24시간 동안 종일 축제로 본다(`event_boost.py`).
 - **사용자가 정할 것**: "오늘 방문한 곳 제외"가 실제로는 지금까지 방문한 곳 전부를 뺀다(웹·앱 같음). 날짜로 거를지 문구를 바꿀지.
 - 기기에서 볼 것(모바일): 제외 켜기 → 방문 확인 → 추천이 갱신되고 보던 카드는 남는지.
+
+### 이어서 할 일 (2026-12-28 사용 한도로 멈춤)
+
+1. 웹 두 커밋(다·라)의 독립 검토(Opus, 읽기 전용) → 나온 문제 고치기. 게이트는 통과: lint 오류 0 · typecheck · build · 단위 테스트 138개 중
+   `engineValidation` 1개만 실패(이 PC 의 CRLF 문제). e2e 는 고친 에이전트가 묶음별로 돌렸고 마지막 상태로 전체를 다시 돌리지는 않았다.
+2. 묶음 사(정리): 안 쓰는 웹·API 코드와 i18n 키, `nextspot:llm-debug`. `app/waiting/page.tsx:105` · `apps/mobile/lib/core/apiClient.ts:10` 주석의 `prefetchDemoHotPaths` 언급도.
+3. 마무리: `node .claude/optimize/bundle.mjs`(저장소 루트에서) 결과를 `baseline/bundle.tsv` 와 비교, `shortcut:` 주석 정리, HANDOVER 세션 항목.
+4. 사람이 볼 것: 실제 카카오 키로 `/main` 카드 전화·주소, `/course` 지도, 추천 미니맵 · 통계 리포트 주별 차트 · 이용 현황 기간 전환 · 배포 뒤 `Cache-Control`.
