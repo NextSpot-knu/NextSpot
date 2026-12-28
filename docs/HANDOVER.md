@@ -64,6 +64,8 @@
 
 ## 우선순위
 
+- **진행 중(2026-12-28~) 코드 최적화** — 상태·결정·이어받는 법은 [`OPTIMIZATION_PLAN.md`](./OPTIMIZATION_PLAN.md) 가 정본이다.
+
 0. **(끝 · 2026-12-20) 관광공모전 재심사 대응** — 주최 측이 기존 시상팀의 시상은 확정한 채 재심사를 진행한다고 공지했다(사용자 전달). 우리 상(우수상)은 결과와 무관해 재심사용 운영 브랜치 `rejudge` 를 접는다. 작업 브랜치는 다시 `yunseong` 하나고, `DEMO_SCENARIO`·`JUDGE_QA` 는 기록물로 돌아갔다(UI 문구 대조 대상 아님). 되돌림 2건은 원상 복귀해 yunseong 에 합쳤다(아래 2026-12-20 · [`contest/REJUDGE_REVERT.md`](./contest/REJUDGE_REVERT.md) §6). 남은 것은 "사람 작업 대기" 12-20 ①~④(main 반영 지시 · 운영 설정 · 행동 기록 처리 · `rejudge` 정리).
 1. **실서비스 창업 방향(2026-10-31~) — 지금 초점.** 공모전은 우수상으로 끝났고(11-05 시상), 모두의 창업 **2라운드에 진출했다(12-20 사용자 전달 — 제출물 · 마감 · 협약 의무는 공지로 확인한다)**.
    작업 기준은 '진짜 서비스할 수 있는 앱'이다. 순서는 [`PRODUCT_EVALUATION_PLAN.md`](./PRODUCT_EVALUATION_PLAN.md) §5(진행 §7),
@@ -368,16 +370,6 @@ from checks order by seq;
 - 검증: 운영 `/travel-context/parse` — 키워드로 풀리는 문장 0.32초 `keyword`, 아닌 문장 1.56초 `llm`(걷기 10분·이동 편의·문화). 로컬 게이트는 커밋 본문.
 - 다음·미결: 모델 종료 공지가 오면 `LLM_MODEL` 만 바꾼다(폴백이 조용해 종료돼도 티가 안 난다 — 바꿀 때마다 `llm_status` 확인). 사업지원비로 관광공모전 재심사 웹까지 쓰는 것이 집행 규정에 맞는지는 사용자 확인.
 - 사람 작업: "사람 작업 대기" 11-20 키 이름 옮기기. Upstage 잔액 문의(팀장)는 필요 없어졌다.
-
-## 2026-11-19 — main 을 `rejudge` 로 · PR #13(LLM 호출 제한) 이식 · 리뷰 없는 main 반영 규칙
-
-- 한 일:
-  - 팀 합의로 main 반영은 PR·팀장 리뷰 없이 올리는 사람이 직접 fast-forward(`AGENTS.md`, `e745993` — yunseong 에도 `207efdf`).
-  - 사용자 지시로 main `0747801..e745993`(`rejudge`). yunseong 은 재심사 문제 5가지(관제 KPI·엔진 검증 403·게스트 제보·S3 배포 순서·격리 롤백 위험)로 올리지 않았다.
-  - PR #13(henryseo711) `f4a377d`·`c70cba8` 을 `rejudge` 로 cherry-pick — 비인증·게스트 LLM 경로 IP 리밋(`/travel-context/parse` 분당 30·LLM 5, `/preferences/parse` 20·5) + 전역 일일 LLM 예산 `LLM_DAILY_BUDGET`(기본 2000). 충돌 4곳: `llm_client.py` 머리말(`LLM_ENABLED` 와 예산 둘 다), `search.py`·`rate_limit.py` 는 main 의 `core/client_ip.py` 하나만 쓰게(PR 판의 복제 `client_ip` 삭제), DEPLOY_AND_ENV 는 main 줄에 `LLM_DAILY_BUDGET` 추가, HANDOVER 는 main 판.
-  - `3ae0c1b` 가 놓친 `lib/engineValidation.test.ts` 정적 검사를 '엔진 검증'으로 — 11-19 main 의 `npm run test` 가 이것 하나로 실패하고 있었다.
-- 검증: api ruff · pytest 3280 통과 · web lint 0 error · typecheck · test · build · e2e `journey-loop`·`voice-controls` 12 통과 · check-docs.
-- 다음·미결: Render Manual Deploy(이 커밋들 포함) + `LLM_ENABLED=true` — Upstage 키 유효(사용자 확인), 잔액·월 상한은 팀장 확인 대기. PR #13 은 GitHub 에서 닫아도 된다(이식 끝).
 
 ## 기록 규칙
 

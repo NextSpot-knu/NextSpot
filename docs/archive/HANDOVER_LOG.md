@@ -1,4 +1,14 @@
 # HANDOVER 로그 (2026-06-30 ~ 2026-08-28)
+## 2026-11-19 — main 을 `rejudge` 로 · PR #13(LLM 호출 제한) 이식 · 리뷰 없는 main 반영 규칙
+
+- 한 일:
+  - 팀 합의로 main 반영은 PR·팀장 리뷰 없이 올리는 사람이 직접 fast-forward(`AGENTS.md`, `e745993` — yunseong 에도 `207efdf`).
+  - 사용자 지시로 main `0747801..e745993`(`rejudge`). yunseong 은 재심사 문제 5가지(관제 KPI·엔진 검증 403·게스트 제보·S3 배포 순서·격리 롤백 위험)로 올리지 않았다.
+  - PR #13(henryseo711) `f4a377d`·`c70cba8` 을 `rejudge` 로 cherry-pick — 비인증·게스트 LLM 경로 IP 리밋(`/travel-context/parse` 분당 30·LLM 5, `/preferences/parse` 20·5) + 전역 일일 LLM 예산 `LLM_DAILY_BUDGET`(기본 2000). 충돌 4곳: `llm_client.py` 머리말(`LLM_ENABLED` 와 예산 둘 다), `search.py`·`rate_limit.py` 는 main 의 `core/client_ip.py` 하나만 쓰게(PR 판의 복제 `client_ip` 삭제), DEPLOY_AND_ENV 는 main 줄에 `LLM_DAILY_BUDGET` 추가, HANDOVER 는 main 판.
+  - `3ae0c1b` 가 놓친 `lib/engineValidation.test.ts` 정적 검사를 '엔진 검증'으로 — 11-19 main 의 `npm run test` 가 이것 하나로 실패하고 있었다.
+- 검증: api ruff · pytest 3280 통과 · web lint 0 error · typecheck · test · build · e2e `journey-loop`·`voice-controls` 12 통과 · check-docs.
+- 다음·미결: Render Manual Deploy(이 커밋들 포함) + `LLM_ENABLED=true` — Upstage 키 유효(사용자 확인), 잔액·월 상한은 팀장 확인 대기. PR #13 은 GitHub 에서 닫아도 된다(이식 끝).
+
 ## 2026-11-12b — 재심사 안 2 확정 · `rejudge` 브랜치(main `0747801` + 되돌림 + 행동 기록)
 
 - 도구·브랜치: Claude Code / `rejudge`(worktree) · `yunseong`
