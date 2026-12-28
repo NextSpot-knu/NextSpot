@@ -51,7 +51,7 @@ _llm_hits: dict[str, list[float]] = {}
 
 
 class ParsePreferenceRequest(BaseModel):
-    text: str = Field(..., description="사용자가 자연어로 말한 선호(예: '조용한 한옥카페 선호')")
+    text: str = Field(..., max_length=1000, description="사용자가 자연어로 말한 선호(예: '조용한 한옥카페 선호')")
 
 
 # applied=False 사유 코드. 표시 문구는 프런트가 t() 로 조립한다(백엔드 summary 는 ko 폴백 전용).

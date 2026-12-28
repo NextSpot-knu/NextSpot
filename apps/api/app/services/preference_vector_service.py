@@ -22,6 +22,10 @@ logger = structlog.get_logger()
 _TABLE = "user_preference_vectors"
 
 
+class PreferenceVectorReadError(Exception):
+    """저장된 벡터를 읽지 못했다 — '행이 없음'(None)과 달리, 이때 쓰면 쌓인 취향을 덮어쓴다."""
+
+
 class PreferenceVectorStore:
     def __init__(self):
         # service_role 클라이언트(RLS 우회) — 백엔드 신뢰 경로에서 적재/조회.
@@ -39,7 +43,19 @@ class PreferenceVectorStore:
         return l2_normalize(vector)
 
     async def get_user_vector(self, user_id: str) -> list[float] | None:
-        """Supabase 에서 사용자 선호도 벡터를 비동기적으로 조회합니다."""
+        """Supabase 에서 사용자 선호도 벡터를 비동기적으로 조회합니다. 행이 없으면 None.
+
+        읽기에 실패하면 메모리에 남은 값(저장 실패분)을 주고, 그것도 없으면 PreferenceVectorReadError.
+        """
+        try:
+            return await self._read_user_vector(user_id)
+        except PreferenceVectorReadError:
+            vector = self._memory.get(str(user_id))
+            if vector is None:
+                raise
+            return vector
+
+    async def _read_user_vector(self, user_id: str) -> list[float] | None:
         uid = str(user_id)
         if self.client is not None:
             try:
@@ -55,9 +71,8 @@ class PreferenceVectorStore:
                         logger.warning("pref_vector_dim_mismatch", user_id=uid, dim=len(vec))
                 return None
             except Exception as e:
-                # 테이블 미생성/네트워크 실패 → 메모리 폴백
                 logger.warning("pref_vector_get_failed", user_id=uid, error=str(e))
-                return self._memory.get(uid)
+                raise PreferenceVectorReadError(uid) from e
         return self._memory.get(uid)
 
     async def upsert_user_vector(self, user_id: str, vector: list[float]):
@@ -78,8 +93,10 @@ class PreferenceVectorStore:
         """사용자 피드백에 따라 선호도 벡터를 점진적으로 업데이트합니다.
         - 수락(accepted): 시설 벡터 방향으로 10% 이동
         - 거절(rejected/ignored): 반대 방향으로 5% 이동
+        - 저장된 벡터를 읽지 못하면 PreferenceVectorReadError — 아무것도 쓰지 않는다.
         """
-        current_vector = await self.get_user_vector(user_id)
+        # get_user_vector 가 아닌 이유: 메모리 값은 DB 보다 낡았을 수 있어 그 위에서 배워 저장하면 안 된다.
+        current_vector = await self._read_user_vector(user_id)
         if not current_vector:
             current_vector = [0.0] * 8
 

@@ -47,7 +47,6 @@ from app.services.congestion_evidence import (
     zone_arrival_level,
 )
 from app.services.crowd.zone_evidence import load_zone_readings
-from app.services.preference_vector_service import preference_vector_service
 from app.services.spot.ranking import spot_ranking_sort_key
 from app.services.spot.score import calculate_spot_score
 from app.services.spot.travel import (
@@ -62,7 +61,6 @@ from app.services.travel_context import (
     facility_matches_context,
     open_status_at_arrival,
 )
-from app.services.spot.preference import get_category_average_vector
 from app.services.predict_service import predict_congestion
 from app.services.merchant_boost import apply_merchant_boosts, CONGESTION_OVERRIDE_KEY
 # 코스 후보 조회/현재 혼잡 일괄조회/반경 상수는 recommendations 라우터의 헬퍼를 재사용한다(단일 소스).
@@ -75,6 +73,7 @@ from app.routers.recommendations import (
     parse_assumed_time,
     public_facility_view,
     _MAX_RECO_DISTANCE_M,
+    _resolve_user_vector,
 )
 
 logger = structlog.get_logger()
@@ -756,11 +755,8 @@ async def _build_course(req: CourseRequest, region: str = PUBLIC_REGION) -> Cour
     # 스코어링 전에 오버레이한다(score.py 는 무변경 — calculate_spot_score 입력값만 바꿔친다).
     pool = await apply_merchant_boosts(supabase_admin, pool)
 
-    # 선호 벡터 1회 조회(없으면 Cold Start 생성 후 업서트) — recommendations 라우터와 동일 패턴.
-    user_vector = await preference_vector_service.get_user_vector(req.user_id)
-    if not user_vector:
-        user_vector = get_category_average_vector(user_info.get("preferred_categories", []))
-        await preference_vector_service.upsert_user_vector(req.user_id, user_vector)
+    # 선호 벡터 1회 조회(없으면 Cold Start 생성 후 업서트) — recommendations 라우터와 같은 함수.
+    user_vector = await _resolve_user_vector(req.user_id, user_info.get("preferred_categories", []))
 
     # 영업 근거(availability)는 **여기서** 후보 풀에만 붙인다.
     #

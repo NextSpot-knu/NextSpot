@@ -2222,6 +2222,18 @@ def test_accept_recommendation_issues_coupon(auth_client):
     assert body["updated_vector"] is False
 
 
+def test_accept_does_not_report_a_coupon_the_user_already_has(auth_client):
+    # 이미 가진(사용·만료 포함) 쿠폰이면 upsert 가 무시돼 빈 결과가 온다 → '담겼어요' 라고 말하지 않는다.
+    facility = _facility("f-1", "restaurant", 0.0002, coupon_rate=0.2)
+    with patch("app.routers.recommendations.supabase_client", new=FakeSupabase(
+        {"facilities": [facility], "recommendations": [{"id": "rec-1"}], "user_coupons": []}
+    )):
+        res = auth_client.post("/api/v1/recommendations/accept", json={"facility_id": "f-1"})
+    assert res.status_code == 200
+    assert res.json()["coupon_issued"] is False
+    assert res.json()["expires_at"] is None
+
+
 def test_accept_without_a_linkable_recommendation_id_keeps_the_legacy_insert(auth_client):
     # recommendation_id 가 없거나(구 번들) DB 행이 없는 id('mock-rec-id' — 노출 저장 실패분)면 종전 그대로
     # 원본=추천=그 시설인 수락 행을 새로 넣는다. 404 로 막으면 그 카드의 쿠폰까지 막힌다.

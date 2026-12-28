@@ -3314,6 +3314,7 @@
     "properties": {
      "text": {
       "description": "사용자가 자연어로 말한 선호(예: '조용한 한옥카페 선호')",
+      "maxLength": 1000,
       "title": "Text",
       "type": "string"
      }

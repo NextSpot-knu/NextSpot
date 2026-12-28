@@ -213,6 +213,26 @@ async def test_bbox_call_deep_copies_only_the_survivors(monkeypatch):
     assert copied_list_sizes == [len(rows)]
 
 
+@pytest.mark.asyncio
+async def test_facility_type_filters_before_copy_and_availability(monkeypatch):
+    """by-type: 다른 종류는 복사하지도 영업 근거를 묻지도 않고, 결과는 '전부 받은 뒤 거르기' 와 같다."""
+    rows = [{**row, "type": ("cafe", "restaurant", None)[i % 3]} for i, row in enumerate(_fixture_rows())]
+    await _prime(monkeypatch, rows)
+    asked: list[str] = []
+
+    async def _evidence(ids):
+        asked.extend(ids)
+        return {fid: {"status": "open"} for fid in ids}
+
+    monkeypatch.setattr(recommendations, "fetch_effective_availability_map", _evidence)
+    area = {"center_lat": _CENTER[0], "center_lng": _CENTER[1], "radius_m": 1000.0}
+    everything = await recommendations.fetch_all_facilities(**area)
+    asked.clear()
+    cafes = await recommendations.fetch_all_facilities(**area, facility_type="cafe")
+    assert cafes and cafes == [f for f in everything if f["type"] == "cafe"]
+    assert asked == [f["id"] for f in cafes]
+
+
 def _edge_rows(center_lat: float, center_lng: float, radius_m: float) -> tuple[list[dict], set[str], set[str]]:
     """사각형 **경계 위** 행(포함돼야 한다)과 경계에서 float 한 칸 바깥 행(빠져야 한다).
 

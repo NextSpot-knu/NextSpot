@@ -54,6 +54,7 @@ async def issue_coupon_if_partner(
             · None(지역을 모르는 호출부) → 지역을 건 단건 조회로 확인한다(닫힌 쪽).
     Returns:
         {"coupon_issued": bool, "coupon_rate": float, "expires_at": str|None}
+        coupon_issued 는 이번 호출로 새 쿠폰이 담겼을 때만 True(이미 보유 — 사용·만료 포함 — 면 False).
         coupon_rate<=0(제휴 없음)이면 발급 없이 issued=False, rate=0.0, expires_at=None.
     """
     facility_id = facility.get("id")
@@ -79,7 +80,7 @@ async def issue_coupon_if_partner(
     expires_at = coupon_expiry_from_now()
     try:
         # ignore_duplicates=True: 이미 보유(사용/발급) 시 되돌리지 않는다(리뷰 P2#8).
-        await asyncio.to_thread(
+        res = await asyncio.to_thread(
             supabase.table("user_coupons").upsert(
                 {
                     "user_id": user_id,
@@ -95,6 +96,9 @@ async def issue_coupon_if_partner(
     except Exception as e:
         # 발급 실패는 상위 플로우를 깨지 않도록 흡수(로깅 후 issued=False 강등).
         logger.warning("issue_coupon_failed", user_id=user_id, facility_id=facility_id, error=str(e))
+        return {"coupon_issued": False, "coupon_rate": float(coupon_rate), "expires_at": None}
+
+    if not res.data:  # 이미 보유 → 중복 무시로 INSERT 안 됨(coupons.issue_coupon 과 같은 판정)
         return {"coupon_issued": False, "coupon_rate": float(coupon_rate), "expires_at": None}
 
     logger.info("coupon_issued", user_id=user_id, facility_id=facility_id, coupon_rate=coupon_rate)

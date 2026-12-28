@@ -45,7 +45,7 @@ from app.services.coupon_service import issue_coupon_if_partner
 from app.services.merchant_boost import apply_merchant_boosts, CONGESTION_OVERRIDE_KEY
 from app.services.facility_cache import get_facilities_cached
 from app.services.preference_nlp_service import CATEGORY_KO
-from app.services.preference_vector_service import preference_vector_service
+from app.services.preference_vector_service import PreferenceVectorReadError, preference_vector_service
 from app.services.reason_service import generate_reason_with_source
 from app.services.voice_intent_service import interpret_turn
 from app.services.embedding_service import filter_candidates as vector_filter_candidates
@@ -344,6 +344,7 @@ async def fetch_all_facilities(
     with_availability: bool = True,
     copy_rows: bool = True,
     region: str = PUBLIC_REGION,
+    facility_type: str | None = None,
 ):
     """시설 목록. ``with_availability=False`` 면 영업 근거를 붙이지 않는다.
 
@@ -354,6 +355,8 @@ async def fetch_all_facilities(
     (목록만 새 list). 호출부는 행과 그 안의 중첩 값을 읽기만 하고, 계속 쓸 행은
     쓰기 전에 직접 ``copy.deepcopy`` 해야 한다. 코스처럼 1,600여 곳 중 수십 곳만 남기는
     호출부가 전체 깊은 복사(요청당 수십~백여 ms CPU)를 치르지 않게 하려는 것이다.
+
+    ``facility_type`` 을 주면 그 종류만 — 버릴 행을 복사하거나 영업 근거를 조회하지 않는다.
 
     영업 근거는 캐시 밖에서 매 요청 조회하는데, PostgREST 의 in.(...) URL 한계 때문에
     150개씩 끊어 받는다 — 시설이 1,600곳이면 **그것만으로 요청 11건**이다.
@@ -375,21 +378,17 @@ async def fetch_all_facilities(
             return await _fetch_all_facilities_uncached()
         return await _fetch_all_facilities_uncached(region=region)
 
-    has_bbox = center_lat is not None and center_lng is not None and radius_m is not None
-    if copy_rows and has_bbox:
-        # 사각형으로 먼저 좁히고 **남은 행만** 깊은 복사한다(전체 1,682곳을 복사한 뒤 버리던 것 — 데스크톱
-        # 21~22ms → 5~9ms, Render 로 요청마다 ~50-90ms 의 이벤트 루프 CPU). 사각형 판정은 행을 읽기만 하고,
-        # deepcopy(list) 는 메모 하나로 복사하므로 남은 행끼리의 공유 관계도 '전체 복사 뒤 필터' 와 똑같다.
-        # 돌려주는 행은 여전히 캐시와 완전히 분리된 사본이다.
-        shared = await get_facilities_cached(key, _load, isolate=False)
-        facilities = copy.deepcopy(_within_bbox(shared, center_lat, center_lng, radius_m))
-    else:
-        if copy_rows:
-            facilities = await get_facilities_cached(key, _load)
-        else:
-            facilities = await get_facilities_cached(key, _load, isolate=False)
-        if has_bbox:
-            facilities = _within_bbox(facilities, center_lat, center_lng, radius_m)
+    # 종류·사각형으로 먼저 좁히고 **남은 행만** 깊은 복사한다(전체 1,682곳을 복사한 뒤 버리던 것 — 데스크톱
+    # 21~22ms → 5~9ms, Render 로 요청마다 ~50-90ms 의 이벤트 루프 CPU). 두 판정은 행을 읽기만 하고,
+    # deepcopy(list) 는 메모 하나로 복사하므로 남은 행끼리의 공유 관계도 '전체 복사 뒤 필터' 와 똑같다.
+    # copy_rows 면 돌려주는 행은 여전히 캐시와 완전히 분리된 사본이다.
+    facilities = await get_facilities_cached(key, _load, isolate=False)
+    if facility_type is not None:
+        facilities = [f for f in facilities if f.get("type") == facility_type]
+    if center_lat is not None and center_lng is not None and radius_m is not None:
+        facilities = _within_bbox(facilities, center_lat, center_lng, radius_m)
+    if copy_rows:
+        facilities = copy.deepcopy(facilities)
 
     if not with_availability:
         return facilities
@@ -670,9 +669,13 @@ async def _region_congestion_inputs(
 async def _resolve_user_vector(user_id: str, preferred_categories: list[str]) -> list[float]:
     """사용자 선호 벡터 1회 조회 — 없으면 Cold Start 벡터 생성 후 1회 업서트.
 
-    (두 추천 엔드포인트가 공유하는 동일 패턴 — 후보마다 선호 벡터 저장소를 재조회하지 않는다.)
+    (추천 엔드포인트와 코스가 공유하는 동일 패턴 — 후보마다 선호 벡터 저장소를 재조회하지 않는다.)
     """
-    user_vector = await preference_vector_service.get_user_vector(user_id)
+    try:
+        user_vector = await preference_vector_service.get_user_vector(user_id)
+    except PreferenceVectorReadError:
+        # 저장된 취향이 있을 수 있다 — 이번 응답에만 Cold Start 를 쓰고 저장하지 않는다.
+        return get_category_average_vector(preferred_categories)
     if not user_vector:
         user_vector = get_category_average_vector(preferred_categories)
         await preference_vector_service.upsert_user_vector(user_id, user_vector)
@@ -1280,7 +1283,7 @@ async def _recommend_by_type(req: "RecommendByTypeRequest", region: str = PUBLIC
         fetch_user(req.user_id),
         fetch_all_facilities(
             center_lat=req.user_lat, center_lng=req.user_lng, radius_m=max_walk_minutes * 100.0,
-            region=region,
+            region=region, facility_type=req.facility_type,
         ),
     )
 
@@ -1954,7 +1957,7 @@ async def apply_feedback_vector_learning(*, user_id: str, facility: dict, vector
         vector_action: VECTOR_ACTION_REINFORCE(+10%) 또는 VECTOR_ACTION_PENALIZE(-5%).
 
     Returns:
-        실제로 벡터를 움직였으면 True. 미지 카테고리라 스킵했으면 False.
+        실제로 벡터를 움직였으면 True. 미지 카테고리거나 저장된 벡터를 읽지 못해 스킵했으면 False.
     """
     facility_type = facility.get("type")
     if facility_type not in CATEGORY_VECTORS:
@@ -1966,11 +1969,14 @@ async def apply_feedback_vector_learning(*, user_id: str, facility: dict, vector
     if facility.get("barrier_free") is not None:
         features.setdefault("barrier_free", facility.get("barrier_free"))
     facility_vector = build_facility_preference_vector(facility_type, features)
-    await preference_vector_service.adjust_user_vector_on_feedback(
-        user_id=user_id,
-        facility_vector=facility_vector,
-        action=vector_action,
-    )
+    try:
+        await preference_vector_service.adjust_user_vector_on_feedback(
+            user_id=user_id,
+            facility_vector=facility_vector,
+            action=vector_action,
+        )
+    except PreferenceVectorReadError:
+        return False
     return True
 
 
@@ -2269,7 +2275,10 @@ async def get_my_vector(
     """
     user_id = current_user["id"]
     try:
-        vec = await preference_vector_service.get_user_vector(user_id)
+        try:
+            vec = await preference_vector_service.get_user_vector(user_id)
+        except PreferenceVectorReadError:
+            vec = None
         if vec is None:
             # 기본값 반환 (정규화된 균등 벡터)
             vec = preference_vector_service._normalize_vector([1.0] * 8)

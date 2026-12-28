@@ -20,7 +20,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.preference_vector_service import preference_vector_service
+from app.services.preference_vector_service import PreferenceVectorReadError, preference_vector_service
 
 from test_routers import (
     AUTH_USER_ID,
@@ -969,3 +969,17 @@ def test_course_candidates_carry_congestion_evidence(auth_client, monkeypatch): 
     assert others, "비교할 무근거 후보가 없다(픽스처를 확인할 것)"
     assert all(ev["level"] is None or ev["source"] != "measured" for ev in others), \
         "로그 없는 후보가 실측으로 팔렸다"
+
+
+def test_course_does_not_overwrite_stored_taste_when_read_fails(auth_client):  # noqa: F811
+    facilities = [_facility("f-cafe", "cafe", 0.0002), _facility("f-rest", "restaurant", 0.0004),
+                  _facility("f-attr", "attraction", 0.0006)]
+    upsert = AsyncMock()
+    with patch("app.routers.courses.fetch_user", new=AsyncMock(return_value=USER_ROW)), \
+         patch("app.routers.courses.fetch_all_facilities", new=AsyncMock(return_value=facilities)), \
+         patch("app.routers.courses.fetch_congestion_map", new=AsyncMock(return_value={})), \
+         patch.object(preference_vector_service, "get_user_vector", new=AsyncMock(side_effect=PreferenceVectorReadError)), \
+         patch.object(preference_vector_service, "upsert_user_vector", new=upsert):
+        res = auth_client.post(_COURSE_PATH, json=_course_body())
+    assert res.status_code == 200 and res.json()
+    upsert.assert_not_awaited()

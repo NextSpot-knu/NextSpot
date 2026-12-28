@@ -148,3 +148,13 @@ def test_storage_failure_is_not_reported_as_applied(auth_client, monkeypatch):
     assert body["categories_saved"] is False
     # 파싱 자체는 성공했으므로 구조화 결과는 그대로 돌려준다(값을 지어내지도, 감추지도 않는다).
     assert "cafe" in body["preferred_categories"]
+
+
+def test_preference_text_length_is_capped(auth_client, recorder):
+    db, _upsert = recorder
+    ok = auth_client.post("/api/v1/preferences/parse", json={"text": _PARSEABLE.ljust(1000)})
+    assert ok.status_code == 200
+    db.writes.clear()
+    too_long = auth_client.post("/api/v1/preferences/parse", json={"text": _PARSEABLE.ljust(1001)})
+    assert too_long.status_code == 422
+    assert db.writes == []
