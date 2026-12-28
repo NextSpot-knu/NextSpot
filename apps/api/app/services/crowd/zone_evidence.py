@@ -62,7 +62,6 @@ BAND_BY_LABEL: Mapping[str, str] = {
 LEVEL_BANDS: tuple[str, ...] = ("relaxed", "normal", "slightly_busy", "busy")
 # 눈금별 가장 붐비는 단계 — 엔진은 이 단계의 도착 혼잡을 '혼잡' 컷오프로 내린다.
 TOP_BAND: Mapping[str, str] = {"seoul_congest_4": "busy"}
-USUAL_COMPARISONS: tuple[str, ...] = ("busier", "usual", "quieter")
 
 # 최신 관측을 찾을 때 뒤돌아보는 범위(이보다 오래된 버킷은 읽지 않는다).
 _SNAPSHOT_LOOKBACK = timedelta(hours=2)

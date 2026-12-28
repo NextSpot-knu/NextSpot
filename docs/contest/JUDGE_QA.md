@@ -112,7 +112,7 @@ FacilityTable이 이미 이 설정을 소비하도록 마이그레이션을 마�
 30일 추이도 혼잡 표본일 3일부터 "실측 집계(30일)"로 바뀐다(그 전에는 "도입 효과 시나리오(30일)").
 배지 없는 숫자는 전부 실측이고, 배지 있는 숫자는 실측이 아니다 — "대규모 행동 변화 실증"은 파일럿
 운영에서 채워야 할 다음 단계라는 점은 그대로 밝힌다.
-[뒷받침 근거: score.py relief_term/INCENTIVE_COUPON_SHARE, GET /api/v1/admin/metrics/trend, apps/web/lib/adminPredictedView.ts(resolveLoopBasis·MIN_MEASURED_SAMPLES), docs/contest/CONTEST_STRATEGY.md E3]
+[뒷받침 근거: score.py relief_term/INCENTIVE_COUPON_SHARE, GET /api/v1/admin/metrics/trend, apps/web/lib/adminPredictedView.ts(MIN_MEASURED_SAMPLES), docs/contest/CONTEST_STRATEGY.md E3]
 
 ## Q9-2. [심사] 사업자·관리자 화면은 어떻게 들어가나?
 
@@ -246,4 +246,4 @@ DAU·분산 효과·깔때기)은 함께 바뀐다 — 하나라도 실측 5건 
 배지 아래에 `실측 3건 수집 중`처럼 실제 건수를 적고, 0건은 측정한 0이 아니므로 숫자로 적지 않는다. 이 셋은 어느 것도 저장되거나 추천·학습에 들어가지 않고, 관제 화면의
 표시와 CSV `근거` 칸에만 존재한다. 서버가 응답하지 않으면 채우지 않고 `갱신 중`으로 둔다 — 예측은
 데이터 공백을 채우지 서버 부재를 가리지 않는다.
-[뒷받침 근거: apps/web/lib/adminPredictedView.ts(MIN_MEASURED_SAMPLES·resolveKpiBasis·resolveLoopBasis·basisSubline·scenarioKpis·fillHeatmapPredicted·anchorFromEstimate), apps/api/app/services/spot/industry_baseline.py, apps/web/lib/demoFixtures.ts(DEMO_ADMIN_KPI·DEMO_ADMIN_SCENARIO_DAY), docs/CONGESTION_DATA.md §10.2]
+[뒷받침 근거: apps/web/lib/adminPredictedView.ts(MIN_MEASURED_SAMPLES·scenarioKpis·fillHeatmapPredicted·anchorFromEstimate), apps/api/app/services/spot/industry_baseline.py, apps/web/lib/demoFixtures.ts(DEMO_ADMIN_KPI·DEMO_ADMIN_SCENARIO_DAY), docs/CONGESTION_DATA.md §10.2]

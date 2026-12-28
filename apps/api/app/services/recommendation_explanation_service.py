@@ -5,7 +5,6 @@ import re
 from app.services import llm_client
 from app.services.card_minutes import wait_minutes, walk_minutes
 
-QUESTION_CODES = {"why_first", "difference", "family_check"}
 LOCALES = {"ko", "en", "ja", "zh"}
 SOURCE_LABELS = {
     "ko": ["SPOT 근거 설명", "TourAPI 정보"],

@@ -102,9 +102,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {/* PWA 설치 유도 배너 — beforeinstallprompt 캡처는 useT() 로 i18n 문구를 쓰므로 I18nProvider 내부에 마운트. */}
             <InstallPrompt />
             <PageTransition>{children}</PageTransition>
-            {/* LlmDebugToast(추천 사유 AI/템플릿 디버그 배지)는 심사 라이브 데모에서 내부 동작을
-                노출해 제거했다(PM 지시 2026-09-21). 이벤트 발행부는 무해하게 남아 있다 —
-                다시 필요하면 이 자리에 <LlmDebugToast /> 를 되살릴 것. */}
             </GuideProvider>
             </PublicSettingsProvider>
             </MotionProvider>

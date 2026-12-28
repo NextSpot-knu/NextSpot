@@ -417,22 +417,6 @@ function preferenceMatch(facility: ScorableFacility, preferredCategories: string
   return Math.max(0, Math.min(1, dot));
 }
 
-// 백엔드 SPOT(예측 대기·이동·incentive)를 '보존'하고 선호 항만 cuisineMatch 로 교체해 동일 가중치·산식으로
-// score 만 재유도한다. 라이브 by-type 경로에서 scoreFacility 통째 재계산이 백엔드 Vertex 예측값을 버려
-// 사유와 수치가 어긋나던 문제를 막는다. 비식당/미인식(cMatch=null)은 호출측이 이 함수를 안 부르고 백엔드 spot 유지.
-export function rescoreWithPreference(t: Spot, pref: number, facility?: ScorableFacility): Spot {
-  const { preference: w1, time: w2, incentive: w3 } = SPOT_WEIGHTS;
-  const timeCost = Math.min(1.0, ((t.expectedWait || 0) + (t.expectedTravel || 0)) / 60.0);
-  const incentive = incentiveTerm(facility, facility?.congestionLevel, BROWSE_BASELINE_CONGESTION);
-  const raw = w1 * pref - w2 * timeCost + w3 * incentive;
-  const finalScore = Math.max(0, Math.min(1, (raw + w2) / (w1 + w2 + w3)));
-  return {
-    ...t, // expectedWait/expectedTravel/timeToService = 백엔드 예측 보존
-    score: isNaN(finalScore) ? t.score : Math.round(finalScore * 100),
-    preferencePercent: isNaN(pref) ? t.preferencePercent : Math.round(pref * 100),
-  };
-}
-
 export function scoreFacility(facility: ScorableFacility | null | undefined, opts: ScoreOpts): Spot {
   if (!facility) return { score: 0, preferencePercent: 0, expectedWait: 0, expectedTravel: 0, timeToService: 0 };
 

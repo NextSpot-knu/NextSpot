@@ -17,7 +17,7 @@ import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 # 다각형 발자국의 바깥 여유(m). 구역 경계에 걸친 가게 입구·좌표 오차(TourAPI 좌표는 수십 m 어긋난다)를 덮는다.
 POLYGON_BUFFER_M = 200.0
@@ -191,10 +191,6 @@ def extent_m(footprint: Footprint) -> float:
         for lng, lat in polygon[0]:
             farthest = max(farthest, haversine_m(footprint.center_lat, footprint.center_lng, lat, lng))
     return farthest + footprint.buffer_m
-
-
-def zones_containing(footprints: Iterable[Footprint], lat: Any, lng: Any) -> list[Footprint]:
-    return [footprint for footprint in footprints if contains(footprint, lat, lng)]
 
 
 def load_polygon_file(path: Path = POLYGON_FILE) -> dict[str, Any]:

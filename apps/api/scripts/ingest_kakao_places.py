@@ -361,55 +361,6 @@ async def run(*, apply: bool, report_path: Path) -> dict[str, Any]:
     return report
 
 
-# 기존 도구/테스트가 쓰는 작은 호환 헬퍼. 실제 수집의 정본은 select_candidates/run이다.
-def split_rect(rect: tuple[float, float, float, float]) -> list[tuple[float, float, float, float]]:
-    west, south, east, north = rect
-    mid_x, mid_y = (west + east) / 2, (south + north) / 2
-    return [
-        (west, south, mid_x, mid_y),
-        (mid_x, south, east, mid_y),
-        (west, mid_y, mid_x, north),
-        (mid_x, mid_y, east, north),
-    ]
-
-
-def is_duplicate(document: dict[str, Any], existing: list[dict[str, Any]]) -> bool:
-    place_id = str(document.get("id") or "")
-    key = (
-        _normalize(document.get("place_name")),
-        _normalize(document.get("road_address_name") or document.get("address_name")),
-    )
-    return any(
-        str((row.get("features") or {}).get("kakao_place_id") or "") == place_id
-        or _existing_key(row) == key
-        for row in existing
-    )
-
-
-def to_row(document: dict[str, Any], facility_type: str) -> dict[str, Any]:
-    """단건 호환 변환. 혼잡·운영시간은 절대 합성하지 않는다."""
-    return {
-        "name": str(document.get("place_name") or "").strip(),
-        "type": facility_type,
-        "latitude": float(document["y"]),
-        "longitude": float(document["x"]),
-        "capacity": 24 if facility_type == "cafe" else 40,
-        "operating_hours": {},
-        "address": str(
-            document.get("road_address_name") or document.get("address_name") or ""
-        ).strip(),
-        "phone": str(document.get("phone") or "").strip() or None,
-        "features": {
-            "source": "kakao",
-            "kakao_place_id": str(document.get("id") or ""),
-            "kakao_place_url": str(document.get("place_url") or "") or None,
-            "capacity_source": "synthetic_type_default",
-            "congestion_source": "unavailable",
-        },
-        "is_active": True,
-    }
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--apply", action="store_true")

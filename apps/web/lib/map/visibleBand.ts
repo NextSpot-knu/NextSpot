@@ -60,9 +60,3 @@ export function centerTargetFor(
     y: point.y + (height / 2 - band.centerY),
   };
 }
-
-/** 띠 안에 점이 들어 있는가(가장자리 여백 margin 안쪽). */
-export function isInBand(point: { x: number; y: number }, band: VisibleBand, margin = 0): boolean {
-  return point.x >= band.left + margin && point.x <= band.right - margin
-    && point.y >= band.top + margin && point.y <= band.bottom - margin;
-}

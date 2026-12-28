@@ -29,7 +29,6 @@ import {
   PREDICTED_WEEKDAY_FACTOR,
   SCENARIO_BADGE,
   anchorFromEstimate,
-  basisSubline,
   csvBasisLabel,
   cumulativeDayShare,
   fillHeatmapPredicted,
@@ -47,7 +46,6 @@ import {
   type HeatmapCellInput,
 } from './adminPredictedView';
 import {
-  PREDICTED_BANNER_CHIP,
   PREDICTED_BANNER_HEADLINE,
   PREDICTED_MIXED_SENTENCE,
   PREDICTED_MIXED_SENTENCE_MEASURED,
@@ -381,13 +379,6 @@ const byType = groupFacilitiesByType(FACILITIES);
 // ── 하한·근거 문구 ──────────────────────────────────────────────────────────────
 {
   assert.equal(MIN_MEASURED_SAMPLES, 5);
-  assert.equal(basisSubline({ basis: 'scenario', measuredCount: 3 }), '시나리오 · 도입 목표 패턴 × 시각 진행률 · 실측 3건 수집 중');
-  assert.equal(basisSubline({ basis: 'scenario', measuredCount: 4, unit: '명' }), '시나리오 · 도입 목표 패턴 × 시각 진행률 · 실측 4명 수집 중');
-  assert.equal(basisSubline({ basis: 'scenario', measuredCount: 0 }), '시나리오 · 도입 목표 패턴 × 시각 진행률 · 실측 5건부터 자동 전환');
-  assert.doesNotMatch(basisSubline({ basis: 'scenario', measuredCount: 0 }) ?? '', /0건/, '측정하지 않은 0건을 적었다');
-  assert.equal(basisSubline({ basis: 'measured', measuredCount: 12 }), null);
-  assert.match(basisSubline({ basis: 'predicted' }) ?? '', /^예측 · 업종 시간대 패턴/);
-  assert.match(basisSubline({ basis: 'estimate' }) ?? '', /^추정 · 공영주차 실측/);
   assert.equal(csvBasisLabel('measured'), '실측');
   assert.equal(csvBasisLabel('estimate'), '추정');
   assert.equal(csvBasisLabel('predicted'), PREDICTED_BADGE);
@@ -435,7 +426,6 @@ const byType = groupFacilitiesByType(FACILITIES);
     assert.doesNotMatch(method, /앵커/);
   }
   assert.equal(PREDICTED_BANNER_HEADLINE, '아래 시설 혼잡 지표는 업종 시간대 패턴 기반 예측치입니다');
-  assert.equal(PREDICTED_BANNER_CHIP, '예측 · 오늘 (KST)');
   assert.equal(PREDICTED_SWITCH_SENTENCE, '공영주차 실측이 쌓이면 추정으로, 현장 관측이 들어오면 실측으로 자동 전환됩니다');
   assert.equal(PREDICTED_MIXED_SENTENCE, '아직 오지 않은 시간과 추정 대상이 아닌 업종은 업종 패턴 기반 예측으로 채웠습니다(빗금 표시).');
   // 실측 격자의 혼합 문장에는 주차장 반경 같은 추정 개념이 없다.

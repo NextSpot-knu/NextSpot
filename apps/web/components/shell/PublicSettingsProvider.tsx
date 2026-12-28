@@ -41,11 +41,6 @@ import {
 
 const PublicSettingsContext = createContext<PublicSettings>(FALLBACK_PUBLIC_SETTINGS);
 
-/** 운영자 설정. 프로바이더 밖에서 불려도 폴백을 돌려준다(화면을 깨뜨리지 않는다). */
-export function usePublicSettings(): PublicSettings {
-  return useContext(PublicSettingsContext);
-}
-
 /** '혼잡' 등급 경계(0..1). 설정을 못 받았으면 DEFAULT_BUSY_THRESHOLD. */
 export function useBusyThreshold(): number {
   return useContext(PublicSettingsContext).busyThreshold;

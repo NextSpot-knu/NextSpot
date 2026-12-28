@@ -165,14 +165,6 @@ export function markTripArrived(): ActiveTrip | null {
   return arrived;
 }
 
-export function markTripNavigating(): ActiveTrip | null {
-  const trip = getActiveTrip();
-  if (!trip) return null;
-  const navigating: ActiveTrip = { ...trip, status: 'navigating' };
-  safeSet(ACTIVE_TRIP_KEY, JSON.stringify(navigating));
-  return navigating;
-}
-
 export function clearActiveTrip(): void { safeRemove(ACTIVE_TRIP_KEY); }
 
 export function clearPendingVisit(): void {

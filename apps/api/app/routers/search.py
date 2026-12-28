@@ -119,7 +119,7 @@ class KeywordSearchItem(BaseModel):
 class KeywordSearchResponse(BaseModel):
     items: list[KeywordSearchItem]
     source: Literal["tourapi", "unavailable"]
-    # P1-3 관찰 필드(프런트 미소비 — LlmDebugToast 류 관찰 관례 §-15). 웹 UI 인디케이터는 미노출.
+    # P1-3 관찰 필드(프런트 미소비 — 관찰 관례 §-15). 웹 UI 인디케이터는 미노출.
     # rewritten: items 가 LLM 재작성어 재검색 결과인지. llm_status: 재작성 경로가 평가된
     # 경우(정상 응답 0건)에만 llm|llm_failed|gated|disabled, 그 외(주 경로)엔 None.
     rewritten: bool = False

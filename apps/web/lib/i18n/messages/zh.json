@@ -426,7 +426,6 @@
     "strollerOff": "关闭婴儿车条件",
     "searchPlaceholder": "搜索庆州的地点、菜单或氛围",
     "searchClear": "清除搜索",
-    "voiceSearchSoon": "语音搜索即将上线",
     "voiceSearchStart": "语音搜索",
     "voiceSearchListening": "正在聆听…",
     "voiceSearchLabel": "语音搜索",
@@ -471,7 +470,6 @@
     "parkingDistance": "距当前位置约{n}米",
     "parkingLiveSpaces": "当前剩余{available}个车位 · 共{total}个",
     "parkingDirections": "驾车导航",
-    "soon": "即将上线",
     "couponIssued": "🎟️ {rate}%优惠券已放入卡包",
     "forecastEstimateTag": "估算",
     "noRecClosedBody": "符合条件的地点今天都休息。请浏览其他分类，或明天再来看看。",
@@ -483,8 +481,6 @@
     "menuAll": "🍽 全部菜单",
     "menuSetupHint": "🍽 菜单：{cuisine}（最初选的口味）",
     "menuAria": "选择菜单",
-    "voiceSearchUnsupported": "此浏览器不支持语音搜索",
-    "unsupported": "不支持",
     "tourApiTitle": "庆州地点搜索结果",
     "tourApiSource": "来源：ⓒ韩国旅游发展局",
     "ingestRequest": "申请在下次更新时添加",
@@ -616,12 +612,9 @@
     "pinOn": "固定此站",
     "pinOff": "取消固定",
     "pinnedBadge": "已固定",
-    "pinnedHint": "固定的地点保持不变，其余重新规划",
     "replanChanged": "已按你的顺序重新规划 · {n} 处有变化",
     "replanReordered": "地点相同，仅调整顺序后重新计算",
     "replanSame": "在当前条件下这已是最合适的组合",
-    "replanFailed": "重新规划失败，请稍后再试。",
-    "slotDropped": "调整条件后可以重新安排第 {n} 站",
     "slotNoCandidate": "放宽步行时间或筛选条件，可探索更多附近的{type}",
     "slotClosedAtArrival": "调整抵达时间，可查看更多正在营业的地点",
     "slotOverTimeBudget": "超出你设定的行程时间",
@@ -702,7 +695,6 @@
     "crowdByVisitor": "游客 {rel}：{label}",
     "freshStale": "最近观测 · 一天前",
     "congestion": "拥挤度",
-    "noData": "收集中",
     "remainingLabel": "剩余",
     "remainingValue": "{seats}个位（共{total}）",
     "spotScoreLabel": "SPOT分数",
@@ -759,11 +751,6 @@
     "hourPm": "下午{h}点",
     "oClock": "{h}点",
     "congestionPreparing": "周边推荐",
-    "congestionSource": {
-      "measured": "实测",
-      "predicted": "预测",
-      "none": "收集中"
-    },
     "publicLicenseSource": "公共许可数据 · 截至{date}",
     "sourceDateUnknown": "最新公开版本",
     "detailsExpand": "展开详情",
@@ -776,7 +763,6 @@
       "needs_confirmation": "营业时间未确认 · 出发前请核实",
       "likely_closed_unknown": "时间较晚 · 出发前请确认营业"
     },
-    "evidenceNone": "无拥挤依据",
     "estimateLevel": "估算拥挤度: {label}",
     "baselineLevel": "平时这个时段: {label}",
     "evidenceEstimated": "估算 · 基于庆州公共停车实测 · {time}观测",
@@ -822,7 +808,6 @@
     "backAria": "返回地图",
     "brand": "NextSpot 等待看板",
     "title": "现在出发的话?",
-    "arrivalWait": "到达时等待{n}分钟",
     "heroBestWait": "到达时最短等待{n}分钟",
     "sectorCount": "{n}处",
     "sectorCountOne": "{n}处",
@@ -866,8 +851,6 @@
     "shareTextDepartures": "在庆州旅行中，我通过导航出发了{departures}次 🌿 - NextSpot",
     "shareCopied": "已复制链接",
     "shareCopyFail": "复制失败",
-    "errorTitle": "正在重新加载旅行记录",
-    "errorBody": "请稍候片刻。",
     "emptyTitle": "前往推荐地点后，记录会显示在这里",
     "emptyBody": "不去拥挤的地方，换个推荐地点出发吧。",
     "emptyCta": "从地图开始",
@@ -890,7 +873,6 @@
     "areaDemandLive": "实时周边动态",
     "areaDemandStats": "基于统计的周边动态",
     "areaDemandForecast": "基于实测历史的到达预测",
-    "areaDemandHint": "以半径2公里内的实时移动需求，预测你到达时的宽松程度。",
     "areaDemandRank": "在附近{total}个地点中，周边清静程度排第{rank}",
     "areaDemandRankTop": "在附近{total}个地点中，周边最清静",
     "areaDemandLower": "在附近属于较清静的",
@@ -1155,27 +1137,6 @@
     "updateSuccess": "密码已修改，请重新登录。",
     "invalidLink": "链接无效或已过期，请重新申请重置邮件。"
   },
-  "optimization": {
-    "hint": "正在结合步行时间和您的偏好进行计算",
-    "course": {
-      "title": "正在编排分散路线",
-      "step1": "匹配偏好",
-      "step2": "计算到达时间",
-      "step3": "整理路线"
-    },
-    "waiting": {
-      "title": "正在计算现在出发的情况",
-      "step1": "匹配偏好",
-      "step2": "计算到达时间",
-      "step3": "整理备选"
-    },
-    "shared": {
-      "title": "正在载入共享路线",
-      "step1": "确认地点",
-      "step2": "确认共享时间",
-      "step3": "还原路线"
-    }
-  },
   "loadingReveal": {
     "waiting": {
       "title": "正在为您寻找更从容的去处",
@@ -1246,7 +1207,6 @@
     "linkedNameUnknown": "已关联",
     "documentFieldLabel": "证明材料",
     "documentAttached": "已上传",
-    "documentMissing": "未上传",
     "editRequest": "修改申请",
     "withdrawRequest": "取消申请",
     "withdrawNotice": "取消后，您上传的证明材料也会一并删除。",
@@ -1343,7 +1303,6 @@
     "empty": "您还没有发送过咨询",
     "emptyCta": "前往咨询",
     "loadFailed": "正在重新加载咨询记录",
-    "loadFailedHint": "正在重新加载列表 — 您发送的咨询均已保存",
     "retry": "重试",
     "loginRequired": "登录后即可查看咨询与回复",
     "statusNew": "已受理",
@@ -1351,9 +1310,7 @@
     "statusResolved": "已处理",
     "replyTitle": "回复",
     "awaitingReply": "工作人员正在处理 · 回复将显示在此处",
-    "replyUnavailable": "回复经工作人员确认后将依次通知您",
     "repliedAt": "{date} 回复",
-    "anonymousHint": "登录前发送的咨询不会显示在此处",
     "newReplyBadge": "新回复"
   },
   "judgeAccount": {
@@ -1428,11 +1385,9 @@
     "roleNote": "实际运营需使用具备权限的账号登录"
   },
   "demo": {
-    "badge": "正在查看演示数据",
     "sampleChip": "示例页面",
     "todayBadge": "今日",
     "weeklyBadge": "近7天",
-    "badgeNote": "无需登录即可查看的示例页面",
     "noSave": "演示模式不会保存",
     "enter": "查看演示",
     "merchantBriefingText": "今天15~16点是最拥挤的时段(预计拥挤度91%)。把客人分流到前后时段(13点、18点)，可以不用排队接待更多客人。当前20%限时折扣还剩72分钟，今天184次推荐曝光中有41人开始了导航。",
@@ -1576,8 +1531,7 @@
     "legendNow": "当前拥挤",
     "legendAhead": "+{h}小时后拥挤 · 估算",
     "legendPick": "推荐",
-    "areaNow": "这一带现在{level} · 估算",
-    "loading": "正在加载预测"
+    "areaNow": "这一带现在{level} · 估算"
   },
   "credit": {
     "tourapi": "来源：ⓒ韩国旅游发展局 TourAPI",

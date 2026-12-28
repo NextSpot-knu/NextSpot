@@ -159,12 +159,3 @@ export function describeAdminFailure(input: AdminFailureInput): AdminFailureNoti
     detail,
   };
 }
-
-/**
- * 안내를 한 줄로 압축한다(CSV 주석·title 속성처럼 줄바꿈을 못 쓰는 자리용).
- * 여기서도 detail 을 버리지 않는다 — 파일로 빠져나간 수치의 유일한 출처 표시다.
- */
-export function adminFailureLine(notice: AdminFailureNotice): string {
-  const base = `${notice.title} — ${notice.action}`;
-  return notice.detail ? `${base} (${notice.detail})` : base;
-}

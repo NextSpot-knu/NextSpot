@@ -55,7 +55,6 @@ from app.services.spot.travel import (
     get_walking_routes,
 )
 from app.services.travel_context import (
-    ARRIVAL_LATE_NIGHT_UNCONFIRMED,
     TravelContext,
     arrival_ineligibility_reason,
     facility_matches_context,
@@ -201,10 +200,10 @@ class CourseAlternative(BaseModel):
 SLOT_FILLED = "filled"
 SLOT_NO_CANDIDATE = "no_candidate_of_type"      # 그 종류 후보가 풀에 남아 있지 않다
 SLOT_CLOSED_AT_ARRIVAL = "closed_at_arrival"    # 도착 시각 영업 자격에서 전원 탈락
-# 심야(22:00~06:00 KST)에 영업이 확인되지 않은 식당·카페는 후보로 보내지 않는다.
+# "late_night_unconfirmed"(travel_context.ARRIVAL_LATE_NIGHT_UNCONFIRMED) — 심야(22:00~06:00 KST)에 영업이 확인되지 않은
+# 식당·카페는 후보로 보내지 않는다.
 # closed_at_arrival 과 굳이 나누는 이유: 사용자에게 전혀 다른 사실이다. '문을 닫았다' 가
 # 아니라 '열었는지 우리가 모른다' 이고, 아침에 다시 오면 결과가 달라진다.
-SLOT_LATE_NIGHT_UNCONFIRMED = ARRIVAL_LATE_NIGHT_UNCONFIRMED
 SLOT_OVER_TIME_BUDGET = "over_time_budget"      # available_minutes 예산을 넘긴다
 SLOT_PIN_UNAVAILABLE = "pin_unavailable"        # 고정한 가게를 이 자리에 넣을 수 없다
 

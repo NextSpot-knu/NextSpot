@@ -323,9 +323,3 @@ export function formatLastObserved(
   const md = `${kst.getUTCMonth() + 1}/${kst.getUTCDate()} ${hhmm}`;
   return sameYear ? md : `${kst.getUTCFullYear()}. ${md}`;
 }
-
-/** 반경(m) → km 표기용 숫자. 2000 → 2, 1500 → 1.5. */
-export function estimateRadiusKm(radiusM: number | null | undefined): number {
-  const m = typeof radiusM === 'number' && Number.isFinite(radiusM) && radiusM > 0 ? radiusM : 2000;
-  return Math.round((m / 1000) * 10) / 10;
-}

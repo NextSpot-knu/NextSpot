@@ -109,17 +109,6 @@ function isSyntheticRecommendationId(id: string): boolean {
   return id.startsWith("mock-");
 }
 
-// 선호 파싱 llm_status → LLM 동작 디버그 배지(개발 전용). api-client 가 voice/lab 응답에서
-// 발행하는 것과 동일한 'nextspot:llm-debug' CustomEvent 를 그대로 사용한다(LlmDebugToast 구독).
-function dispatchPrefLlmDebug(status: string | undefined): void {
-  if (!status || typeof window === "undefined") return;
-  try {
-    window.dispatchEvent(new CustomEvent("nextspot:llm-debug", { detail: { feature: "pref", status } }));
-  } catch {
-    // 디버그 배지는 주 기능(선호 반영)을 절대 방해하지 않는다 — 어떤 예외도 조용히 무시.
-  }
-}
-
 // 백엔드 /preferences/parse 의 구조화 코드 → 현재 로케일 요약문 조립.
 // 백엔드 summary 는 한국어 단일 폴백이라 표시는 프런트 t() 키로 만든다(4로케일 — 기획 P0-1 ②).
 // by-type 대안 폴백의 대기 상한. 이 폴백은 exclude_ids=[이 시설]·limit=5 라 미리 데워진 키와 겹치지 않는
@@ -859,8 +848,6 @@ function RecommendContent() {
     setIsParsingNl(true);
     try {
       const result = await parsePreference(nlText.trim().slice(0, NL_TEXT_MAX));
-      // llmStatus 는 신버전 백엔드만 준다 — 없으면 배지 미발행(구버전 응답 무해).
-      dispatchPrefLlmDebug(result.llmStatus);
       // 백엔드 summary(한국어 단일) 대신 구조화 코드로 로케일별 요약을 조립한다.
       setNlSummary(buildNlSummary(t, result.preferredCategories ?? [], result.attributes ?? []));
       // 서버가 **실제로 반영했는가**를 본다. 2xx 만 보고 '반영했어요' 라고 말하면,

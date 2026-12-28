@@ -54,9 +54,6 @@ ACTION_UNSAVED = "unsaved"
 ACTION_HELPFUL = "helpful"
 ACTION_NOT_HELPFUL = "not_helpful"
 
-# legacy: 기존 행 보존용으로 DB CHECK 에는 남지만 **API 입력에서는 제외**한다.
-LEGACY_ACTIONS: frozenset[str] = frozenset({"accepted", "rejected", "ignored"})
-
 #: 결정 액션 — 추천 1건당 하나만 존재해야 하는(=멱등 upsert 대상) 액션.
 #: 부분 UNIQUE 인덱스의 술어와 정확히 같은 집합이어야 한다.
 DECISION_ACTIONS: frozenset[str] = frozenset(
@@ -102,7 +99,6 @@ STATUS_NONE = "none"
 STATUS_PENDING = "pending"
 STATUS_ANSWERED = "answered"
 STATUS_SKIPPED = "skipped"
-STATUS_EXPIRED = "expired"
 
 #: reason_code → learning_scope (정본: docs/archive/REJECTION_LAB_AUDIT.md 계약)
 #: - too_far/too_crowded/not_my_taste/too_expensive → 취향 신호 → long_term(벡터 -5% 정확히 1회)

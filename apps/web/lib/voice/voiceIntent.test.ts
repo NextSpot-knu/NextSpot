@@ -1,7 +1,7 @@
 // voiceIntent 의도 분류 단위 테스트 (프레임워크 불필요).
 // 실행: apps/web 에서 `npm run test` (scripts/run-web-tests.mjs 가 lib/**/*.test.ts 를 전부 tsx 로 돌린다)
 //   단독: npx tsx lib/voice/voiceIntent.test.ts
-import { classifyIntent, buildCardSpeech, localeVoiceCommand, type VoiceIntent } from "./voiceIntent";
+import { classifyIntent, localeVoiceCommand, type VoiceIntent } from "./voiceIntent";
 
 const cases: [string, VoiceIntent][] = [
   // accept
@@ -53,19 +53,6 @@ for (const [phrase, expected] of cases) {
   const ok = got === "accept";
   if (!ok) fail++;
   console.log(`${ok ? "PASS" : "FAIL"}  [alts] -> ${got}${ok ? "" : " (expected accept)"}`);
-}
-
-// buildCardSpeech
-{
-  const s = buildCardSpeech("황남쌈밥 식당", "지금 가장 여유로워요.", 0);
-  const ok = s.startsWith("1번째 추천이에요. 황남쌈밥 식당.") && s.endsWith("여기로 안내할까요?");
-  if (!ok) fail++;
-  console.log(`${ok ? "PASS" : "FAIL"}  buildCardSpeech -> ${s}`);
-  // reason 없을 때도 자연스러운 문장
-  const s2 = buildCardSpeech("남부 라운지", "", 2);
-  const ok2 = s2 === "3번째 추천이에요. 남부 라운지. 여기로 안내할까요?";
-  if (!ok2) fail++;
-  console.log(`${ok2 ? "PASS" : "FAIL"}  buildCardSpeech(no reason) -> ${s2}`);
 }
 
 // 화면 언어별 명령어(계획 B5 · I21) — ko 는 기본값 그대로, en/ja/zh 는 그 언어의 말로.

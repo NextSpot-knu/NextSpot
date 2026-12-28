@@ -614,7 +614,7 @@ async function fetchTrend(): Promise<TrendSlice> {
 
 // 오늘의 브리핑(P0-2) 슬라이스 — 서버(briefing_service)가 대시보드 집계를 Solar 로 프로즈화.
 // KPI 타일 렌더를 막지 않는 후행 fetch 이며, null(스킵/폐기/장애/미기동)이면 카드 자체를 렌더하지
-// 않는다(무해 폴백). 디버그 배지 이벤트는 getDashboardBriefing 이 중앙 발행한다(api-client 관례).
+// 않는다(무해 폴백).
 // llmStatus 를 함께 들고 간다 — 'AI 브리핑' 배지는 LLM 이 실제로 쓴 문장(llmStatus='llm')에만 단다.
 async function fetchBriefing(): Promise<{ text: string; llmStatus: string } | null> {
   try {

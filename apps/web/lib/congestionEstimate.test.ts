@@ -15,7 +15,6 @@ import {
   congestionDisplay,
   displayableEstimate,
   isBaselinePrediction,
-  estimateRadiusKm,
   estimatesFromFeed,
   MEASUREMENT_NOW_WINDOW_MS,
   TRUSTED_EVIDENCE_TIERS,
@@ -25,7 +24,7 @@ import {
   parseCongestionEstimate,
   revalidateIsCurrent,
 } from './congestionEstimate';
-import { getMarkerSvg, pinDisplay, pinSvg } from './map/markerSvg';
+import { pinDisplay, pinSvg } from './map/markerSvg';
 import { rankFacilities, scoreFacility } from './recommender';
 
 const WEB = process.cwd();
@@ -70,9 +69,6 @@ const raw = {
   assert.equal(formatEstimateTime('2026-09-20T05:23:00+00:00'), '14:23', 'KST 로 표기해야 한다(기기 시간대 무관)');
   assert.equal(formatEstimateTime('2026-09-19T18:03:02.078100+00:00'), '03:03');
   assert.equal(formatEstimateTime(null), null);
-  assert.equal(estimateRadiusKm(2000), 2);
-  assert.equal(estimateRadiusKm(1500), 1.5);
-  assert.equal(estimateRadiusKm(undefined), 2);
 }
 
 // --- 1-b) 추정 피드 응답 모양 ---------------------------------------------------
@@ -295,8 +291,6 @@ const raw = {
   assert.match(none, /data-pin="hollow"/, '근거 없음은 옅은 빈 핀이어야 한다');
   assert.doesNotMatch(none, /#4b5563/, '근거 없음이 회색 핀으로 돌아왔다');
   assert.notEqual(measured, none, '실측과 근거 없음이 같은 마커다');
-  // pinDisplay 에는 추정을 넣을 자리가 없다 — 예측 모드의 forecastLevel 은 예측(+N시간) 전용이다.
-  assert.equal(getMarkerSvg('cafe', null, null, false, 0.75), pinSvg(pinDisplay({ type: 'cafe', level: null, now }), 'cafe'));
 }
 
 // --- 5) 배선: 추정이 관측 필드로 새지 않는가 ------------------------------------

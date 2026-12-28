@@ -4,7 +4,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ADMIN_LOGIN_PATH,
-  adminFailureLine,
   describeAdminFailure,
   kindFromMessage,
 } from './adminApiFailure';
@@ -101,12 +100,6 @@ async function main() {
   });
   assert.equal(supabaseTimeout.retryable, true);
   assert.notEqual(supabaseTimeout.title, unknown.title);
-
-  // ── adminFailureLine: 한 줄로 눌러도 근거를 잃지 않는다(콘솔·로그 전용) ──────
-  const line = adminFailureLine(serverError);
-  assert.match(line, /오류가 발생했습니다/);
-  assert.match(line, /HTTP 500/, '로그로 빠져나간 실패의 유일한 출처 표시다');
-  assert.doesNotMatch(adminFailureLine(unknown), /\(\s*\)/, '근거가 없으면 빈 괄호를 남기지 않는다');
 
   // ── 배선 확인: 화면이 실제로 이 판정을 쓰는가 ────────────────────────────────
   const reportsSrc = readFileSync(join(WEB, 'app', 'admin', 'reports', 'page.tsx'), 'utf8');

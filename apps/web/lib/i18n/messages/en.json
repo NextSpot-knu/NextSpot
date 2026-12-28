@@ -426,7 +426,6 @@
     "strollerOff": "Turn off stroller filter",
     "searchPlaceholder": "Search Gyeongju places",
     "searchClear": "Clear search",
-    "voiceSearchSoon": "Voice search coming soon",
     "voiceSearchStart": "Search by voice",
     "voiceSearchListening": "Listening…",
     "voiceSearchLabel": "Voice search",
@@ -471,7 +470,6 @@
     "parkingDistance": "About {n}m from your location",
     "parkingLiveSpaces": "{available} spaces available now · {total} total",
     "parkingDirections": "Driving directions",
-    "soon": "Coming soon",
     "couponIssued": "🎟️ A {rate}% coupon was added to your wallet",
     "forecastEstimateTag": "estimate",
     "noRecClosedBody": "Every remaining match is closed today. Try another category or check back tomorrow.",
@@ -483,8 +481,6 @@
     "menuAll": "🍽 All menus",
     "menuSetupHint": "🍽 Menu: {cuisine} (your first pick)",
     "menuAria": "Choose a menu",
-    "voiceSearchUnsupported": "Voice search isn't available in this browser",
-    "unsupported": "Unsupported",
     "tourApiTitle": "Gyeongju places found",
     "tourApiSource": "Source: ⓒ Korea Tourism Organization",
     "ingestRequest": "Request in the next update",
@@ -616,12 +612,9 @@
     "pinOn": "Keep this stop",
     "pinOff": "Unpin",
     "pinnedBadge": "Kept",
-    "pinnedHint": "Kept stops stay put; the rest are replanned",
     "replanChanged": "Replanned for your order · {n} changed",
     "replanReordered": "Same places, reordered and recalculated",
     "replanSame": "This is still the best fit under your current filters",
-    "replanFailed": "Could not replan. Please try again shortly.",
-    "slotDropped": "Adjust the conditions to rebuild stop {n}",
     "slotNoCandidate": "Broaden your walking time or filters to discover more nearby {type} options",
     "slotClosedAtArrival": "Change the arrival time to see more places that are open",
     "slotOverTimeBudget": "It does not fit in the trip time you set",
@@ -702,7 +695,6 @@
     "crowdByVisitor": "Visitor {rel}: {label}",
     "freshStale": "Latest observation · a day ago",
     "congestion": "Congestion",
-    "noData": "Collecting",
     "remainingLabel": "Left",
     "remainingValue": "{seats} seats (of {total})",
     "spotScoreLabel": "SPOT score",
@@ -759,11 +751,6 @@
     "hourPm": "{h} PM",
     "oClock": "{h}:00",
     "congestionPreparing": "Nearby picks",
-    "congestionSource": {
-      "measured": "Measured",
-      "predicted": "Forecast",
-      "none": "Collecting"
-    },
     "publicLicenseSource": "Public licensing data · as of {date}",
     "sourceDateUnknown": "latest published",
     "detailsExpand": "Show details",
@@ -776,7 +763,6 @@
       "needs_confirmation": "Hours unverified · check before leaving",
       "likely_closed_unknown": "Late hour · check it's open before you go"
     },
-    "evidenceNone": "No congestion evidence",
     "estimateLevel": "Est. crowd: {label}",
     "baselineLevel": "Usually at this hour: {label}",
     "evidenceEstimated": "Estimate · from live Gyeongju public parking · observed {time}",
@@ -822,7 +808,6 @@
     "backAria": "Back to map",
     "brand": "NextSpot Wait Board",
     "title": "Go now?",
-    "arrivalWait": "{n} min wait on arrival",
     "heroBestWait": "Shortest wait on arrival: {n} min",
     "sectorCount": "{n} spots",
     "sectorCountOne": "{n} spot",
@@ -866,8 +851,6 @@
     "shareTextDepartures": "My Gyeongju trip — trips started with directions: {departures} 🌿 - NextSpot",
     "shareCopied": "Link copied",
     "shareCopyFail": "Copy failed",
-    "errorTitle": "Loading your travel record again",
-    "errorBody": "This will just take a moment.",
     "emptyTitle": "Head to a recommended place and your trips will show up here",
     "emptyBody": "Pick a recommended spot instead of a crowded one to get started.",
     "emptyCta": "Start on the map",
@@ -890,7 +873,6 @@
     "areaDemandLive": "Live area activity",
     "areaDemandStats": "Statistical area activity",
     "areaDemandForecast": "Arrival forecast from observed history",
-    "areaDemandHint": "Real-time travel demand within a 2 km radius predicts how relaxed your arrival will be.",
     "areaDemandRank": "Calmest surroundings: #{rank} of {total} nearby places",
     "areaDemandRankTop": "Calmest surroundings of {total} nearby places",
     "areaDemandLower": "on the calmer side nearby",
@@ -1155,27 +1137,6 @@
     "updateSuccess": "Password changed. Please sign in again.",
     "invalidLink": "This link is invalid or expired. Request another reset email."
   },
-  "optimization": {
-    "hint": "Working out walking times and your preferences",
-    "course": {
-      "title": "Building your course",
-      "step1": "Your taste",
-      "step2": "Arrival time",
-      "step3": "Route order"
-    },
-    "waiting": {
-      "title": "Checking what happens if you leave now",
-      "step1": "Your taste",
-      "step2": "Arrival time",
-      "step3": "Alternatives"
-    },
-    "shared": {
-      "title": "Loading the shared course",
-      "step1": "Places",
-      "step2": "Shared at",
-      "step3": "Route"
-    }
-  },
   "loadingReveal": {
     "waiting": {
       "title": "Finding you a calmer spot",
@@ -1246,7 +1207,6 @@
     "linkedNameUnknown": "Linked",
     "documentFieldLabel": "Document",
     "documentAttached": "Attached",
-    "documentMissing": "Not attached",
     "editRequest": "Edit request",
     "withdrawRequest": "Cancel request",
     "withdrawNotice": "Cancelling also deletes the document you uploaded.",
@@ -1343,7 +1303,6 @@
     "empty": "You have not sent any inquiries yet",
     "emptyCta": "Send an inquiry",
     "loadFailed": "Loading your inquiries again",
-    "loadFailedHint": "We're reloading the list — your inquiries are safe",
     "retry": "Try again",
     "loginRequired": "Sign in to see your inquiries and replies",
     "statusNew": "Received",
@@ -1351,9 +1310,7 @@
     "statusResolved": "Resolved",
     "replyTitle": "Reply",
     "awaitingReply": "Our team is reviewing — the reply will appear here",
-    "replyUnavailable": "Replies are shared once our team confirms them",
     "repliedAt": "Replied {date}",
-    "anonymousHint": "Inquiries sent before signing in do not appear here",
     "newReplyBadge": "New reply"
   },
   "judgeAccount": {
@@ -1428,11 +1385,9 @@
     "roleNote": "Live operation requires signing in with an authorized account"
   },
   "demo": {
-    "badge": "Viewing demo data",
     "sampleChip": "Sample screen",
     "todayBadge": "Today",
     "weeklyBadge": "Last 7 days",
-    "badgeNote": "A sample screen you can open without signing in",
     "noSave": "Nothing is saved in the demo",
     "enter": "Take a demo tour",
     "merchantBriefingText": "Today's busiest hours are 3–4 PM (expected congestion 91%). Spreading guests to the hours around it (1 PM, 6 PM) lets you serve more with no queue. Your 20% flash sale has 72 minutes left, and 41 people started directions from today's 184 recommendation impressions.",
@@ -1576,8 +1531,7 @@
     "legendNow": "Crowd now",
     "legendAhead": "Crowd in +{h} hr · estimate",
     "legendPick": "Pick",
-    "areaNow": "This area now: {level} · estimate",
-    "loading": "Loading the forecast"
+    "areaNow": "This area now: {level} · estimate"
   },
   "credit": {
     "tourapi": "Source: ⓒ Korea Tourism Organization TourAPI",

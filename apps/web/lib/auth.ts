@@ -1,9 +1,8 @@
 // OAuth 연동/로그인 유틸 — docs/archive/OAUTH_PLAN.md F2.
 //
-// 무마찰 익명 세션(SessionBootstrap) 위에 카카오·구글 소셜 계정을 얹는다. 두 진입:
-//   · linkOAuth : 익명 사용자를 같은 auth.users 행에 소셜 identity 로 '승격'(user_id 불변 → 데이터 승계).
+// 무마찰 익명 세션(SessionBootstrap) 위에 카카오·구글 소셜 계정을 얹는다. 진입:
 //   · signInOAuth: 다른 기기/재설치에서 '기존 계정으로 로그인'(익명 세션 폐기 후 계정 세션으로 교체).
-// 둘 다 OAuth 리다이렉트를 유발하며, 성공 시 브라우저가 프로바이더로 이동했다가
+// OAuth 리다이렉트를 유발하며, 성공 시 브라우저가 프로바이더로 이동했다가
 // /auth/callback 으로 복귀한다(PKCE code 교환은 detectSessionInUrl 이 자동 처리).
 
 import type { User } from "@supabase/supabase-js";
@@ -120,37 +119,12 @@ function buildRedirectTo(next: string | undefined, provider: OAuthProvider, retr
 }
 
 /**
- * 소셜 계정으로 '계속하기' 1단계 — 우선 현재 익명 사용자에 identity 를 연결(회원가입)한다.
- * user_id(UUID)가 유지되어 취향·쿠폰·저장·제보 등 기존 데이터가 그대로 승계된다.
- * 만약 그 소셜 계정이 이미 다른(이전) 사용자에 연결돼 있으면, OAuth 왕복 후 콜백이
- * identity_already_exists 를 받아 signInOAuth(계정 전환)로 자동 폴백한다(호출부는 이 함수만 쓰면 된다).
- *
- * @returns 리다이렉트 전에 실패하면(예: "Allow manual linking" 미설정) { error } 반환.
- *   성공 시 브라우저가 프로바이더로 이동하므로 이 Promise 는 사실상 복귀하지 않는다.
- */
-export async function linkOAuth(
-  provider: OAuthProvider,
-  next?: string,
-): Promise<{ error: string | null }> {
-  try {
-    const supabase = createPublicClient();
-    const { error } = await supabase.auth.linkIdentity({
-      provider,
-      options: { redirectTo: buildRedirectTo(next, provider) },
-    });
-    return { error: error?.message ?? null };
-  } catch (err) {
-    return { error: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-/**
  * 소셜 계정으로 로그인(계정 전환). 현재 익명 세션은 폐기되고 해당 계정 세션으로 교체된다.
  * 그 소셜 계정이 처음이면 새 계정이 만들어진다(로그인/회원가입 통합).
  *
  * 호출부 둘:
  *   · /login 의 'SNS 계속하기' — 로그인 의도라 처음부터 이 경로(프로바이더 1회 왕복).
- *   · /auth/callback 의 identity_already_exists 자동 폴백 — linkOAuth 가 실패했을 때.
+ *   · /auth/callback 의 identity_already_exists 자동 폴백 — identity 연결 왕복이 실패했을 때.
  *
  * 게스트 데이터: uid 가 바뀌므로 captureGuestSession() 으로 익명 토큰을 sessionStorage 에 잡아두고,
  * 콜백의 mergeCapturedGuestData() 가 POST /account/merge-guest 로 원자 병합한다.

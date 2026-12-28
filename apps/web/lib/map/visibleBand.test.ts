@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { centerTargetFor, isInBand, MIN_BAND_PX, visibleBand } from "./visibleBand";
+import { centerTargetFor, MIN_BAND_PX, visibleBand } from "./visibleBand";
 
 // 계획 B3 — 고른 핀은 톱바·추천 패널·예측 줄·미리보기에 가리지 않는 띠의 가운데로 간다.
 
@@ -21,8 +21,6 @@ import { centerTargetFor, isInBand, MIN_BAND_PX, visibleBand } from "./visibleBa
   assert.equal(band.bottom, 530);
   assert.equal(band.centerY, 370);
   assert.equal(band.centerX, 195);
-  assert.ok(isInBand({ x: 195, y: 370 }, band, 20));
-  assert.equal(isInBand({ x: 195, y: 150 }, band), false, "톱바 밑은 띠 밖");
 }
 
 // 3) 가리는 것이 화면보다 두꺼우면 같은 비율로 줄여 최소 띠를 남긴다.

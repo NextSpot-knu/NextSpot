@@ -426,7 +426,6 @@
     "strollerOff": "ベビーカー条件をオフにする",
     "searchPlaceholder": "慶州の施設・メニュー・雰囲気を検索",
     "searchClear": "検索をクリア",
-    "voiceSearchSoon": "音声検索は準備中",
     "voiceSearchStart": "音声で検索",
     "voiceSearchListening": "聞き取り中…",
     "voiceSearchLabel": "音声検索",
@@ -471,7 +470,6 @@
     "parkingDistance": "現在地から約{n}m",
     "parkingLiveSpaces": "現在{available}台空き・全{total}台",
     "parkingDirections": "車で案内",
-    "soon": "準備中",
     "couponIssued": "🎟️ {rate}%クーポンをウォレットに追加しました",
     "forecastEstimateTag": "推定",
     "noRecClosedBody": "条件に合う場所はすべて本日休業です。他のカテゴリを見るか、明日もう一度ご確認ください。",
@@ -483,8 +481,6 @@
     "menuAll": "🍽 すべてのメニュー",
     "menuSetupHint": "🍽 メニュー: {cuisine}（最初に選んだ好み）",
     "menuAria": "メニューを選ぶ",
-    "voiceSearchUnsupported": "このブラウザでは音声検索を使えません",
-    "unsupported": "非対応",
     "tourApiTitle": "慶州のスポット 検索結果",
     "tourApiSource": "出典: ⓒ韓国観光公社",
     "ingestRequest": "次回の更新で追加をリクエスト",
@@ -616,12 +612,9 @@
     "pinOn": "この地点を固定",
     "pinOff": "固定を解除",
     "pinnedBadge": "固定中",
-    "pinnedHint": "固定した場所はそのままに、残りだけ組み直します",
     "replanChanged": "順番に合わせて組み直しました · {n} 件が変わりました",
     "replanReordered": "同じ場所を順番だけ変えて再計算しました",
     "replanSame": "今の条件ではこの組み合わせが最適です",
-    "replanFailed": "組み直せませんでした。しばらくしてからお試しください。",
-    "slotDropped": "条件を調整して{n}番目をもう一度組み立てられます",
     "slotNoCandidate": "徒歩時間や条件を広げると、周辺の{type}をさらに探せます",
     "slotClosedAtArrival": "到着時刻を変えると、営業中の場所をさらに探せます",
     "slotOverTimeBudget": "設定した滞在時間には収まりません",
@@ -702,7 +695,6 @@
     "crowdByVisitor": "訪問者 {rel}: {label}",
     "freshStale": "最新観測 · 1日前",
     "congestion": "混雑度",
-    "noData": "収集中",
     "remainingLabel": "残り",
     "remainingValue": "{seats}席（計{total}）",
     "spotScoreLabel": "SPOTスコア",
@@ -759,11 +751,6 @@
     "hourPm": "午後{h}時",
     "oClock": "{h}時",
     "congestionPreparing": "周辺のおすすめ",
-    "congestionSource": {
-      "measured": "実測",
-      "predicted": "予測",
-      "none": "収集中"
-    },
     "publicLicenseSource": "公共営業許可データ · {date}時点",
     "sourceDateUnknown": "最新公開分",
     "detailsExpand": "詳細を開く",
@@ -776,7 +763,6 @@
       "needs_confirmation": "営業時間未確認・出発前に確認",
       "likely_closed_unknown": "遅い時間 · 出発前に営業を確認"
     },
-    "evidenceNone": "混雑の根拠なし",
     "estimateLevel": "推定混雑: {label}",
     "baselineLevel": "普段のこの時間: {label}",
     "evidenceEstimated": "推定 · 慶州の公営駐車場の実測に基づく · {time}観測",
@@ -822,7 +808,6 @@
     "backAria": "地図に戻る",
     "brand": "NextSpot 待ち時間ボード",
     "title": "今出発したら？",
-    "arrivalWait": "到着時待ち{n}分",
     "heroBestWait": "到着時の最短待ち{n}分",
     "sectorCount": "{n}か所",
     "sectorCountOne": "{n}か所",
@@ -866,8 +851,6 @@
     "shareTextDepartures": "慶州旅行で道案内を使って{departures}回出発しました 🌿 - NextSpot",
     "shareCopied": "リンクをコピーしました",
     "shareCopyFail": "コピーに失敗しました",
-    "errorTitle": "旅の記録を再読み込みします",
-    "errorBody": "少々お待ちください。",
     "emptyTitle": "おすすめの場所へ出発すると、ここに記録がたまります",
     "emptyBody": "混んでいる場所の代わりに、おすすめの場所へ出発してみましょう。",
     "emptyCta": "地図から始める",
@@ -890,7 +873,6 @@
     "areaDemandLive": "リアルタイムの周辺動向",
     "areaDemandStats": "統計に基づく周辺動向",
     "areaDemandForecast": "実測履歴に基づく到着時予測",
-    "areaDemandHint": "半径2km圏の移動需要から、到着時点のゆとりを予測します。",
     "areaDemandRank": "近くの{total}か所中、周辺が{rank}番目にすいています",
     "areaDemandRankTop": "近くの{total}か所中、周辺がいちばんすいています",
     "areaDemandLower": "近くではすいている方",
@@ -1155,27 +1137,6 @@
     "updateSuccess": "パスワードを変更しました。もう一度ログインしてください。",
     "invalidLink": "リンクが無効または期限切れです。再設定メールをもう一度リクエストしてください。"
   },
-  "optimization": {
-    "hint": "徒歩の移動時間と好みを合わせて計算しています",
-    "course": {
-      "title": "分散コースを作成中",
-      "step1": "好みを反映",
-      "step2": "到着時刻を計算",
-      "step3": "動線を整理"
-    },
-    "waiting": {
-      "title": "今出発した場合を計算中",
-      "step1": "好みを反映",
-      "step2": "到着時刻を計算",
-      "step3": "代替案を整理"
-    },
-    "shared": {
-      "title": "共有されたコースを読み込み中",
-      "step1": "場所を確認",
-      "step2": "共有時刻を確認",
-      "step3": "動線を復元"
-    }
-  },
   "loadingReveal": {
     "waiting": {
       "title": "今、ゆとりある場所を探しています",
@@ -1246,7 +1207,6 @@
     "linkedNameUnknown": "連携完了",
     "documentFieldLabel": "証明書類",
     "documentAttached": "添付あり",
-    "documentMissing": "添付なし",
     "editRequest": "申請を修正",
     "withdrawRequest": "申請を取り消す",
     "withdrawNotice": "取り消すと、添付した証明書類も一緒に削除されます。",
@@ -1343,7 +1303,6 @@
     "empty": "まだ送信したお問い合わせはありません",
     "emptyCta": "お問い合わせする",
     "loadFailed": "お問い合わせ履歴を再読み込みします",
-    "loadFailedHint": "一覧を再読み込みしています — 送信されたお問い合わせは保存されています",
     "retry": "再試行",
     "loginRequired": "ログインすると、お問い合わせと回答を確認できます",
     "statusNew": "受付済み",
@@ -1351,9 +1310,7 @@
     "statusResolved": "対応完了",
     "replyTitle": "回答",
     "awaitingReply": "担当者が確認中です · 回答はこちらに表示されます",
-    "replyUnavailable": "回答は担当者の確認後、順次ご案内します",
     "repliedAt": "{date} 回答",
-    "anonymousHint": "ログイン前に送信したお問い合わせはここに表示されません",
     "newReplyBadge": "新しい回答"
   },
   "judgeAccount": {
@@ -1428,11 +1385,9 @@
     "roleNote": "実際の運用は権限のあるアカウントでログインします"
   },
   "demo": {
-    "badge": "デモデータを表示中",
     "sampleChip": "サンプル画面",
     "todayBadge": "今日",
     "weeklyBadge": "直近7日",
-    "badgeNote": "ログインなしで見られるサンプル画面です",
     "noSave": "デモでは保存されません",
     "enter": "デモを見る",
     "merchantBriefingText": "本日は15〜16時がいちばん混む時間帯です(予想混雑91%)。前後の時間帯(13時・18時)にお客様を分散すると、待ち時間なしでより多く受け入れられます。現在20%のタイムセールが72分残っており、本日の推薦表示184回のうち41人がルート案内を開始しました。",
@@ -1576,8 +1531,7 @@
     "legendNow": "今の混雑",
     "legendAhead": "+{h}時間後の混雑 · 推定",
     "legendPick": "おすすめ",
-    "areaNow": "今この一帯は{level} · 推定",
-    "loading": "予測を読み込み中"
+    "areaNow": "今この一帯は{level} · 推定"
   },
   "credit": {
     "tourapi": "出典: ⓒ韓国観光公社 TourAPI",

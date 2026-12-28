@@ -64,7 +64,9 @@ for (const bad of [undefined, null, '75', NaN, Infinity, -1, 101, {}, []]) {
   for (const file of ['lib/map/markerSvg.ts', 'lib/map/heatmap.ts']) {
     const src = readFileSync(join(WEB, file), 'utf8').replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(src, /level >= 0\.75/, `${file} 에 하드코딩된 0.75 혼잡 경계가 남아 있다`);
-    assert.match(src, /congestionKey\(level, busyAt\)/, `${file} 이 공용 등급 판정을 쓰지 않는다`);
+    // 핀은 pinDisplay 의 두 갈래(예측·실측) 모두, 히트맵은 level 하나가 같은 판정을 탄다.
+    const call = file.endsWith('markerSvg.ts') ? /grade = congestionKey\(.*, busyAt\);/g : /congestionKey\(level, busyAt\)/g;
+    assert.equal(src.match(call)?.length ?? 0, file.endsWith('markerSvg.ts') ? 2 : 1, `${file} 이 공용 등급 판정을 쓰지 않는다`);
   }
 }
 

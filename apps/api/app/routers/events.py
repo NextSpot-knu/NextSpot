@@ -89,8 +89,7 @@ class FestivalEvent(BaseModel):
     #     로케일 파라미터 없이 3로케일 일괄 동봉(계약 ②) — 캐시 미적재·키 미설정이면 None
     #     이고 프런트는 한국어 원문(overview)으로 폴백한다(무해). ko 는 항상 원문(계약 ⑤).
     #   summary_llm_status: LLM 관찰 필드(llmStatus 관례, §-15) —
-    #     "llm"|"pending"|"rejected"|"llm_failed"|"disabled". 웹은 이 값으로
-    #     'nextspot:llm-debug' CustomEvent 를 발행한다(FestivalBanner).
+    #     "llm"|"pending"|"rejected"|"llm_failed"|"disabled".
     overview_i18n: Optional[dict[str, str]] = None
     summary_llm_status: Optional[str] = None
 

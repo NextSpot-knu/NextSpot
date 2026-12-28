@@ -614,35 +614,6 @@ export const BASIS_BADGE: Record<BasisKind, string> = {
   scenario: SCENARIO_BADGE,
 };
 
-/** 근거 어휘 → 부제의 근거 한 줄(배지 뒤에 붙는 '무엇으로 만든 값인가'). */
-export const BASIS_METHOD: Record<Exclude<BasisKind, 'measured'>, string> = {
-  estimate: '공영주차 실측 + 관광공사 집중률 기반',
-  predicted: '업종 시간대 패턴 × 요일 계수',
-  scenario: '도입 목표 패턴 × 시각 진행률',
-};
-
-/**
- * 비실측 값 아래 한 줄. 실측이면 null(기존 부제 그대로).
- *   · 실측 1~4건: '시나리오 · 도입 목표 패턴 × 시각 진행률 · 실측 3건 수집 중'
- *   · 실측 0건/모름: '시나리오 · 도입 목표 패턴 × 시각 진행률 · 실측 5건부터 자동 전환'
- * 0건을 문장에 적지 않는다(측정한 0 이 아니다).
- */
-export function basisSubline({
-  basis,
-  measuredCount,
-  unit = '건',
-}: {
-  basis: BasisKind;
-  measuredCount?: number | null;
-  unit?: string;
-}): string | null {
-  if (basis === 'measured') return null;
-  const head = `${BASIS_BADGE[basis]} · ${BASIS_METHOD[basis]}`;
-  const n = typeof measuredCount === 'number' && Number.isFinite(measuredCount) ? Math.trunc(measuredCount) : 0;
-  if (n >= 1 && n < MIN_MEASURED_SAMPLES) return `${head} · 실측 ${n}${unit} 수집 중`;
-  return `${head} · 실측 ${MIN_MEASURED_SAMPLES}${unit}부터 자동 전환`;
-}
-
 /** CSV 의 '근거' 칸 — 파일에는 배지가 없으므로 네 어휘를 글자로 적는다. */
 export function csvBasisLabel(basis: BasisKind): string {
   return BASIS_BADGE[basis];

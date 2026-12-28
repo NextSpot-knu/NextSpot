@@ -156,22 +156,3 @@ export function pinSvg(display: PinDisplay, type: string, options: { selected?: 
 // 몸통(물방울) — 위 둥근 머리 + 아래 뾰족한 끝. 테두리가 잘리지 않게 viewBox 안쪽 2px 여백.
 const PIN_PATH =
   "M20 2.2C10.6 2.2 3 9.7 3 19c0 11.9 15.4 25.2 16.1 25.8a1.4 1.4 0 0 0 1.8 0C21.6 44.2 37 30.9 37 19 37 9.7 29.4 2.2 20 2.2z";
-
-/**
- * 예전 API — 실측 혼잡도 하나로 핀을 그린다. 새 화면은 pinDisplay + pinSvg 를 쓴다. 등급 판정은 같은
- * congestionKey(level, busyAt) 이고, 근거가 없으면 빈 핀(회색·검정 아님)이다.
- */
-export const getMarkerSvg = (
-  type: string,
-  level: number | null | undefined,
-  _features?: unknown,
-  selected: boolean = false,
-  // '혼잡' 경계는 운영자 설정(GET /system/public-settings)에서 온다(congestionScale.ts).
-  busyAt: number = DEFAULT_BUSY_THRESHOLD,
-) => {
-  const grade = typeof level === "number" ? congestionKey(level, busyAt) : null;
-  const display: PinDisplay = {
-    style: grade ? "filled" : "hollow", grade, ring: null, rank: null, width: 40, height: 50, zIndex: grade ? 5 : 1,
-  };
-  return pinSvg(display, type, { selected });
-};

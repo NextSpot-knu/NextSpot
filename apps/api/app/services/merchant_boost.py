@@ -28,7 +28,7 @@ import structlog
 
 logger = structlog.get_logger()
 
-# 좌석 상태 레벨 → 혼잡도(0~1) 매핑. merchant.py 의 _SEAT_LEVELS 와 동일 집합을 소비한다.
+# 좌석 상태 레벨 → 혼잡도(0~1) 매핑. merchant.py 좌석 방송 API 가 받는 값과 동일 집합을 소비한다.
 SEAT_LEVEL_CONGESTION = {"low": 0.15, "mid": 0.5, "full": 0.9}
 
 # 좌석 상태 신선도 기준(분) — 이보다 오래된 방송은 무시한다(오래된 값으로 오도 금지).

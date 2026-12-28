@@ -420,7 +420,6 @@
     "strollerOff": "유모차 조건 끄기",
     "searchPlaceholder": "경주 장소·메뉴·분위기 검색",
     "searchClear": "검색 지우기",
-    "voiceSearchSoon": "음성 검색 준비 중",
     "voiceSearchStart": "음성으로 검색",
     "voiceSearchListening": "듣고 있어요…",
     "voiceSearchLabel": "음성 검색",
@@ -465,7 +464,6 @@
     "parkingDistance": "현재 위치에서 약 {n}m",
     "parkingLiveSpaces": "현재 {available}면 여유 · 총 {total}면",
     "parkingDirections": "자동차 길안내",
-    "soon": "준비 중",
     "couponIssued": "🎟️ {rate}% 쿠폰이 쿠폰함에 담겼어요",
     "forecastEstimateTag": "추정",
     "noRecClosedBody": "지금 조건에 맞는 곳이 모두 오늘 휴무예요. 다른 분류를 둘러보거나 내일 다시 확인해 주세요.",
@@ -477,8 +475,6 @@
     "menuAll": "🍽 메뉴 전체",
     "menuSetupHint": "🍽 메뉴: {cuisine} (처음 고른 취향)",
     "menuAria": "메뉴 고르기",
-    "voiceSearchUnsupported": "이 브라우저에서는 음성 검색을 쓸 수 없어요",
-    "unsupported": "미지원",
     "tourApiTitle": "경주 장소 검색 결과",
     "tourApiSource": "출처: ⓒ한국관광공사",
     "ingestRequest": "다음 배치 추가 요청",
@@ -610,12 +606,9 @@
     "pinOn": "이 자리 고정",
     "pinOff": "고정 해제",
     "pinnedBadge": "고정됨",
-    "pinnedHint": "고정한 곳은 그대로 두고 나머지만 다시 짜요",
     "replanChanged": "순서에 맞춰 다시 짰어요 · {n}곳이 바뀌었어요",
     "replanReordered": "같은 곳들을 순서만 바꿔 다시 계산했어요",
     "replanSame": "지금 조건에서 고를 수 있는 곳이 이 조합이에요",
-    "replanFailed": "다시 짜지 못했어요. 잠시 후 다시 시도해 주세요.",
-    "slotDropped": "{n}번째 자리는 조건을 바꿔 다시 채울 수 있어요",
     "slotNoCandidate": "도보 시간이나 조건을 넓히면 주변 {type}을 더 찾아볼 수 있어요",
     "slotClosedAtArrival": "도착 시각을 바꾸면 영업 중인 곳을 더 찾을 수 있어요",
     "slotOverTimeBudget": "설정한 여행 시간 안에 들르기 어려워요",
@@ -696,7 +689,6 @@
     "crowdByVisitor": "방문객 {rel}: {label}",
     "freshStale": "최근 관측 기준 · 하루 전",
     "congestion": "혼잡도",
-    "noData": "수집 중",
     "remainingLabel": "잔여",
     "remainingValue": "{seats}자리 (총 {total})",
     "spotScoreLabel": "SPOT 점수",
@@ -753,11 +745,6 @@
     "hourPm": "오후 {h}시",
     "oClock": "{h}시",
     "congestionPreparing": "주변 대안 추천",
-    "congestionSource": {
-      "measured": "실측",
-      "predicted": "예측",
-      "none": "수집 중"
-    },
     "publicLicenseSource": "공공 인허가 데이터 · {date} 기준",
     "sourceDateUnknown": "최신 공개 기준",
     "detailsExpand": "상세 정보 펼치기",
@@ -770,7 +757,6 @@
       "needs_confirmation": "영업시간 미확인 · 출발 전 확인",
       "likely_closed_unknown": "늦은 시간 · 출발 전 영업 확인"
     },
-    "evidenceNone": "혼잡 근거 없음",
     "estimateLevel": "추정 혼잡: {label}",
     "baselineLevel": "평소 이 시간: {label}",
     "evidenceEstimated": "추정 · 경주 공영주차 실측 기반 · {time} 관측",
@@ -816,7 +802,6 @@
     "backAria": "지도로 돌아가기",
     "brand": "NextSpot 대기 보드",
     "title": "지금 출발하면?",
-    "arrivalWait": "도착 시 대기 {n}분",
     "heroBestWait": "도착 시 최단 대기 {n}분",
     "sectorCount": "{n}곳",
     "sectorCountOne": "{n}곳",
@@ -860,8 +845,6 @@
     "shareTextDepartures": "경주 여행에서 길안내로 {departures}번 출발했어요 🌿 - NextSpot",
     "shareCopied": "링크를 복사했어요",
     "shareCopyFail": "복사에 실패했어요",
-    "errorTitle": "여행 기록을 다시 불러올게요",
-    "errorBody": "잠시만 기다려 주세요.",
     "emptyTitle": "추천받은 곳으로 출발하면 여기에 기록이 쌓여요",
     "emptyBody": "붐비는 곳 대신 추천받은 곳으로 출발해 보세요.",
     "emptyCta": "지도에서 시작",
@@ -884,7 +867,6 @@
     "areaDemandLive": "실시간 주변 흐름",
     "areaDemandStats": "통계 기반 주변 흐름",
     "areaDemandForecast": "이력 기반 도착 전망",
-    "areaDemandHint": "반경 2km 주변 지역의 실시간 이동 수요로 도착 시점의 여유를 예측해요.",
     "areaDemandRank": "근처 {total}곳 중 주변이 {rank}번째로 한산해요",
     "areaDemandRankTop": "근처 {total}곳 중 주변이 가장 한산해요",
     "areaDemandLower": "근처에서 한산한 편",
@@ -1149,27 +1131,6 @@
     "updateSuccess": "비밀번호가 변경되었습니다. 다시 로그인해 주세요.",
     "invalidLink": "링크가 만료되었거나 올바르지 않습니다. 재설정 메일을 다시 요청해 주세요."
   },
-  "optimization": {
-    "hint": "도보 이동시간과 취향을 함께 계산하고 있어요",
-    "course": {
-      "title": "분산 코스를 짜는 중",
-      "step1": "취향 반영",
-      "step2": "도착 시각 계산",
-      "step3": "동선 정리"
-    },
-    "waiting": {
-      "title": "지금 출발하면 어떨지 계산 중",
-      "step1": "취향 반영",
-      "step2": "도착 시각 계산",
-      "step3": "대안 정리"
-    },
-    "shared": {
-      "title": "공유받은 코스를 불러오는 중",
-      "step1": "장소 확인",
-      "step2": "공유 시각 확인",
-      "step3": "동선 복원"
-    }
-  },
   "loadingReveal": {
     "waiting": {
       "title": "지금 여유로운 곳을 찾는 중",
@@ -1240,7 +1201,6 @@
     "linkedNameUnknown": "연결 완료",
     "documentFieldLabel": "증빙 서류",
     "documentAttached": "첨부됨",
-    "documentMissing": "첨부 없음",
     "editRequest": "신청 수정",
     "withdrawRequest": "신청 취소",
     "withdrawNotice": "취소하면 첨부한 증빙 서류도 함께 삭제돼요.",
@@ -1337,7 +1297,6 @@
     "empty": "아직 보낸 문의가 없어요",
     "emptyCta": "문의하기",
     "loadFailed": "문의 내역을 다시 불러올게요",
-    "loadFailedHint": "목록을 다시 불러오는 중이에요 — 보낸 문의는 그대로 있어요",
     "retry": "다시 시도",
     "loginRequired": "로그인하면 보낸 문의와 답변을 볼 수 있어요",
     "statusNew": "접수됨",
@@ -1345,9 +1304,7 @@
     "statusResolved": "처리 완료",
     "replyTitle": "답변",
     "awaitingReply": "담당자가 확인하고 있어요 · 답변은 이 자리에 표시됩니다",
-    "replyUnavailable": "답변은 담당자 확인 후 순차적으로 안내해 드려요",
     "repliedAt": "{date} 답변",
-    "anonymousHint": "로그인 전에 보낸 문의는 여기에 표시되지 않아요",
     "newReplyBadge": "새 답변"
   },
   "judgeAccount": {
@@ -1422,11 +1379,9 @@
     "cycleOnRequest": "요청 시 조회"
   },
   "demo": {
-    "badge": "데모 데이터로 보는 중",
     "sampleChip": "예시 화면",
     "todayBadge": "오늘",
     "weeklyBadge": "최근 7일",
-    "badgeNote": "로그인 없이 보는 예시 화면입니다",
     "noSave": "데모에서는 저장되지 않아요",
     "enter": "데모로 둘러보기",
     "merchantBriefingText": "오늘은 15~16시가 가장 붐비는 시간대예요(예상 혼잡 91%). 그 앞뒤 시간대(13시·18시)로 손님을 나누면 대기 없이 더 받을 수 있어요. 지금 20% 타임세일이 72분 남아 있고, 오늘 추천 노출 184회 중 41명이 길안내를 시작했어요.",
@@ -1576,8 +1531,7 @@
     "legendNow": "지금 혼잡",
     "legendAhead": "+{h}시간 후 혼잡 · 추정",
     "legendPick": "추천",
-    "areaNow": "지금 이 일대 {level} · 추정",
-    "loading": "예측을 불러오는 중"
+    "areaNow": "지금 이 일대 {level} · 추정"
   },
   "credit": {
     "tourapi": "출처: ⓒ한국관광공사 TourAPI",

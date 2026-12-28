@@ -5,8 +5,8 @@
 //
 // 웹과 다른 것:
 //   · 모든 요청에 X-NextSpot-Client: ios|android(httpCore 참고). 지역 헤더는 싣지 않는다 — 앱 v1 은 경주만.
-//   · 옮기지 않은 것: 내부 지역(S3) 조회·setApiRegion(개발자 전용 서울), 가정 시각 시뮬레이터(M14 — v1 제외),
-//     prefetchDemoHotPaths(심사 데모용 캐시 데우기). 필요해지면 웹 원본에서 옮긴다.
+//   · 옮기지 않은 것: 내부 지역(S3) 조회(개발자 전용 서울), 가정 시각 시뮬레이터(M14 — v1 제외).
+//     필요해지면 웹 원본에서 옮긴다.
 import { Platform } from 'react-native';
 import type { Locale } from '@/lib/i18n/config';
 import { uniqueSyntheticRecommendationIds } from '@/lib/recommendationIds';

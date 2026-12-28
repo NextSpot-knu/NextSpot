@@ -121,8 +121,3 @@ async def get_gyeongju_weather(now: datetime | None = None) -> Optional[dict]:
             result = None
         _cache = (mono, _TTL_OK if result else _TTL_FAIL, result)
         return result
-
-
-def clear_weather_cache() -> None:
-    global _cache
-    _cache = None

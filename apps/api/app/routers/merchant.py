@@ -146,11 +146,6 @@ def _region_rejected(exc: Exception) -> bool:
 router = APIRouter(prefix="/api/v1/merchant", tags=["merchant"])
 
 _STATS_WINDOW_DAYS = 7
-# 타임세일 UI 는 15/20/30% × 1/2/3시간의 고정 3×3 그리드다 — 서버도 동일 값만 허용해
-# 임의 값(남용/오입력) 발행을 원천 차단한다.
-_RATE_OPTIONS = (0.15, 0.20, 0.30)
-_DURATION_MINUTES_OPTIONS = (60, 120, 180)
-_SEAT_LEVELS = ("low", "mid", "full")
 
 
 # =========================================================================

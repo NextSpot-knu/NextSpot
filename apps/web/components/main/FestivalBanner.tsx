@@ -58,7 +58,7 @@ interface FestivalEvent {
   usetimefestival?: string | null;
   // P1-4 다국어 요약 — 진행 중 + overview 보유 축제만 백엔드가 채운다(무해 폴백: 부재 시 원문).
   //   overviewI18n: {en,ja,zh} AI 요약·번역(백엔드 캐시 히트분만 — 부분 채택 가능).
-  //   summaryLlmStatus: LLM 관찰 필드 — 'nextspot:llm-debug' CustomEvent 발행용.
+  //   summaryLlmStatus: LLM 관찰 필드.
   overviewI18n?: Record<string, string> | null;
   summaryLlmStatus?: string | null;
 }
@@ -79,21 +79,6 @@ function extractHomepageUrl(raw?: string | null): string | null {
 }
 
 const OVERVIEW_CLAMP_THRESHOLD = 90;
-
-// LLM 동작 디버그 배지 — lib/api-client.ts / lib/admin-api.ts 가 발행하는 'nextspot:llm-debug'
-// CustomEvent 와 동일 메커니즘(components/LlmDebugToast.tsx 가 구독 — 라벨은 오케스트레이터가 추가).
-// 백엔드가 summary_llm_status 를 아직 안 주는 구버전 응답이면 발행하지 않는다(방어적).
-// 어떤 예외도 조용히 무시 — 디버그 배지는 절대 주 기능(축제 목록)을 방해하지 않는다.
-function dispatchFestivalLlmDebug(events: FestivalEvent[]): void {
-  if (typeof window === 'undefined') return;
-  const status = events.find((ev) => ev.summaryLlmStatus)?.summaryLlmStatus;
-  if (!status) return;
-  try {
-    window.dispatchEvent(new CustomEvent('nextspot:llm-debug', { detail: { feature: 'festival', status } }));
-  } catch {
-    // CustomEvent 미지원 등 — 무시
-  }
-}
 
 // 세션 캐시 — 지도 재방문마다 백엔드/TourAPI 를 다시 두드리지 않는다(백엔드 24h 캐시와 별개의 프런트 절약).
 const CACHE_KEY = 'nextspot_events_v1';
@@ -124,7 +109,6 @@ function loadFestivalEvents(): Promise<FestivalEvent[] | null> {
       const res = await apiClient.get('/api/v1/events');
       if (res?.source !== 'tourapi' || !Array.isArray(res.events)) return null;
       const events = res.events as FestivalEvent[];
-      dispatchFestivalLlmDebug(events); // 응답 파싱 직후 중앙 발행(api-client 관례 미러)
       try {
         sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), events }));
       } catch { /* 시크릿 모드 등 저장 실패는 무시 */ }

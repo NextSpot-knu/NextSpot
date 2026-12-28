@@ -102,7 +102,6 @@ const PER_TYPE_LIMIT = 8;
 // 이 보드는 대기 짧은 순으로 다시 세우고 카드에 영업 확인 여부를 말하지 않아, 채운 가게가 1위에 서면 문 닫은 곳을
 // '덜 기다리는 곳' 으로 내세우게 된다. 지도 카드·대안 화면은 음식점·카페 요청에서만 켠다 — 그 카드는 '출발 전에 카카오맵에서
 // 영업시간을 먼저 보여 드려요' 를 달고 길안내 전에 영업시간을 먼저 확인시킨다(api-client fillsWeakerTiersFor).
-// 프리페치(api-client prefetchDemoHotPaths)도 같은 값이어야 서버 응답 캐시 키가 맞는다.
 const BOARD_FILLS_WEAKER_TIERS = false;
 
 // 스테일-우선 캐시 — 마지막 성공 보드를 로컬에 보관해 재방문 시 **즉시** 그리고,

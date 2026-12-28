@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { getMarkerSvg, isPaintableMeasurement, PIN_SIZES, pinDisplay, pinSvg } from "./markerSvg";
+import { isPaintableMeasurement, PIN_SIZES, pinDisplay, pinSvg } from "./markerSvg";
 
 // 계획 B3 — 지도 핀(pinDisplay): 24시간 안쪽 실측만 칠하고, 나머지는 옅은 빈 핀, 서버 상위 추천은 금색 고리 + 순위.
 const NOW = new Date("2026-10-07T05:00:00Z");
@@ -96,7 +96,6 @@ const NO_GREY_OR_BLACK = /#000(?![0-9a-f])|#000000|#4b5563/i;
     }
   }
   assert.match(decode(pinSvg(pinDisplay({ type: "cafe", level: null, now: NOW }), "cafe", { dark: true })), /#3a3027/, "야간 빈 핀 몸통은 #3a3027");
-  assert.doesNotMatch(decode(getMarkerSvg("cafe", null)), NO_GREY_OR_BLACK, "예전 API 도 회색·검정을 쓰지 않는다");
 }
 
 console.log("markerSvg tests passed");

@@ -33,7 +33,6 @@ import {
 import {
   KST_WEEKDAY_LABELS,
   MIN_MEASURED_SAMPLES,
-  PREDICTED_BADGE,
   type PredictedBasisInfo,
   type PredictedDay,
 } from './adminPredictedView';
@@ -237,8 +236,6 @@ export function predictedBannerHeadline(info: Pick<PredictedBasisInfo, 'anchor'>
     ? '아래 시설 혼잡 지표는 업종 시간대 패턴 × 오늘 추정(공영주차 실측 + 관광공사 집중률) 앵커 기반 예측치입니다'
     : PREDICTED_BANNER_HEADLINE;
 }
-/** 예측 배너 칩. */
-export const PREDICTED_BANNER_CHIP = `${PREDICTED_BADGE} · 오늘 (KST)`;
 /** 예측 배너의 전환 문장 — 무엇이 쌓이면 무엇으로 바뀌는지. */
 export const PREDICTED_SWITCH_SENTENCE = '공영주차 실측이 쌓이면 추정으로, 현장 관측이 들어오면 실측으로 자동 전환됩니다';
 /** 혼합 모드 문장(추정 격자) — 추정은 있는데 미래 시간과 추정 대상이 아닌 업종을 예측으로 채웠을 때. */

@@ -211,13 +211,3 @@ export function localeVoiceCommand(utterance: string, locale: string): VoiceAppC
   const type = LOCALE_TYPE_WORDS[locale].find(({ pattern }) => pattern.test(text))?.type;
   return type ? { name: "set_facility_type", args: { facilityType: type } } : null;
 }
-
-/**
- * 카드 진입 발화 문장. 핵심은 백엔드가 만든 reason을 그대로 읽어주는 것.
- * 예: "1번째 추천이에요. 황리단길 감성카페 봄. 도보 2분, 예상 대기 8분 수준으로 지금 가장 여유로워요. 여기로 안내할까요?"
- */
-export function buildCardSpeech(name: string, reason: string, indexZeroBased: number): string {
-  const r = (reason || "").slice(0, 200).trim();
-  const body = r ? `${name}. ${r}` : `${name}.`;
-  return `${indexZeroBased + 1}번째 추천이에요. ${body} 여기로 안내할까요?`;
-}

@@ -7,7 +7,7 @@ import type { Locale } from "./i18n/config";
 import { ensureAnonymousSession } from "./anonymousSession";
 import { uniqueSyntheticRecommendationIds } from "./recommendationIds";
 import { ttlPromiseCache } from "./ttlPromiseCache";
-import { getActiveRegion, setActiveRegion } from "./regionRuntime";
+import { getActiveRegion } from "./regionRuntime";
 import { regionRequestHeaders } from "./regionHeaders";
 import {
   asksForStroller,
@@ -106,24 +106,6 @@ export function isServiceUnavailable(err: unknown): err is ServiceUnavailableErr
 
 // 키 변환은 lib/caseTransform.ts 로 분리했다(테스트 가능하게 — 그 파일 주석 참고).
 // 응답은 camelCase 로, 요청은 snake_case 로 나간다.
-
-// --- LLM 동작 디버그 배지 이벤트 (개발 전용) ---
-// components/LlmDebugToast.tsx 가 구독하는 전역 CustomEvent. 백엔드가 llm_status/reason_source
-// 필드를 아직 안 주는 구버전 응답에도 무해하도록, 호출부는 필드가 있을 때만 발행한다(방어적).
-// 정적 export(SSR) 안전을 위해 window 존재 가드 필수.
-type LlmDebugDetail =
-  | { feature: "voice" | "lab"; status: string }
-  | { feature: "reason"; llmCount: number; templateCount: number };
-
-function dispatchLlmDebug(detail: LlmDebugDetail): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.dispatchEvent(new CustomEvent("nextspot:llm-debug", { detail }));
-  } catch {
-    // 디버그 배지는 절대 주 기능(추천/음성/실험실 응답)을 방해하지 않는다(Codex P2) —
-    // CustomEvent 미지원·패치된 dispatchEvent 등 어떤 예외도 조용히 무시.
-  }
-}
 
 // 로컬 전용: FastAPI 백엔드 직접 호출(기본 http://localhost:8000). 대회용 API Gateway 경유는 제거됨.
 const BASE_URL = process.env.NEXT_PUBLIC_FASTAPI_URL || "http://localhost:8000";
@@ -326,14 +308,6 @@ export const apiClient = {
   getFreshness: (): Promise<FreshnessResponse> =>
     request("/api/v1/freshness", { method: "GET" }),
 };
-
-/**
- * api-client 가 싣는 지역을 바꾼다. 지역 상태는 lib/regionRuntime 한 칸이라 RegionProvider 의 setActiveRegion 과 같다 —
- * 프로바이더 밖(테스트·도구)에서 api-client 만 import 한 쪽을 위한 이름이다.
- */
-export function setApiRegion(id: string | null | undefined): void {
-  setActiveRegion(id);
-}
 
 // ── 내부 검증 지역(S3) — GET /api/v1/internal/regions* ───────────────────────────────────────────────
 // 내부 계정(developer)만 부른다(서버 require_internal_region_viewer: 401·403). 응답은 keysToCamel 을 거친 모양이다 —
@@ -649,11 +623,6 @@ export function assumedAtIsoForPreset(id: string): string | null {
   return new Date(utcMs).toISOString();
 }
 
-/** 현재 저장된 프리셋 기준 절대 시각(UTC ISO). 'now' 면 null. */
-export function getAssumedAtIso(): string | null {
-  return assumedAtIsoForPreset(getStoredAssumedPreset());
-}
-
 // --- SPOT 추천 엔진 연동 API 함수 ---
 
 // 경주 **추정 모드**의 시설별 혼잡 추정(백엔드 congestion_estimator_service.estimate_evidence).
@@ -805,7 +774,7 @@ export interface RecommendationResponse {
   };
   distanceM: number;
   reason?: string; // 백엔드 템플릿 생성 추천 사유 (snake_case reason → camel reason)
-  // 추천 사유가 LLM(Solar)로 생성됐는지 템플릿인지 — LLM 동작 디버그 배지 집계용(구버전 응답엔 없음).
+  // 추천 사유가 LLM(Solar)로 생성됐는지 템플릿인지 — 관찰 필드(구버전 응답엔 없음).
   reasonSource?: "llm" | "template";
   // 혼잡 3단계 근거(CONGESTION_TRUST_SPEC): measured=congestion_logs 실측(사장 확인 포함),
   // predicted=학습된 모델의 AI 예측, none=근거 없음(혼잡 정보 준비 중). 구버전 응답엔 없음.
@@ -861,24 +830,6 @@ export async function reportFacilityAvailability(
   return apiClient.post("/api/v1/reports/availability", { facilityId, status });
 }
 
-/** 추천 목록의 reasonSource 를 집계해 디버그 배지 이벤트를 1회 발행한다(항목에 하나도 없으면 무발행). */
-function dispatchReasonSourceDebug(items: RecommendationResponse[]): void {
-  let llmCount = 0;
-  let templateCount = 0;
-  let seen = false;
-  for (const item of items) {
-    if (item.reasonSource === "llm") {
-      llmCount++;
-      seen = true;
-    } else if (item.reasonSource === "template") {
-      templateCount++;
-      seen = true;
-    }
-  }
-  if (!seen) return;
-  dispatchLlmDebug({ feature: "reason", llmCount, templateCount });
-}
-
 export async function getRecommendations(
   originalFacilityId: string,
   userLocation: { lat: number; lng: number },
@@ -926,7 +877,6 @@ export async function getRecommendations(
   }
   // 서버가 유모차 조건을 몰라 빼고 물었으면 같은 판정으로 거른다(lib/strollerSupport).
   const res = result.strollerDropped ? keepStrollerFriendly(result.data) : result.data;
-  dispatchReasonSourceDebug(res);
   return uniqueSyntheticRecommendationIds(res);
 }
 
@@ -1070,9 +1020,6 @@ export async function classifyLabReason(
     `/api/v1/lab/${feedbackId}/reason/classify`,
     { text }
   );
-  if (data.llmStatus) {
-    dispatchLlmDebug({ feature: "lab", status: data.llmStatus });
-  }
   // updatedVector 는 answerLabReason 과 같은 뜻이다(서버가 취향 프로필을 실제로 움직였을 때만 true).
   return { resolved: data.resolved === true, updatedVector: data.updatedVector === true };
 }
@@ -1128,7 +1075,6 @@ export async function recommendByType(
   }, { signal, timeoutMs });
   // 서버가 유모차 조건을 몰라 빼고 물었으면 같은 판정으로 거른다(lib/strollerSupport).
   const res = strollerDropped ? keepStrollerFriendly(data) : data;
-  dispatchReasonSourceDebug(res);
   return uniqueSyntheticRecommendationIds(res);
 }
 
@@ -1195,7 +1141,7 @@ export interface VoiceTurnResult {
   // filter 매치 0건일 때 백엔드가 제안한 '유사 대안'(같은 계열) 후보 id — spoken 이
   // "…안내해드릴까요?"로 물었고, 다음 턴 accept 를 이 후보 select 로 처리한다(구버전 응답엔 없음).
   suggestionId?: string | null;
-  // 이번 턴이 LLM(Solar)로 처리됐는지/키워드 폴백인지 — LLM 동작 디버그 배지용(구버전 응답엔 없음).
+  // 이번 턴이 LLM(Solar)로 처리됐는지/키워드 폴백인지 — 관찰 필드(구버전 응답엔 없음).
   llmStatus?: "keyword" | "llm" | "llm_failed" | "gated" | "disabled";
   command?: VoiceAppCommand | null;
 }
@@ -1219,15 +1165,11 @@ export async function voiceTurn(
   candidates: VoiceTurnCandidate[],
   appContext?: VoiceAppContext,
 ): Promise<VoiceTurnResult> {
-  const res: VoiceTurnResult = await apiClient.post("/api/v1/voice/turn", {
+  return apiClient.post("/api/v1/voice/turn", {
     utterance,
     facilityType,
     currentName,
     candidates,
     appContext,
   });
-  if (res.llmStatus) {
-    dispatchLlmDebug({ feature: "voice", status: res.llmStatus });
-  }
-  return res;
 }
