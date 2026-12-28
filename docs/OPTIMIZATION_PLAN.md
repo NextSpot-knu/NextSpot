@@ -243,10 +243,18 @@ DB 항목은 마이그레이션 파일과 쿼리만 보고 판단했다. 운영 
 
 | 묶음 | 내용(순위 목록 번호) | 파일 범위 | 상태 | 커밋 |
 |---|---|---|---|---|
-| 가. API 추천 | 2 · 5 · 16 중 종류별 추천 · 17 중 입력 | `routers/{recommendations,courses,preferences,reports}` · `preference_vector_service` · `coupon_service` · `facility_cache` | 진행 중 | |
-| 나. API 신호·배치 | 4 · 6 · 7 · 11 · 14 · 15 · 16 나머지 · 17 중 호출 · 18 · 22 | `area_demand*` · 날씨·카카오·화장실·주차·축제 서비스 · `impact` · 추정 두 서비스 · `scripts/{train,ingest_tourapi}` · 새 마이그레이션 | 진행 중 | |
+| 가. API 추천 | 2 · 5 · 16 중 종류별 추천 · 17 중 입력 | `routers/{recommendations,courses,preferences,reports}` · `preference_vector_service` · `coupon_service` · `facility_cache` | 끝(게이트·검토 통과) | `984346e` |
+| 나. API 신호·배치 | 4 · 6 · 7 · 11 · 14 · 15 · 16 나머지 · 17 중 호출 · 18 · 22 | `area_demand*` · 날씨·카카오·화장실·주차·축제 서비스 · `impact` · 추정 두 서비스 · `scripts/{train,ingest_tourapi}` · 새 마이그레이션 | 게이트 통과, 검토 중. **11번은 못 했다**(아래) | |
 | 다. 웹 관광객 | 3 · 9 · 10 · 12 · 13 · 21 · 결정 다 | `layout` · `main` · `recommend` · `saved` · 첫 화면 · `sw.js` · `vercel.json` · `oauthFlow` | 진행 중 | |
 | 라. 웹 관제 | 1 · 8 · 20 · 결정 가·나 | `app/admin/*` · `app/dev` · `app/merchant` · `components/admin` | 진행 중 | |
-| 마. 모바일 | 19 중 앱 · 결정 라·바 | `apps/mobile` | 진행 중 | |
+| 마. 모바일 | 19 중 앱 · 결정 라·바 | `apps/mobile` | 고침(-948줄), 검토 중 | |
 | 바. 작은 것 | 결정 사·자 | `ingest.yml` · `SYSTEM_MAP` | 끝(실제 야간 실행은 main 반영 뒤에만 확인됨) | 이 줄을 넣은 커밋 |
 | 사. 정리 | 19 중 웹·API · 결정 마 | 앞 묶음이 커밋된 뒤 | 대기 | |
+
+## 고치다가 알게 된 것
+
+- **11번(N시간 뒤 추천이 서버를 멈춤)은 코드를 바꾸지 않았다.** 그 함수들은 본문 해시로 잠겨 있고 "바꾸려면 PM 승인"이라고 적혀 있다.
+  시험판으로 재 보니 스레드로 옮기기만 해서는 나아지지 않는다(멈춤 1.14~1.27초 → 0.86~2.05초, 격자 96개 합성 자료). 동시 2개로 제한해야
+  0.1초로 줄지만 첫 요청은 두 배 걸린다(2.5~2.8초 → 4.9~5.3초). **권장: 밀린 사람 작업인 `AREA_DEMAND_SOURCE=matrix` 전환**(코드 0줄, HANDOVER "P2a").
+- 남겨 둔 작은 것(고치기 전부터 있던 것): 취향 저장이 실패해도 "반영했어요"라고 답한다(`preference_vector_service.py` `upsert_user_vector`) ·
+  추천의 초기 벡터 저장이 같은 순간의 취향 저장을 덮을 수 있다(아주 짧은 틈) · 이미 쿠폰이 있는 가게에서 세 번째 제보를 하면 배지가 `0/3` 으로 보인다.
