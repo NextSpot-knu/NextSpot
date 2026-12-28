@@ -1,4 +1,13 @@
 # HANDOVER 로그 (2026-06-30 ~ 2026-08-28)
+## 2026-11-20 — LLM 제공자 Upstage → BizRouter(Claude Haiku 4.5) · 키 이름 `LLM_API_KEY`
+
+- 도구·브랜치: Claude Code / `rejudge`(main `ac52e78` 위)
+- 커밋: API·웹 주석·문서 1건 + 이 기록
+- 한 것: 11-19 배포 뒤 LLM 이 전부 폴백 — Render 로그 `403 Forbidden`(api.upstage.ai, 크레딧 만료). 사용자가 모두의 창업 사업지원비로 결제한 BizRouter(OpenAI 호환)로 옮겼다 — 코드 변경 없이 Render env 만(`LLM_BASE_URL=https://api.bizrouter.ai/v1` · `LLM_MODEL`=Claude Haiku 4.5 · `LLM_TIMEOUT_SECONDS=5` · 키는 옛 이름 칸). 모델: Gemini 2.5 계열은 지원 종료 예정, Solar Pro 3 는 BizRouter 에 없고 Solar Pro 4 는 특성 미확인, 추론형(GPT-5 Mini·o 계열)은 150토큰·5초에서 빈 답 위험 → Haiku 4.5. 이어서 키를 제공자 중립 `LLM_API_KEY`(정식, 비면 `UPSTAGE_API_KEY`)로 읽게 하고(`llm_client.api_key()`), 데이터 흐름 주석·관제 'AI 브리핑 · Solar' 꼬리표·디버그 배지·env 문서를 고쳤다. `render.yaml` 은 Blueprint 가 오리건을 가리켜 손대지 않았다.
+- 검증: 운영 `/travel-context/parse` — 키워드로 풀리는 문장 0.32초 `keyword`, 아닌 문장 1.56초 `llm`(걷기 10분·이동 편의·문화). 로컬 게이트는 커밋 본문.
+- 다음·미결: 모델 종료 공지가 오면 `LLM_MODEL` 만 바꾼다(폴백이 조용해 종료돼도 티가 안 난다 — 바꿀 때마다 `llm_status` 확인). 사업지원비로 관광공모전 재심사 웹까지 쓰는 것이 집행 규정에 맞는지는 사용자 확인.
+- 사람 작업: "사람 작업 대기" 11-20 키 이름 옮기기. Upstage 잔액 문의(팀장)는 필요 없어졌다.
+
 ## 2026-11-19 — main 을 `rejudge` 로 · PR #13(LLM 호출 제한) 이식 · 리뷰 없는 main 반영 규칙
 
 - 한 일:

@@ -85,6 +85,7 @@
 외부 콘솔 접근이 필요해 코드로 못 하는 일. 끝나면 줄을 지우고 "최근 세션"에 한 줄 남긴다.
 
 - [ ] **(12-28) 조회 인덱스 4개 적용** — SQL Editor 에서 `20261228090000_recommendation_lookup_indexes.sql` 실행(추천 2 · 반응 1 · 혼잡 기록 1). 동작은 바뀌지 않고 API 배포와 순서가 없다. 만드는 동안 그 표의 쓰기가 잠깐 멈추니 KST 밤에. 확인은 "마이그레이션 확인" 24번.
+- [ ] **(12-29) 최적화 배포 뒤 눈으로 확인** — `/main` 카드의 전화·주소와 지도 핀 · `/course` 지도 · 추천 미니맵(실제 카카오 키) · 관제 통계 리포트 주별 차트 · 이용 현황 7일/30일 · 앱에서 제외 켜기 → 방문 확인 → 추천 갱신. `curl -I <주소>/_next/static/none.js` 의 404 에 1년 캐시가 붙으면 `vercel.json` 규칙을 다시 본다.
 - [ ] **(12-20 재심사 종료 ①) main 반영 지시** — `yunseong`(12-20 병합 포함)을 main 으로 올릴지 · 언제 올릴지. 올리기 전에 아래 11-01 S3 ①~③ 이 먼저다. 올리면 심사 당시로 되돌려 둔 관제 지표 · 게스트 제보 허용이 10-31 판으로 돌아간다. 재심사 자체는 계속 진행되므로, 심사위원이 우리 웹을 다시 볼 수 있는지는 공지로 확인하고 정한다.
 - [ ] **(12-20 재심사 종료 ②) 운영 설정 되돌리기** — Supabase Auth 익명 로그인 300 → 30/h(11-12 에 재심사용으로 올렸다) · LLM(`LLM_ENABLED`)은 비용을 보고 유지할지 정한다([`contest/REJUDGE_REVERT.md`](./contest/REJUDGE_REVERT.md) §6 4번). 재심사용 점검(배치 D 의 D3·D6·D7 · 제출 서류 API 주소)은 더 하지 않는다.
 - [ ] **(12-20 재심사 종료 ③) 행동 기록(`action_logs`) 처리 결정** — 심사위원 이용 확인용으로 만든 기록(모든 방문 · 계정 연결 · IP 원본 1년)을 계속 둘지, 범위를 줄일지, 끌지. 정하기 전까지 운영 웹은 계속 기록한다. 두면 아래 11-12 법무 확인이 그대로 필요하고, 안내의 목적 문구('평가·심사 포함 이용 확인')도 다시 본다.
@@ -325,6 +326,17 @@ from checks order by seq;
 
 최신이 위. 10개를 넘으면 가장 오래된 항목을 `archive/HANDOVER_LOG.md` 맨 위로 옮긴다.
 
+## 2026-12-29 — 코드 전반 최적화 — 버그·속도·안 쓰는 코드 (고칠 묶음 7개 끝)
+
+- 도구·브랜치: Claude Code / yunseong(시작 전 태그 `pre-optimize-20261228`)
+- 커밋: `72df599`..이 기록. 묶음별 해시·미룬 것·남은 문제는 [`OPTIMIZATION_PLAN.md`](./OPTIMIZATION_PLAN.md).
+- 한 것: ① 버그 — 읽기 실패 때 취향이 초기값으로 덮이던 것, 관제 답변 초안이 다른 문의로 넘어가던 것, 주간 수락률이 응답 없음을 거절로 세던 것, 멈춘 자동 재시도, 로그인 뒤 돌아갈 주소 검사, 앱 '방문한 곳 제외'. ② 속도 — 카카오 SDK 가 화면을 막지 않게, 중복 추천·축제·인증서 읽기 제거, 관제·사장님 콘솔 차트 지연 로드. ③ 안 쓰는 코드·문구 삭제.
+- 동작 변화: 대기 보드·코스를 미리 계산하던 호출이 없어져 그 탭의 첫 진입이 늦을 수 있다. 통계 리포트의 주별 수락률은 전보다 높게 나온다(응답 없음을 빼서).
+- 측정(처음 받는 JS gzip): 관제 대시보드 507→386KB · 사장님 콘솔 478→348KB · 저장 387→359KB. `/main` 은 410KB 그대로. 체감 속도와 운영 서버는 재지 않았다.
+- 검증: api ruff · pytest 4065 통과(1 skip) · web lint(0 error) · typecheck · build · test 138 중 137(`engineValidation` 은 이 PC 의 CRLF 문제) · e2e 573 통과(6 skip) · mobile typecheck · check:shared · test 100 · 스키마 파리티 · check-docs.
+- 다음·미결: main 반영은 사용자 지시(API 는 KST 밤). 'N시간 뒤' 첫 추천이 서버를 1초쯤 멈추는 문제는 코드로 고치지 않았다 — P2a `matrix` 전환으로 푼다. '오늘 방문한 곳 제외'가 전체 기간을 빼는 것은 사용자 결정.
+- 사람 작업: "사람 작업 대기" 12-28 · 12-29.
+
 ## 2026-12-20 — 재심사 대응 종료 · `rejudge` 원상 복귀를 `yunseong` 에 합침 · 초점은 모두의 창업 2라운드
 
 - 도구·브랜치: Claude Code / `yunseong`(병합 커밋 — main `1b117b3` + 되돌림 2건 revert)
@@ -365,15 +377,6 @@ from checks order by seq;
 - 검증: web lint(0 error)·typecheck·test 122·build · e2e `landing`·`console-entries`·`service-guide`·`doc-crosswalk`·`judge-surfaces`·`fixed-overlays` 86 통과(다크 3건 skip) · check-docs. 스크린샷 1920·1536·1366(ko·en)·390(ko·en)·360.
 - 다음·미결: main 반영 11-21(사용자 지시, 위 "배포 상태"). 다크 모드는 꺼져 있어(`DARK_MODE_ENABLED=false`) 야간 돌담(`brightness(0.3)`)은 눈으로 못 봤다 — 켤 때 확인. 소개 모달의 '이렇게 써 보세요' 제목·안내 줄은 그대로 뒀다(수정 지시는 첫 화면 캡처 기준).
 - 사람 작업: 없음.
-
-## 2026-11-20 — LLM 제공자 Upstage → BizRouter(Claude Haiku 4.5) · 키 이름 `LLM_API_KEY`
-
-- 도구·브랜치: Claude Code / `rejudge`(main `ac52e78` 위)
-- 커밋: API·웹 주석·문서 1건 + 이 기록
-- 한 것: 11-19 배포 뒤 LLM 이 전부 폴백 — Render 로그 `403 Forbidden`(api.upstage.ai, 크레딧 만료). 사용자가 모두의 창업 사업지원비로 결제한 BizRouter(OpenAI 호환)로 옮겼다 — 코드 변경 없이 Render env 만(`LLM_BASE_URL=https://api.bizrouter.ai/v1` · `LLM_MODEL`=Claude Haiku 4.5 · `LLM_TIMEOUT_SECONDS=5` · 키는 옛 이름 칸). 모델: Gemini 2.5 계열은 지원 종료 예정, Solar Pro 3 는 BizRouter 에 없고 Solar Pro 4 는 특성 미확인, 추론형(GPT-5 Mini·o 계열)은 150토큰·5초에서 빈 답 위험 → Haiku 4.5. 이어서 키를 제공자 중립 `LLM_API_KEY`(정식, 비면 `UPSTAGE_API_KEY`)로 읽게 하고(`llm_client.api_key()`), 데이터 흐름 주석·관제 'AI 브리핑 · Solar' 꼬리표·디버그 배지·env 문서를 고쳤다. `render.yaml` 은 Blueprint 가 오리건을 가리켜 손대지 않았다.
-- 검증: 운영 `/travel-context/parse` — 키워드로 풀리는 문장 0.32초 `keyword`, 아닌 문장 1.56초 `llm`(걷기 10분·이동 편의·문화). 로컬 게이트는 커밋 본문.
-- 다음·미결: 모델 종료 공지가 오면 `LLM_MODEL` 만 바꾼다(폴백이 조용해 종료돼도 티가 안 난다 — 바꿀 때마다 `llm_status` 확인). 사업지원비로 관광공모전 재심사 웹까지 쓰는 것이 집행 규정에 맞는지는 사용자 확인.
-- 사람 작업: "사람 작업 대기" 11-20 키 이름 옮기기. Upstage 잔액 문의(팀장)는 필요 없어졌다.
 
 ## 기록 규칙
 
