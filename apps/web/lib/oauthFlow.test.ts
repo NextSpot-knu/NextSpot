@@ -14,6 +14,7 @@ assert.equal(safeNext('/course?s=abc&ref=share'), '/course?s=abc&ref=share');
 // 값이 없으면 기본 복귀지.
 assert.equal(safeNext(undefined), '/mypage');
 assert.equal(safeNext(''), '/mypage');
+assert.equal(safeNext(null), '/mypage'); // URLSearchParams.get 의 '없음'
 
 // 절대 URL 거부 — 프로바이더 왕복 뒤 외부 사이트로 튕기지 않게.
 assert.equal(safeNext('https://evil.com'), '/mypage');
@@ -23,6 +24,12 @@ assert.equal(safeNext('http://evil.com/main'), '/mypage');
 // (`/` 로 시작하는지만 봤다면 여기서 뚫린다 — 이 케이스가 이 함수의 존재 이유다.)
 assert.equal(safeNext('//evil.com'), '/mypage');
 assert.equal(safeNext('//evil.com/main'), '/mypage');
+
+// URL 파서가 백슬래시를 `/` 로 바꾸고 탭·줄바꿈을 지워 외부 도메인이 되는 우회 거부.
+for (const evil of ['/\\evil.com', '/\t/evil.com', '/\n/evil.com', '/\r/evil.com', '/\t\\evil.com']) {
+  assert.equal(new URL(evil, 'https://nextspot.example').host, 'evil.com');
+  assert.equal(safeNext(evil), '/mypage');
+}
 
 // 스킴 기반 우회 거부.
 assert.equal(safeNext('javascript:alert(1)'), '/mypage');

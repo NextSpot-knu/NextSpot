@@ -19,7 +19,7 @@ import { partialZoneObservation, zoneBandGrade, zoneBandKey, zoneEvidenceFromBre
 import { savedRegionTag } from '@/lib/savedRegion';
 import { RegionSwitcher } from '@/components/RegionSwitcher';
 import { trackEvent, usageCardProps } from '@/lib/usageEvents';
-import { getRecommendations, recommendByType, rejectRecommendation, voiceTurn, apiClient, httpStatus, loadSharedCongestionEstimates, type CongestionEstimate, ASSUMED_TIME_PRESETS, ASSUMED_TIME_EVENT, assumedAtIsoForPreset, getStoredAssumedPreset, setStoredAssumedPreset, prefetchDemoHotPaths } from '@/lib/api-client';
+import { getRecommendations, recommendByType, rejectRecommendation, voiceTurn, apiClient, httpStatus, loadSharedCongestionEstimates, type CongestionEstimate, ASSUMED_TIME_PRESETS, ASSUMED_TIME_EVENT, assumedAtIsoForPreset, getStoredAssumedPreset, setStoredAssumedPreset } from '@/lib/api-client';
 import {
   displayableEstimate,
   estimatesFromFeed,
@@ -44,6 +44,7 @@ import {
 } from '@/lib/forecastStrip';
 // 히트맵 blob 의 색·크기 규칙(마커/배지 임계와 일관) 공용 헬퍼 — 중복 정의 금지, 그대로 재사용.
 import { getHeatGradient, getHeatRadius } from '@/lib/map/heatmap';
+import { waitForKakaoSdk } from '@/lib/map/kakaoSdk';
 import { useVoiceAssistant } from '@/lib/voice/useVoiceAssistant';
 import { useSpeechSearch } from '@/lib/voice/useSpeechSearch';
 import { speechLangFor } from '@/lib/voice/speechLocale';
@@ -1089,34 +1090,6 @@ export default function MainPage() {
   const [userLocationKnown, setUserLocationKnown] = useState(false);
   const [preferredCategories, setPreferredCategories] = useState<string[]>([]);
 
-  // 의도 선반영 프리페치 — 심사위원이 /main 에 머무는 동안 대기 보드·분산 코스 요청을 미리 발사해
-  // 서버 응답 캐시(단일비행)를 데운다. 메인 스레드가 한가해진 뒤(requestIdleCallback, 폴백 4s)
-  // 한 번만 발사 — 이후 탭 진입 첫 요청이 캐시 히트로 즉시 뜬다. 실패는 전부 조용히 무시된다.
-  useEffect(() => {
-    // 사장님 콘솔의 '손님 화면에서 보기'(/main?place=, 새 탭)는 데우지 않는다 — 새 탭은 noopener 라 세션 표시
-    // (sessionStorage)를 물려받지 못해, 그 탭마다 무거운 추천 4건 + 코스 1건을 사장님 계정으로 다시 보냈다(리뷰 10-07).
-    // 그 탭은 가게 한 곳을 보여 주는 증명 화면이라 대기 보드·코스로 이어질 일이 드물다.
-    try {
-      if (new URLSearchParams(window.location.search).has('place')) return;
-    } catch { /* 주소 읽기 실패 — 평소대로 데운다 */ }
-    let cancelled = false;
-    let idleId: number | undefined;
-    const fire = () => { if (!cancelled) prefetchDemoHotPaths(); };
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
-    const timer = setTimeout(() => {
-      if (typeof w.requestIdleCallback === 'function') {
-        idleId = w.requestIdleCallback(fire, { timeout: 3000 });
-      } else {
-        fire();
-      }
-    }, 4000);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      if (idleId !== undefined && typeof w.cancelIdleCallback === 'function') w.cancelIdleCallback(idleId);
-    };
-  }, []);
-
   // 현재 살아 있는 SPOT 순위 Top 3를 1위와 비교한다. UI용 역할을 강제 배정하지 않고
   // 관광객이 체감하는 차이(취향 일치·도보 분·줄과 붐빔 전망·실제 쿠폰)만 문장으로 만든다.
   const spotComparisonById = useMemo(() => {
@@ -1174,7 +1147,9 @@ export default function MainPage() {
           .eq("id", session.user.id)
           .single();
         if (profile?.preferred_categories) {
-          setPreferredCategories(profile.preferred_categories);
+          // 같은 값이면 이전 배열을 그대로 둔다 — 새 배열은 추천을 처음부터 다시 묻게 한다.
+          const next: string[] = profile.preferred_categories;
+          setPreferredCategories((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
         }
       }
     }
@@ -1202,7 +1177,8 @@ export default function MainPage() {
             setUserLocationKnown(true);
           }
 
-          setUserLocation({ lat, lng });
+          // 같은 자리면 이전 객체를 그대로 둔다 — 새 객체는 추천·화장실을 다시 묻게 한다.
+          setUserLocation((prev) => (prev.lat === lat && prev.lng === lng ? prev : { lat, lng }));
         },
         (error) => {
           console.warn("Geolocation failed, using default:", error);
@@ -2914,20 +2890,7 @@ export default function MainPage() {
   // 무한 검은 화면 대신 아래 폴백 UI(한지 톤 배경 + 안내 칩)를 보여준다(CourseMap.tsx 패턴 미러).
   useEffect(() => {
     if (mapUnavailable || mapInstanceRef.current) return;
-    const startedAt = Date.now();
-    const initInterval = setInterval(() => {
-      if (typeof window !== "undefined" && window.kakao && window.kakao.maps && mapContainerRef.current) {
-        clearInterval(initInterval);
-        initMap();
-        return;
-      }
-      if (Date.now() - startedAt > 8000) {
-        clearInterval(initInterval);
-        setMapUnavailable(true);
-      }
-    }, 200);
-
-    return () => clearInterval(initInterval);
+    return waitForKakaoSdk(() => initMap(), 8000, () => setMapUnavailable(true));
   }, [mapUnavailable]);
   // 지도는 화면이 살아 있는 동안 하나다 — 기록 리스너는 화면을 떠날 때만 뗀다(위 폴링 effect 의 재실행과 무관하게).
   useEffect(() => () => {

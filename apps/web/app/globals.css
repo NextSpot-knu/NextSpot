@@ -8,27 +8,6 @@
    앱과 함께 배포해 CDN·외부 네트워크 상태와 관계없이 본문/제목/버튼/카드에 같은 서체를 쓴다. */
 @font-face {
   font-family: 'Freesentation';
-  src: url('/fonts/Freesentation-1Thin.woff2') format('woff2');
-  font-weight: 100;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Freesentation';
-  src: url('/fonts/Freesentation-2ExtraLight.woff2') format('woff2');
-  font-weight: 200;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Freesentation';
-  src: url('/fonts/Freesentation-3Light.woff2') format('woff2');
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Freesentation';
   src: url('/fonts/Freesentation-4Regular.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;

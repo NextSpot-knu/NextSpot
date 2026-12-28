@@ -31,10 +31,11 @@ export interface AuthState {
  * `next` 는 URL 쿼리에서 오므로 공격자가 통제할 수 있다. 앱 내부 절대경로만 허용한다:
  *   · `/` 로 시작하지 않으면 거부(`https://evil.com`, `javascript:` 등)
  *   · `//` 로 시작해도 거부 — 브라우저가 `//evil.com` 을 **프로토콜 상대 URL**(외부 도메인)로 해석한다.
+ *   · 백슬래시·제어문자가 있어도 거부 — URL 파서가 `\` 는 `/` 로 바꾸고 탭·줄바꿈은 지워 `/\evil.com` 이 `//evil.com` 이 된다.
  * 거부되면 기본 복귀지 `/mypage` 로 보낸다.
  */
-export function safeNext(next?: string): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/mypage";
+export function safeNext(next?: string | null): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || /[\\\p{Cc}]/u.test(next)) return "/mypage";
   return next;
 }
 

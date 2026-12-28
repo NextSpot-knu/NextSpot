@@ -1,15 +1,13 @@
 import { createPublicClient } from "./supabase";
 import { keysToCamel, keysToSnake } from "./caseTransform";
 import type { TravelContext } from "./travelContext";
-import { loadTravelContext } from "./travelContext";
-import { REGION } from "./region";
 import type { PlaceCategory } from "./travelContext";
 import type { VoiceAppCommand } from "./voice/voiceCommands";
 import type { Locale } from "./i18n/config";
 import { ensureAnonymousSession } from "./anonymousSession";
 import { uniqueSyntheticRecommendationIds } from "./recommendationIds";
 import { ttlPromiseCache } from "./ttlPromiseCache";
-import { getActiveRegion, isPublicRegion, setActiveRegion } from "./regionRuntime";
+import { getActiveRegion, setActiveRegion } from "./regionRuntime";
 import { regionRequestHeaders } from "./regionHeaders";
 import {
   asksForStroller,
@@ -139,69 +137,6 @@ const REQUEST_TIMEOUT_MS = 10000;
 const RETRY_BACKOFF_MS = [700];
 const jittered = (ms: number) => ms + Math.floor(Math.random() * 250);
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/**
- * 의도 선반영 프리페치 — 심사위원이 /main 에 머무는 동안 대기 보드(4유형 by-type)와 분산 코스
- * 요청을 백그라운드로 미리 발사해 **서버 응답 캐시(단일비행·180s TTL)를 먼저 채운다.**
- * 이후 탭을 눌렀을 때의 첫 요청이 캐시 히트가 되어 즉시 뜬다(지각 지연 제거).
- * 대기 보드와 정확히 같은 인자(위치·limit 8·가정 시각)·코스 기본 바디를 미러해야 캐시 키가
- * 일치한다. 전부 발사 후 망각·순차(동시성 1)·실패 무시 — 어떤 경우에도 UI 에 영향 없다.
- */
-export function prefetchDemoHotPaths(): void {
-  // 경주 화면 전용 — 내부 지역에서는 경주 보드·코스를 데울 이유가 없다(표식도 남기지 않아 경주로 돌아오면 데운다).
-  if (!isPublicRegion(getActiveRegion())) return;
-  // 세션당 1회만 — 매 /main 진입마다 무거운 엔진 호출 5개(유형 4 + 코스 1)를 다시 쏘면
-  // 무료 플랜 단일 인스턴스가 큐잉으로 밀린다(14:36 과부하 실측). 프리셋이 바뀌면
-  // 각 화면의 정상 경로가 어차피 새로 계산한다.
-  const KEY = 'nextspot_prefetch_done_v1';
-  try {
-    if (window.sessionStorage.getItem(KEY) === '1') return;
-    window.sessionStorage.setItem(KEY, '1');
-  } catch { /* 저장소 차단 — 가드 없이 진행(기존 동작) */ }
-  void (async () => {
-    try {
-      const session = await ensureAnonymousSession();
-      const userId = session?.user?.id;
-      // 세션이 없으면(익명 로그인 거절·대기 창) 보드 4건을 보내 봐야 전부 인증 실패다 — 보내지 않고,
-      // 세션이 회복된 뒤 /main 에 다시 오면 미리 데울 수 있게 '이번 세션은 했다' 표시를 지운다(I22).
-      if (!userId) {
-        try { window.sessionStorage.removeItem(KEY); } catch { /* 저장소 차단 — 무시 */ }
-        return;
-      }
-      const assumedAt = assumedAtIsoForPreset(getStoredAssumedPreset());
-      const loc = { lat: REGION.center.lat, lng: REGION.center.lng };
-      // 사슬은 길다(순차 5건 · 건당 최대 45~60초). 계정 확인이 늦은 첫 로드에서 그 사이 내부 지역으로 바뀌면 남은 요청이
-      // 경주 좌표를 내부 지역 헤더에 실어 보낸다 — 매 요청 전에 다시 보고, 바뀌었으면 멈춘다(표식도 지워 경주로 돌아오면 데운다).
-      const regionChanged = () => {
-        if (isPublicRegion(getActiveRegion())) return false;
-        try { window.sessionStorage.removeItem(KEY); } catch { /* 저장소 차단 — 무시 */ }
-        return true;
-      };
-      // /waiting 보드 미러 — BOARD_TYPES · PER_TYPE_LIMIT(8) · 45s 타임아웃 · 등급 채우기 끔(보드와 같은 캐시 키).
-      for (const type of ["restaurant", "cafe", "attraction", "culture"]) {
-        if (regionChanged()) return;
-        try {
-          await recommendByType(type, loc, [], 8, undefined, undefined, undefined, 45000, assumedAt, false);
-        } catch { /* 프리페치 실패 무시 — 실제 탭 진입 시 정상 경로가 처리 */ }
-      }
-      // /course 기본 요청 미러(핀·시퀀스 없음) — 콜드 첫 생성(~40s)을 심사위원 클릭 전에 치른다.
-      if (userId) {
-        if (regionChanged()) return;
-        const body: Record<string, unknown> = {
-          userId,
-          userLat: loc.lat,
-          userLng: loc.lng,
-          context: loadTravelContext(),
-        };
-        if (assumedAt) body.assumedAt = assumedAt;
-        try {
-          // 유모차 조건을 모르는 옛 API 면 빼고 데운다(결과는 쓰지 않는다 — 캐시만 데운다).
-          await postWithTravelContext("/api/v1/courses/plan", body, { timeoutMs: 60000 });
-        } catch { /* 무시 */ }
-      }
-    } catch { /* 세션 실패 등 — 프리페치는 어떤 경우에도 조용히 포기 */ }
-  })();
-}
 
 /**
  * 백엔드 캐시 워밍 트리거 — 발사 후 망각(fire-and-forget).

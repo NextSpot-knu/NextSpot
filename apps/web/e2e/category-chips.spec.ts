@@ -252,8 +252,7 @@ test('👶 against an API that rejects "stroller" retries once without it and ke
 
   await page.getByRole('button', { name: '👶 유모차' }).click();
   await expect(cardHeading(page, '신라 역사관')).toBeVisible({ timeout: 25_000 });
-  // 지도 카드의 요청만 센다 — 대기 보드 프리페치(api-client prefetchDemoHotPaths)는 여행 조건 없이 같은 경로를 부른다.
-  const culture = () => bodies.filter((body) => body.facility_type === 'culture' && body.context);
+  const culture = () => bodies.filter((body) => body.facility_type === 'culture');
   expect(culture().filter(asksStroller)).toHaveLength(1); // 한 번 거절당하고
   expect(culture().some((body) => !asksStroller(body))).toBe(true); // 빼고 다시 물었다
 

@@ -29,6 +29,8 @@ import { queueRecommendationOutcome } from "@/lib/recommendationOutcomes";
 import { openDrivingDirections, openWalkingDirections } from "@/lib/navigation";
 import { track } from "@/lib/analytics";
 import { logAction, logVoice, trackMapActions } from "@/lib/actionLog";
+import { useKakaoMapsLoaded } from "@/lib/map/kakaoSdk";
+import { ensureAnonymousSession } from "@/lib/anonymousSession";
 import { loadTravelContext } from "@/lib/travelContext";
 import { relativeParts } from "@/lib/freshness";
 import { congestionDisplay, formatEstimateTime, formatLastObserved, isBaselinePrediction, parseCongestionEstimate } from "@/lib/congestionEstimate";
@@ -121,8 +123,11 @@ function dispatchPrefLlmDebug(status: string | undefined): void {
 // 백엔드 /preferences/parse 의 구조화 코드 → 현재 로케일 요약문 조립.
 // 백엔드 summary 는 한국어 단일 폴백이라 표시는 프런트 t() 키로 만든다(4로케일 — 기획 P0-1 ②).
 // by-type 대안 폴백의 대기 상한. 이 폴백은 exclude_ids=[이 시설]·limit=5 라 미리 데워진 키와 겹치지 않는
-// 차가운 계산이다 — 다른 by-type 호출(waiting/page.tsx, api-client 의 데모 프리페치)과 같은 45초를 준다.
+// 차가운 계산이다 — 다른 by-type 호출(waiting/page.tsx)과 같은 45초를 준다.
 const BY_TYPE_FALLBACK_TIMEOUT_MS = 45_000;
+
+// 서버 /preferences/parse 가 받는 글자 수 — 넘으면 422 라 저장되지 않는다. 음성은 입력칸 제한을 거치지 않아 보낼 때도 자른다.
+const NL_TEXT_MAX = 1000;
 
 const NL_CATEGORY_CODES = ["restaurant", "cafe", "attraction", "culture"];
 const NL_ATTR_KEYS: Record<string, string> = {
@@ -329,7 +334,7 @@ function RecommendContent() {
   // 조회는 끝났고 실패도 아닌데 대안이 0곳 — 머리글이 '모았어요' 를 말하지 않고, 빈 상자 대신 지도로 가는 버튼 하나.
   const noAlternatives = !loadingRecommendations && !loadFailed && recommendations.length === 0;
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [mapLoaded, setMapLoaded] = useState(false);
+  const mapLoaded = useKakaoMapsLoaded();
   // 카드마다 '추천 근거 자세히'를 펼쳤는가 — 순위 이유·근거 원자료는 관광객이 원할 때만(card.whyToggle).
   const [whyOpenById, setWhyOpenById] = useState<Record<string, boolean>>({});
   // 목록 아래 '순서 자세히'(Top 3 비교·표).
@@ -497,9 +502,9 @@ function RecommendContent() {
     };
   }, []);
 
-  // Load User ID and Kakao Maps SDK
+  // Load User ID
   useEffect(() => {
-    // 1. Fetch User Session
+    // Fetch User Session
     //    SessionBootstrap(익명 로그인)이 잡히면 실제 per-device id 를 쓴다. 아직 세션이 없거나
     //    프로젝트에서 익명 로그인이 비활성이면 목업 방문자로 폴백(기존 동작 유지, 무회귀).
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -511,33 +516,11 @@ function RecommendContent() {
       }
     });
 
-    // 1-1. 익명 세션이 (부트스트랩 지연으로) 뒤늦게 잡히면 실제 id 로 승격 → 추천이 실제 세션으로 재조회된다.
+    // 익명 세션이 (부트스트랩 지연으로) 뒤늦게 잡히면 실제 id 로 승격 → 추천이 실제 세션으로 재조회된다.
     //      body user_id 와 첨부 토큰(api-client)이 같은 세션에서 나오므로 백엔드 IDOR 가드와 정합.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) setUserId(session.user.id);
     });
-
-    // 2. Load Kakao Maps Script
-    const appKey = process.env.NEXT_PUBLIC_KAKAO_MAPS_APP_KEY || process.env.NEXT_PUBLIC_KAKAO_API_KEY || process.env.NEXT_PUBLIC_KAKAO_MAP_KEY || "";
-    if (appKey) {
-      const scriptId = "kakao-maps-sdk-recommend";
-      let script = document.getElementById(scriptId) as HTMLScriptElement;
-
-      if (!script) {
-        script = document.createElement("script");
-        script.id = scriptId;
-        script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${appKey}&autoload=false`;
-        script.async = true;
-        script.onload = () => {
-          if (window.kakao && window.kakao.maps) {
-            window.kakao.maps.load(() => setMapLoaded(true));
-          }
-        };
-        document.head.appendChild(script);
-      } else if (window.kakao && window.kakao.maps) {
-        window.kakao.maps.load(() => setMapLoaded(true));
-      }
-    }
 
     return () => { subscription?.unsubscribe?.(); };
   }, []);
@@ -743,16 +726,22 @@ function RecommendContent() {
           onboardingDone = localStorage.getItem("nextspot_onboarding_done") === "1";
         } catch { /* localStorage 차단 환경 — DB count 판정만 사용 */ }
 
-        const { count, error } = await supabase
-          .from("recommendations")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", userId);
+        if (!onboardingDone) {
+          const { count, error } = await supabase
+            .from("recommendations")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", userId);
 
-        if (cancelled) return;
-        if (!error && count === 0 && !onboardingDone) {
-          setShowOnboarding(true);
-          setLoadingRecommendations(false);
-          return;
+          if (cancelled) return;
+          if (!error && count === 0) {
+            setShowOnboarding(true);
+            setLoadingRecommendations(false);
+            return;
+          }
+        } else {
+          // 첫 userId 는 임시 방문자일 수 있다 — 세션이 다른 id 로 오면 그 id 로 이 effect 가 다시 돌므로 여기서는 묻지 않는다.
+          const session = await ensureAnonymousSession();
+          if (cancelled || (session && session.user.id !== userId)) return;
         }
 
         // 서버가 큐잉으로 느려진 창(무료 플랜 과부하·콜드 스타트)에서는 첫 시도가 타임아웃으로
@@ -869,7 +858,7 @@ function RecommendContent() {
     }
     setIsParsingNl(true);
     try {
-      const result = await parsePreference(nlText.trim());
+      const result = await parsePreference(nlText.trim().slice(0, NL_TEXT_MAX));
       // llmStatus 는 신버전 백엔드만 준다 — 없으면 배지 미발행(구버전 응답 무해).
       dispatchPrefLlmDebug(result.llmStatus);
       // 백엔드 summary(한국어 단일) 대신 구조화 코드로 로케일별 요약을 조립한다.
@@ -2399,6 +2388,7 @@ function RecommendContent() {
                   value={nlText}
                   onChange={(e) => setNlText(e.target.value)}
                   rows={2}
+                  maxLength={NL_TEXT_MAX}
                   placeholder={t("recommend.nlPlaceholder")}
                   className="w-full bg-hanji-deep border border-line rounded-2xl p-3 pr-14 text-xs text-muk placeholder:text-muk-soft outline-none focus:border-gold/60 resize-none"
                 />

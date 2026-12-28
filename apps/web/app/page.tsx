@@ -249,7 +249,6 @@ export default function LoadingPage() {
             alt="NextSpot"
             width={505}
             height={109}
-            priority
             unoptimized
             className="nextspot-logo-dark h-14 w-auto sm:h-[70px]"
           />
@@ -374,7 +373,6 @@ export default function LoadingPage() {
                   alt="NextSpot"
                   width={505}
                   height={109}
-                  priority
                   unoptimized
                   className="nextspot-logo-dark h-10 w-auto"
                 />

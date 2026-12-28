@@ -3,12 +3,13 @@
 // 분산 코스 지도 — 배달 추적 화면 상단의 '경로 미리보기' 지도에 해당.
 // 사용자 위치 점 + 정류지 번호 마커(1..n, 첫 정류지 강조) + 정류지를 잇는 점선을 그리고
 // 전체가 보이도록 bounds 를 맞춘다. Kakao Maps SDK 는 app/layout.tsx 전역 <Script> 로 로드되므로
-// 여기서는 window.kakao 폴링(app/main/page.tsx 패턴 미러) 후 초기화한다.
+// 여기서는 lib/map/kakaoSdk.ts 로 기다린 뒤 초기화한다.
 // 정적 export/SSR 안전: 모든 window/kakao 접근은 useEffect 내부에서만 수행.
 // 키 미설정 등으로 SDK 가 끝내 뜨지 않으면 3초 타임아웃 후 null 을 반환(레이아웃은 시트가 자연히 위로).
 
 import { useEffect, useRef, useState } from 'react';
 import { trackMapActions } from '@/lib/actionLog';
+import { waitForKakaoSdk } from '@/lib/map/kakaoSdk';
 
 // (window.kakao 타입은 types/kakao-maps.d.ts 가 전역으로 선언한다 — 파일마다 declare global 로
 //  중복 선언하던 `kakao: any` 를 걷어냈다.)
@@ -31,7 +32,6 @@ interface CourseMapProps {
   userLocation: { lat: number; lng: number };
 }
 
-const KAKAO_POLL_MS = 200;
 const KAKAO_TIMEOUT_MS = 3000;
 
 export default function CourseMap({ stops, userLocation }: CourseMapProps) {
@@ -51,42 +51,30 @@ export default function CourseMap({ stops, userLocation }: CourseMapProps) {
   useEffect(() => {
     if (unavailable || mapRef.current) return;
     let cancelled = false;
-    const startedAt = Date.now();
 
-    const interval = setInterval(() => {
-      if (cancelled) return;
-
-      if (typeof window !== 'undefined' && window.kakao && window.kakao.maps && containerRef.current) {
-        clearInterval(interval);
-        try {
-          window.kakao.maps.load(() => {
-            if (cancelled || !containerRef.current || mapRef.current) return;
-            const kakao = window.kakao;
-            const map = new kakao.maps.Map(containerRef.current, {
-              center: new kakao.maps.LatLng(userLocation.lat, userLocation.lng),
-              level: 6,
-            });
-            mapRef.current = map;
-            mapTrackDisposeRef.current?.();
-            mapTrackDisposeRef.current = trackMapActions(map, 'course');
-            setReady(true);
+    const stopWaiting = waitForKakaoSdk(() => {
+      try {
+        window.kakao.maps.load(() => {
+          if (cancelled || !containerRef.current || mapRef.current) return;
+          const kakao = window.kakao;
+          const map = new kakao.maps.Map(containerRef.current, {
+            center: new kakao.maps.LatLng(userLocation.lat, userLocation.lng),
+            level: 6,
           });
-        } catch (err) {
-          console.warn('코스 지도 초기화 실패:', err);
-          setUnavailable(true);
-        }
-        return;
-      }
-
-      if (Date.now() - startedAt > KAKAO_TIMEOUT_MS) {
-        clearInterval(interval);
+          mapRef.current = map;
+          mapTrackDisposeRef.current?.();
+          mapTrackDisposeRef.current = trackMapActions(map, 'course');
+          setReady(true);
+        });
+      } catch (err) {
+        console.warn('코스 지도 초기화 실패:', err);
         setUnavailable(true);
       }
-    }, KAKAO_POLL_MS);
+    }, KAKAO_TIMEOUT_MS, () => setUnavailable(true));
 
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopWaiting();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unavailable]);

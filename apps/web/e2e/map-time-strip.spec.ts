@@ -80,8 +80,6 @@ interface OpenOptions {
   forecast?: 'ok' | 'fail';
   /** 'ok' 일 때 돌려줄 수요(기본 0.35 = 여유). */
   forecastLevel?: number;
-  /** 세션 프리페치(무거운 추천 4 + 코스 1)를 이미 한 것으로 둔다 — 호출 수를 셀 때. */
-  skipPrefetch?: boolean;
   modelTrained?: boolean;
   /** /predict/batch 가 이 장소별 예측을 돌려준다(없으면 503). */
   batch?: { facility_id: string; predicted_congestion: number; anchored: boolean }[];
@@ -144,8 +142,7 @@ async function openMain(page: Page, options: OpenOptions = {}): Promise<Calls> {
       })) }),
     }));
   }
-  await page.addInitScript(({ theme, prefs, activeFilter, skipPrefetch }) => {
-    if (skipPrefetch) sessionStorage.setItem('nextspot_prefetch_done_v1', '1');
+  await page.addInitScript(({ theme, prefs, activeFilter }) => {
     localStorage.setItem('nextspot_theme', theme);
     localStorage.setItem('nextspot_setup_prefs', JSON.stringify(prefs));
     if (!sessionStorage.getItem('e2e_seeded')) {
@@ -155,7 +152,6 @@ async function openMain(page: Page, options: OpenOptions = {}): Promise<Calls> {
     if (activeFilter) sessionStorage.setItem('nextspot_active_filter', activeFilter);
   }, {
     activeFilter: options.activeFilter ?? null,
-    skipPrefetch: !!options.skipPrefetch,
     theme: options.theme ?? 'light',
     prefs: options.prefs ?? { version: 2, categories: ['attraction'], requiredAttributes: [], excludeVisited: false, visitedFacilityIds: [] },
   });
@@ -811,7 +807,7 @@ test('call budget: +2시간 후 costs at most 3 Render calls with one area forec
     const url = new URL(request.url());
     if (/^\/(api\/v1|predict)\//.test(url.pathname)) render.push(`${request.method()} ${url.pathname}`);
   });
-  const calls = await openMain(page, { skipPrefetch: true, forecastLevel: 0.1 });
+  const calls = await openMain(page, { forecastLevel: 0.1 });
   await expect(card(page)).toBeVisible({ timeout: 25_000 });
   await page.waitForTimeout(2500);
   const atLoad = render.length;

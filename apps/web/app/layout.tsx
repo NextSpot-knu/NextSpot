@@ -70,10 +70,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html suppressHydrationWarning lang="ko" className="h-full antialiased">
       <head>
         <Script id="nextspot-theme" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
+        {/* 외부 서버라 하이드레이션 뒤에 받는다 — 느린 날에도 화면이 먼저 눌린다. 쓰는 쪽은 lib/map/kakaoSdk.ts 로 기다린다. */}
         <Script
           id="kakao-maps-sdk"
           src={`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${process.env.NEXT_PUBLIC_KAKAO_MAPS_APP_KEY || process.env.NEXT_PUBLIC_KAKAO_API_KEY || process.env.NEXT_PUBLIC_KAKAO_MAP_KEY || ""}&autoload=false&libraries=services,clusterer`}
-          strategy="beforeInteractive"
+          strategy="afterInteractive"
         />
       </head>
       <body className="min-h-full flex font-sans bg-hanji">

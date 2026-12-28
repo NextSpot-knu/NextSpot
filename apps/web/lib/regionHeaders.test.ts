@@ -37,12 +37,6 @@ const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'api-clie
 // 호출부가 지역을 주면(저장해 둔 기록의 지역) 그 값, 아니면 지금 지역.
 assert.match(src, /regionRequestHeaders\(options\.region \?\? getActiveRegion\(\)\)/, 'request() 가 지역 헤더를 합치지 않는다');
 assert.ok(!src.includes('X-NextSpot-Region'), 'api-client 가 지역 헤더를 직접 만든다 — regionHeaders 를 거칠 것');
-// 데모 프리페치는 경주에서만.
-assert.match(
-  src,
-  /export function prefetchDemoHotPaths\(\): void \{\s*(?:\/\/[^\n]*\n\s*)*if \(!isPublicRegion\(getActiveRegion\(\)\)\) return;/,
-  '내부 지역에서 경주 데모 프리페치가 돈다',
-);
 
 console.log('regionHeaders tests passed');
 

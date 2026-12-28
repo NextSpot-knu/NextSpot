@@ -324,7 +324,8 @@ test('main card: the TourAPI line stays on the face, apart from the Kakao review
       },
     };
     (window as unknown as { kakao: unknown }).kakao = {
-      maps: { load: () => {}, LatLng: function LatLng() {}, services },
+      // 카드는 load 가 끝나야 장소를 찾는다. Map 대역이 없어 지도 만들기는 던진다 — 삼켜서 지도만 없는 상태로 둔다.
+      maps: { load: (ready: () => void) => { try { ready(); } catch { /* 지도 없음 */ } }, LatLng: function LatLng() {}, services },
     };
   });
   await mockFacilities(page, [{

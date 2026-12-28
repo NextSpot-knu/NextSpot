@@ -9,7 +9,7 @@ import { stubExternalServices } from './support/stubs';
 //   · 같은 값은 세션에서 한 번만 — 추정 피드(/congestion/estimates)는 /main · /waiting 이 나눠 쓰고, 권역 전망은 시간 줄과
 //     /waiting 곡선이 같은 정시를 다시 묻지 않는다(+2시간 후의 정시는 여정 전체에서 한 번).
 //   · 사장님 콘솔 데모는 0회(① 은 클라이언트 패턴, 계획 3.2).
-//   · 전체 수의 상한(아래 JOURNEY_CEILING) — 계획의 12회는 아직 넘는다(세션 프리페치 5회 · /waiting 보드 4회 · 골든아워 배지
+//   · 전체 수의 상한(아래 JOURNEY_CEILING) — 계획의 12회는 아직 넘는다(/waiting 보드 4회 · 골든아워 배지
 //     섹터마다 1회 등 이전부터의 구조). 그 차이는 HANDOVER 의 PM 확인 항목이다. 이 상한은 크게 늘지 않게(예: 요청 고리) 막는다.
 //   ⚠️ e2e 는 next dev(React StrictMode)라 마운트 때 도는 조회가 두 번씩 나간다 — 여기 숫자는 프로덕션보다 크다. 같은 여정을
 //     정적 빌드(out/)로 잰 값은 HANDOVER 2026-10-07 에 있다. 실제 숫자와 내역은 첨부(journey-budget.json)와 콘솔에 남긴다.
@@ -96,7 +96,7 @@ test('cold judge journey: every Render call is counted, shared values are asked 
   await page.getByRole('button', { name: '관광지', exact: true }).click();
   await page.getByRole('button', { name: '시작하기' }).click();
 
-  // ② /main — 카드가 서고, 세션 프리페치(마운트 4초 뒤 + 한가할 때)까지 끝난다.
+  // ② /main — 카드가 선다. 다른 탭의 추천·코스를 미리 묻지 않는다(아래 courses/plan 0회).
   step = 'main';
   await expect(page).toHaveURL(/\/main/, { timeout: 30_000 });
   const card = page.getByTestId('recommendation-card');
@@ -143,7 +143,7 @@ test('cold judge journey: every Render call is counted, shared values are asked 
   // 같은 값은 세션에서 한 번.
   expect(count(/GET \/api\/v1\/congestion\/estimates$/), 'the estimates feed is fetched once and shared by /main and /waiting').toBe(1);
   expect(count(/GET \/api\/v1\/area-demand\/forecast$/), 'the strip and the /waiting curve ask each hour once (6 hours at most)').toBeLessThanOrEqual(6);
-  expect(count(/POST \/api\/v1\/courses\/plan$/), 'the session prefetch plans the course once').toBeLessThanOrEqual(1);
+  expect(count(/POST \/api\/v1\/courses\/plan$/), 'nothing plans a course before /course is opened').toBe(0);
   // 사장님 콘솔 데모는 Render 를 부르지 않는다 — 콘솔 조회(/merchant/*)도 ① 예측(/predict/*)도 없다.
   expect((byStep.merchant ?? []).filter((c) => /\/api\/v1\/merchant\/|\/predict\//.test(c)), (byStep.merchant ?? []).join(', ')).toEqual([]);
   expect(render.length, JSON.stringify(byStep)).toBeLessThanOrEqual(JOURNEY_CEILING);

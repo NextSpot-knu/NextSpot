@@ -12,13 +12,8 @@ import { useRouter } from 'next/navigation';
 import { resolvePostLoginDest } from '@/lib/postLoginDest';
 import { createPublicClient } from '@/lib/supabase';
 import { discardCapturedGuestData, getAuthState, markPasswordRecovery, syncProfileFromProvider, mergeCapturedGuestData, signInOAuth, type OAuthProvider } from '@/lib/auth';
+import { safeNext } from '@/lib/oauthFlow';
 import { useT } from '@/lib/i18n/I18nProvider';
-
-// 오픈 리다이렉트 방지 — 앱 내부 절대경로만 허용(lib/auth.ts 와 동일 규칙).
-function safeNext(next: string | null): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//')) return '/mypage';
-  return next;
-}
 
 export default function AuthCallbackPage() {
   const router = useRouter();

@@ -150,10 +150,12 @@ const FAKE_SDK = `(() => {
   };
 })();`;
 
-export async function stubFakeKakaoMap(page: Page): Promise<void> {
-  await page.route('**://dapi.kakao.com/**', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/javascript', body: FAKE_SDK }),
-  );
+/** arrival 을 주면 그 약속이 끝난 뒤에야 SDK 를 내준다(늦게 오는 SDK). */
+export async function stubFakeKakaoMap(page: Page, arrival?: Promise<void>): Promise<void> {
+  await page.route('**://dapi.kakao.com/**', async (route) => {
+    await arrival;
+    await route.fulfill({ status: 200, contentType: 'application/javascript', body: FAKE_SDK });
+  });
 }
 
 export interface FakePin { title: string; width: number; height: number; zIndex: number; src: string }

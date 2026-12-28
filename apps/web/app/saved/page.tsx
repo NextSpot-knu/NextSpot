@@ -2,10 +2,10 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { Compass, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { RecommendationCard } from '@/components/RecommendationCard';
 import { GoldenHourBadge } from '@/components/GoldenHourBadge';
 import { CongestionAlertToggle } from '@/components/CongestionAlertToggle';
 import NowChip from '@/components/NowChip';
@@ -15,6 +15,12 @@ import { loadSavedLocal, syncSaved, removeBookmark, clearSavedAll } from '@/lib/
 import { useT } from '@/lib/i18n/I18nProvider';
 import { useRegion } from '@/lib/regionContext';
 import { filterSavedForPack } from '@/lib/savedRegion';
+
+// 목록에서 하나를 눌러야 뜨는 카드 — 첫 로드에 싣지 않는다(/main 과 같은 방식).
+const RecommendationCard = dynamic(
+  () => import('@/components/RecommendationCard').then((module) => module.RecommendationCard),
+  { ssr: false },
+);
 
 // 저장된 카테고리(한국어 라벨) → i18n category 키 매핑(표시용 번역).
 const CATEGORY_LABEL_TO_KEY: Record<string, string> = {

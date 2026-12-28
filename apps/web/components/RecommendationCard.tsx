@@ -41,6 +41,7 @@ import { placeVisual } from '@/lib/placeVisual';
 import { categoryPhotoUrl } from '@/lib/categoryPhoto';
 import { isCompactMapViewportNow, useCompactMapViewport } from '@/lib/useCompactMapViewport';
 import { useRegion } from '@/lib/regionContext';
+import { useKakaoMapsLoaded } from '@/lib/map/kakaoSdk';
 import { zoneEvidenceLines, zoneKeyGrade, type ZoneEvidence } from '@/lib/zoneEvidence';
 
 // 이만큼(세로 px) 이상 움직여야 '밀기' 로 보고 뒤따르는 click 을 무시한다. 이보다 작게 흔들린 터치는
@@ -512,8 +513,9 @@ export function RecommendationCard({
   } | null>(null);
 
   // Load place details from Kakao Places API
+  const kakaoLoaded = useKakaoMapsLoaded();
   useEffect(() => {
-    if (!title || typeof window === 'undefined' || !window.kakao || !window.kakao.maps) return;
+    if (!title || !kakaoLoaded) return;
     let active = true;
     setPlaceInfo(null);
 
@@ -577,7 +579,7 @@ export function RecommendationCard({
       console.error("Kakao Places API search error:", e);
     }
     return () => { active = false; };
-  }, [title, facility, addressToken]);
+  }, [title, facility, addressToken, kakaoLoaded]);
 
   // 펼쳐졌을 때만 '최적 방문 시각'(오늘 24시간 예측)을 지연 로드한다 — 접힌 카드까지 백엔드를 때리지 않게.
   // 예측 모델이 학습돼 있을 때만 부른다(세션당 한 번 묻는다, lib/predictModel.ts) — 미학습이면 /predict/day 는
