@@ -88,6 +88,7 @@ _TIME_SI_RE = re.compile(r"(\d{1,2})\s*시\s*[~\-∼]\s*(\d{1,2})\s*시")
 
 # 축제 contentid → (monotonic 시각, 파싱된 시간 창 목록 또는 None) — 24h TTL.
 _playtime_cache: dict[str, tuple[float, Optional[list[tuple[dtime, dtime]]]]] = {}
+_playtime_lock = asyncio.Lock()
 
 
 def _valid_clock_time(hour: int, minute: int) -> Optional[dtime]:
@@ -148,23 +149,29 @@ async def _get_playtime_windows_cached(contentid: str) -> Optional[list[tuple[dt
     None 으로 캐싱한다 — 호출부가 기존 종일 보정으로 무해 폴백하고, 실패한 축제를 24h 내
     재요청으로 다시 두들기지 않는다.
     """
-    now = time.monotonic()
     hit = _playtime_cache.get(contentid)
-    if hit is not None and now - hit[0] < _PLAYTIME_TTL_SECONDS:
+    if hit is not None and time.monotonic() - hit[0] < _PLAYTIME_TTL_SECONDS:
         return hit[1]
 
-    windows: Optional[list[tuple[dtime, dtime]]] = None
-    try:
-        payload = await tourapi.detail_intro(contentid, _FESTIVAL_CONTENT_TYPE_ID)
-        items = tourapi.parse_items(payload)
-        if items:
-            windows = parse_playtime_windows(items[0].get("playtime"))
-    except Exception as e:  # TourAPIError · RuntimeError(키 미설정) 등 — 무해 폴백
-        logger.warning("event_boost_playtime_fetch_failed", contentid=contentid, error=str(e))
-        windows = None
+    # 후보가 동시에 점수화될 때 같은 축제를 후보 수만큼 묻지 않는다(_get_festivals_cached 와 같다).
+    async with _playtime_lock:
+        now = time.monotonic()
+        hit = _playtime_cache.get(contentid)
+        if hit is not None and now - hit[0] < _PLAYTIME_TTL_SECONDS:
+            return hit[1]
 
-    _playtime_cache[contentid] = (now, windows)
-    return windows
+        windows: Optional[list[tuple[dtime, dtime]]] = None
+        try:
+            payload = await tourapi.detail_intro(contentid, _FESTIVAL_CONTENT_TYPE_ID)
+            items = tourapi.parse_items(payload)
+            if items:
+                windows = parse_playtime_windows(items[0].get("playtime"))
+        except Exception as e:  # TourAPIError · RuntimeError(키 미설정) 등 — 무해 폴백
+            logger.warning("event_boost_playtime_fetch_failed", contentid=contentid, error=str(e))
+            windows = None
+
+        _playtime_cache[contentid] = (now, windows)
+        return windows
 
 
 def _parse_yyyymmdd(raw: object) -> Optional[date]:

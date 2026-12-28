@@ -357,6 +357,26 @@ def test_sync_showflags_degrades_gracefully_when_column_missing():
     assert facilities.update_calls == []  # 갱신을 시도조차 하지 않음(오탐 방지)
 
 
+def test_sync_showflags_reads_closed_places_beyond_the_row_cap():
+    """1,000행 너머의 폐업 가게와 상태를 모르는(NULL) 가게를 TourAPI 표시값만 보고 되살리지 않는다."""
+    facilities = _RecordingFacilitiesTable([
+        {"id": "closed", "contentid": "1", "is_active": False},
+        {"id": "unknown", "contentid": "2", "is_active": False},
+        {"id": "open", "contentid": "3", "is_active": False},
+    ])
+    refs = _RecordingFacilitiesTable(
+        [{"facility_id": f"f-{i}", "source_status": "01"} for i in range(1000)]
+        + [{"facility_id": "closed", "source_status": "03"}, {"facility_id": "unknown", "source_status": None}]
+    )
+    admin = _FakeAdmin(facilities)
+    admin._tables["facility_source_refs"] = refs
+
+    with patch("app.core.supabase.supabase_admin", admin):
+        ingest_tourapi.sync_showflags({"1": "1", "2": "1", "3": "1"})
+
+    assert facilities.update_calls == [("open", {"is_active": True})]
+
+
 def test_run_showflag_sync_records_single_app_event_with_written_passthrough():
     rows = [{"id": "id-a", "contentid": "1", "is_active": True}]
     facilities = _RecordingFacilitiesTable(rows)

@@ -12,6 +12,7 @@
 #   5) 날짜별 캐시: 지난 날은 다시 계산하지 않고, 오늘만 다시 읽는다.
 import random
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 
@@ -381,3 +382,44 @@ def test_embedded_rows_drop_impossible_lots():
     snapshots = svc.snapshots_from_embedded_rows(rows)
     assert len(snapshots) == 1
     assert [lot.lot_id for lot in snapshots[0].lots] == ["ok"]
+
+
+class _RecordingQuery:
+    """select 뒤의 체이닝을 기록하고 표별 행을 돌려준다."""
+
+    def __init__(self, table, rows, calls):
+        self.table, self.rows, self.calls = table, rows, calls
+
+    def __getattr__(self, name):
+        def chain(*args, **_kwargs):
+            self.calls.append((self.table, name, *args))
+            return self
+        return chain
+
+    def execute(self):
+        return SimpleNamespace(data=self.rows)
+
+
+def test_facility_list_is_shared_with_the_day_estimator(monkeypatch):
+    """같은 시설 목록을 두 서비스가 따로 읽고 따로 쥐지 않는다."""
+    calls = []
+    db = SimpleNamespace(table=lambda name: _RecordingQuery(name, [{"id": "f1", "is_active": True}], calls))
+    monkeypatch.setattr(estimator, "supabase_admin", db)
+    monkeypatch.setattr(svc, "supabase_admin", db)
+    monkeypatch.setattr(estimator, "_facility_cache", None)
+    monkeypatch.setattr(svc, "_forecasts_or_empty", lambda *_args: {})
+    monkeypatch.setattr(svc, "_calibration_or_identity", lambda: None)
+
+    day = estimator._load_base_facilities()
+    report, _forecasts, _state = svc._context_sync(["2026-09-20"])
+
+    assert report is day
+    assert sum(call[1] == "select" for call in calls) == 1
+
+
+def test_forecast_pages_are_ordered_by_a_unique_key(monkeypatch):
+    calls = []
+    db = SimpleNamespace(table=lambda name: _RecordingQuery(name, [], calls))
+    monkeypatch.setattr(svc, "supabase_admin", db)
+    svc._load_forecasts("2026-09-01", "2026-09-30")
+    assert [call[2] for call in calls if call[1] == "order"] == ["forecast_date", "tourist_attraction_name"]

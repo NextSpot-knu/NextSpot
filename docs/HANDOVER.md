@@ -84,6 +84,7 @@
 
 외부 콘솔 접근이 필요해 코드로 못 하는 일. 끝나면 줄을 지우고 "최근 세션"에 한 줄 남긴다.
 
+- [ ] **(12-28) 조회 인덱스 4개 적용** — SQL Editor 에서 `20261228090000_recommendation_lookup_indexes.sql` 실행(추천 2 · 반응 1 · 혼잡 기록 1). 동작은 바뀌지 않고 API 배포와 순서가 없다. 만드는 동안 그 표의 쓰기가 잠깐 멈추니 KST 밤에. 확인은 "마이그레이션 확인" 24번.
 - [ ] **(12-20 재심사 종료 ①) main 반영 지시** — `yunseong`(12-20 병합 포함)을 main 으로 올릴지 · 언제 올릴지. 올리기 전에 아래 11-01 S3 ①~③ 이 먼저다. 올리면 심사 당시로 되돌려 둔 관제 지표 · 게스트 제보 허용이 10-31 판으로 돌아간다. 재심사 자체는 계속 진행되므로, 심사위원이 우리 웹을 다시 볼 수 있는지는 공지로 확인하고 정한다.
 - [ ] **(12-20 재심사 종료 ②) 운영 설정 되돌리기** — Supabase Auth 익명 로그인 300 → 30/h(11-12 에 재심사용으로 올렸다) · LLM(`LLM_ENABLED`)은 비용을 보고 유지할지 정한다([`contest/REJUDGE_REVERT.md`](./contest/REJUDGE_REVERT.md) §6 4번). 재심사용 점검(배치 D 의 D3·D6·D7 · 제출 서류 API 주소)은 더 하지 않는다.
 - [ ] **(12-20 재심사 종료 ③) 행동 기록(`action_logs`) 처리 결정** — 심사위원 이용 확인용으로 만든 기록(모든 방문 · 계정 연결 · IP 원본 1년)을 계속 둘지, 범위를 줄일지, 끌지. 정하기 전까지 운영 웹은 계속 기록한다. 두면 아래 11-12 법무 확인이 그대로 필요하고, 안내의 목적 문구('평가·심사 포함 이용 확인')도 다시 본다.
@@ -307,7 +308,10 @@ with checks(seq, migration, applied) as (values
                    where n.nspname = 'public' and p.proname = 'zone_population_baseline')),
   (23, '20261112090000_action_logs', exists (select 1 from pg_indexes where schemaname = 'public'
                    and indexname = 'uq_action_logs_session_seq')
-      and exists (select 1 from pg_trigger where tgname = 'action_logs_batch_cap'))
+      and exists (select 1 from pg_trigger where tgname = 'action_logs_batch_cap')),
+  (24, '20261228090000_recommendation_lookup_indexes', (select count(*) = 4 from pg_indexes where schemaname = 'public'
+      and indexname in ('idx_recommendations_recommended_created', 'idx_recommendations_created',
+                        'idx_user_feedback_recommendation', 'idx_congestion_logs_reporter')))
 )
 select seq, migration, case when applied then '적용됨' else '미적용' end as status
 from checks order by seq;

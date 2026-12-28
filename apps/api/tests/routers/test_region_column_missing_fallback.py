@@ -11,7 +11,6 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import AsyncMock, patch
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app.core import region as region_core
@@ -19,7 +18,6 @@ from app.main import app
 from app.routers import freshness, infrastructures, predict, safety
 from app.services import (
     congestion_estimator_service,
-    estimated_report_service,
     parking_derived_congestion_service,
     reference_snapshot,
 )
@@ -155,18 +153,12 @@ def test_safety_facilities():
     assert after == before
 
 
-@pytest.mark.parametrize(
-    "module, loader",
-    [
-        (congestion_estimator_service, "_load_base_facilities"),
-        (estimated_report_service, "_load_facilities"),
-    ],
-)
-def test_estimator_facility_loaders(monkeypatch, module, loader):
+def test_estimator_facility_loader(monkeypatch):
+    """성과 리포트(estimated_report_service)도 이 로더를 쓴다."""
     def run(db):
-        monkeypatch.setattr(module, "_facility_cache", None)
-        monkeypatch.setattr(module, "supabase_admin", db)
-        return _strip_region(getattr(module, loader)())
+        monkeypatch.setattr(congestion_estimator_service, "_facility_cache", None)
+        monkeypatch.setattr(congestion_estimator_service, "supabase_admin", db)
+        return _strip_region(congestion_estimator_service._load_base_facilities())
 
     after, before = _both(run)
     assert after == before

@@ -27,7 +27,7 @@ def test_collect_rows_excludes_synthetic_and_single_reports_and_medians_corrobor
         {"facility_id": "f1", "timestamp": "2026-08-01T01:20:00Z", "congestion_level": 0.8, "source": "user_report", "evidence_tier": "corroborated"},
     ]
 
-    def fetch(_client, table, _columns):
+    def fetch(_client, table, _columns, apply_filters=None):
         return {"facilities": facilities, "congestion_logs": logs, "recommendation_outcomes": []}[table]
 
     monkeypatch.setattr(train, "fetch_all_rows", fetch)
@@ -65,7 +65,7 @@ def test_collect_rows_keeps_corroborated_observations_of_different_facilities_ap
         {"facility_id": "f2", "timestamp": "2026-08-01T01:10:00Z", "congestion_level": 0.8, "source": "user_report", "evidence_tier": "corroborated"},
     ]
 
-    def fetch(_client, table, _columns):
+    def fetch(_client, table, _columns, apply_filters=None):
         return {"facilities": facilities, "congestion_logs": logs, "recommendation_outcomes": []}[table]
 
     monkeypatch.setattr(train, "fetch_all_rows", fetch)
@@ -93,7 +93,7 @@ def test_collect_rows_logs_the_bucket_unit_and_both_counts(capsys, monkeypatch):
         {"facility_id": "f1", "timestamp": "2026-08-01T02:00:00Z", "congestion_level": 0.4, "source": "event", "evidence_tier": "verified"},
     ]
 
-    def fetch(_client, table, _columns):
+    def fetch(_client, table, _columns, apply_filters=None):
         return {"facilities": facilities, "congestion_logs": logs, "recommendation_outcomes": []}[table]
 
     monkeypatch.setattr(train, "fetch_all_rows", fetch)
@@ -114,3 +114,29 @@ def test_baseline_uses_training_rows_only():
     train_rows = [(datetime(2026, 8, 1, 1, tzinfo=timezone.utc), "cafe", 0.2)]
     holdout = [(datetime(2026, 8, 8, 1, tzinfo=timezone.utc), "cafe", 0.9)]
     assert train._baseline_predictions(train_rows, holdout) == [0.2]
+
+
+def test_paged_reads_are_ordered_and_filter_tiers_in_the_query(monkeypatch):
+    """페이지마다 다른 요청이라 유일 키 정렬이 없으면 경계에서 시설·관측이 겹치거나 빠진다."""
+    seen = {}
+
+    class Query:
+        def __init__(self, table):
+            self.calls = seen.setdefault(table, [])
+
+        def __getattr__(self, name):
+            def chain(*args):
+                self.calls.append((name, *args))
+                return self
+            return chain
+
+    def fetch(_client, table, _columns, apply_filters=None):
+        apply_filters(Query(table))
+        return []
+
+    monkeypatch.setattr(train, "fetch_all_rows", fetch)
+    train.collect_rows(EmptyOutcomeClient())
+    assert seen == {
+        "facilities": [("eq", "region", "gyeongju"), ("order", "id")],
+        "congestion_logs": [("in_", "evidence_tier", ["corroborated", "verified"]), ("order", "id")],
+    }

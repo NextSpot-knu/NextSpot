@@ -13,6 +13,7 @@ import re
 import ssl
 import time
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
@@ -21,6 +22,7 @@ import httpx
 import structlog
 
 from app.core.config import settings
+from app.core.tls import SHARED_SSL_CONTEXT
 from app.services.spot.travel import calculate_haversine_distance
 
 logger = structlog.get_logger()
@@ -235,6 +237,15 @@ def normalize_gyeongju_its(
     return facilities, realtime
 
 
+@lru_cache(maxsize=1)
+def _gyeongju_its_tls_context() -> ssl.SSLContext:
+    # 경주시 서버가 Sectigo 중간 인증서를 전송하지 않아 일반 Python CA 번들에서는 검증이 실패한다.
+    # 검증을 끄지 않고, 인증서 AIA가 가리키는 2030-12-31 만료 중간 CA를 보완해 체인을 완성한다.
+    tls_context = ssl.create_default_context()
+    tls_context.load_verify_locations(cafile=str(_GYEONGJU_ITS_INTERMEDIATE_CA))
+    return tls_context
+
+
 async def _fetch_gyeongju_its() -> tuple[list[dict[str, Any]], dict[str, dict[str, int]]]:
     """경주시 공식 주차 화면이 사용하는 공개 JSON에서 실시간 잔여면을 조회한다."""
     base_url = settings.GYEONGJU_ITS_BASE_URL.rstrip("/")
@@ -245,16 +256,12 @@ async def _fetch_gyeongju_its() -> tuple[list[dict[str, Any]], dict[str, dict[st
         "Referer": f"{base_url}/pisinfo.do",
         "User-Agent": "NextSpot/1.0 (+public-tourism-service)",
     }
-    # 경주시 서버가 Sectigo 중간 인증서를 전송하지 않아 일반 Python CA 번들에서는 검증이 실패한다.
-    # 검증을 끄지 않고, 인증서 AIA가 가리키는 2030-12-31 만료 중간 CA를 보완해 체인을 완성한다.
-    tls_context = ssl.create_default_context()
-    tls_context.load_verify_locations(cafile=str(_GYEONGJU_ITS_INTERMEDIATE_CA))
     try:
         async with httpx.AsyncClient(
             timeout=_CITY_REQUEST_TIMEOUT_SECONDS,
             follow_redirects=True,
             headers=headers,
-            verify=tls_context,
+            verify=_gyeongju_its_tls_context(),
         ) as client:
             response = await client.get(f"{base_url}/selectPisListAjax.do")
             response.raise_for_status()
@@ -329,7 +336,9 @@ async def _fetch_pages(endpoint: str) -> list[dict[str, Any]]:
     if not key:
         raise RuntimeError("parking api key unavailable")
     rows: list[dict[str, Any]] = []
-    async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT_SECONDS, follow_redirects=True) as client:
+    async with httpx.AsyncClient(
+        timeout=_REQUEST_TIMEOUT_SECONDS, follow_redirects=True, verify=SHARED_SSL_CONTEXT
+    ) as client:
         for page in range(1, _MAX_PAGES + 1):
             response: httpx.Response | None = None
             for attempt in range(_MAX_ATTEMPTS):

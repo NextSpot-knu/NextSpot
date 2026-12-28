@@ -11,6 +11,7 @@ import httpx
 import structlog
 
 from app.core.config import settings
+from app.core.tls import SHARED_SSL_CONTEXT
 
 logger = structlog.get_logger()
 _URL = "https://dapi.kakao.com/v2/local/search/keyword.json"
@@ -38,7 +39,7 @@ async def find_nearby_restrooms(lat: float, lng: float, radius_m: int = 3000) ->
         return []
     documents: list[dict] = []
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
+        async with httpx.AsyncClient(timeout=5.0, verify=SHARED_SSL_CONTEXT) as client:
             for page in range(1, _MAX_PAGES + 1):
                 params = {
                     "query": _QUERY, "x": lng, "y": lat, "radius": radius_m,

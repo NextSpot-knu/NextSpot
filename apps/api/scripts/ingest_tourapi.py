@@ -906,8 +906,13 @@ def sync_showflags(showflag_by_id: dict[str, str]) -> dict:
     try:
         inactive_localdata_ids = {
             str(r["facility_id"])
-            for r in (supabase_admin.table("facility_source_refs")
-                      .select("facility_id,source_status").eq("source", "localdata").execute().data or [])
+            # source_status 가 NULL 인 행도 비활성이라 쿼리에서 거르지 않고 전부 읽는다.
+            for r in fetch_all_rows(
+                supabase_admin,
+                "facility_source_refs",
+                "facility_id,source_status",
+                apply_filters=lambda q: q.eq("source", "localdata").order("id"),
+            )
             if str(r.get("source_status") or "") != "01"
         }
     except Exception:

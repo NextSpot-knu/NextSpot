@@ -92,33 +92,13 @@ def _baseline_predictions(
     ]
 
 
-class _RegionScopedClient:
-    """facilities 읽기마다 지역 필터를 거는 얇은 감싸개 — fetch_all_rows 가 페이지마다 만드는 select 에 건다.
-
-    학습 모델은 경주 모델이다(SEOUL_TESTBED_PLAN S3). 서울 시설(개발자 전용)의 종류가 활성 종류 목록에
-    섞이지 않게 시설 읽기를 공개 지역으로 고정한다. 혼잡 로그는 트리거가 경주 시설만 받는다.
-    """
-
-    def __init__(self, client, region: str) -> None:
-        self._client, self._region = client, region
-
-    def table(self, name: str):
-        table = self._client.table(name)
-        if name != "facilities":
-            return table
-        region = self._region
-
-        class _Scoped:
-            def select(self, *args, **kwargs):
-                return apply_region(table.select(*args, **kwargs), region)
-
-        return _Scoped()
-
-
 def _load_facilities(client, region: str = PUBLIC_REGION) -> list[dict]:
+    # 학습 모델은 경주 모델이다 — 서울 시설(개발자 전용)의 종류가 활성 종류 목록에 섞이지 않게 공개 지역으로 고정한다.
     return run_region_scoped(
         lambda with_region: fetch_all_rows(
-            _RegionScopedClient(client, region) if with_region else client, "facilities", "id,type,is_active"
+            client, "facilities", "id,type,is_active",
+            # 페이지마다 다른 요청이다 — 유일 키로 정렬하지 않으면 경계에서 시설이 겹치거나 빠진다.
+            apply_filters=lambda query: (apply_region(query, region) if with_region else query).order("id"),
         ),
         region=region,
     )
@@ -134,6 +114,7 @@ def collect_rows(client) -> tuple[list[tuple[datetime, str, float]], dict, list[
     logs = fetch_all_rows(
         client, "congestion_logs",
         "facility_id,timestamp,congestion_level,source,evidence_tier,reporter_user_id",
+        apply_filters=lambda query: query.in_("evidence_tier", sorted(TRUSTED_TIERS)).order("id"),
     )
     rows: list[tuple[datetime, str, float]] = []
     sources = Counter({

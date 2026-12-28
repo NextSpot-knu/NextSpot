@@ -118,6 +118,9 @@ def _weather_risk(weather: dict[str, Any] | None, arrival: datetime) -> bool:
             continue
         if nearest_seconds is None or seconds < nearest_seconds:
             nearest, nearest_seconds = forecast, seconds
+    # 예보는 1시간 간격으로 24시간치뿐이다 — 그 밖의 도착에 엉뚱한 날의 날씨를 쓰지 않는다.
+    if nearest_seconds is not None and nearest_seconds > 5400:
+        return False
     point = nearest or weather.get("current") or {}
     try:
         severe = (
@@ -141,7 +144,8 @@ async def get_area_demand_signal(
     parking, event, weather = await asyncio.gather(
         get_nearby_parking_signal(latitude, longitude),
         get_event_congestion_boost(latitude, longitude, arrival),
-        get_gyeongju_weather(arrival),
+        # 날씨 캐시는 전역 하나다 — 도착 시각을 넘기면 /weather 의 '현재' 까지 바뀐다. 도착 칸은 _weather_risk 가 고른다.
+        get_gyeongju_weather(),
     )
     tourism = _tourism_level(candidate)
     tourism_evidence = _tourism_evidence(candidate)

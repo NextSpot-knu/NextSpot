@@ -1428,9 +1428,9 @@ async def test_interactive_lane_is_not_queued_behind_ranking(monkeypatch, source
         asyncio.create_task(forecast_svc.get_historical_area_demand_forecast(
             35.83 + index * 1e-4, 129.21, arrival, now=now
         ))
-        for index in range(36)
+        for index in range(12)
     ]
-    await asyncio.sleep(0.05)  # 채점 차선이 찼다(2개 계산 중, 34개 대기)
+    await asyncio.sleep(0.05)  # 채점 차선이 찼다(2개 계산 중, 10개 대기 — 뒤에 줄 서면 약 1.8초)
     started = time.perf_counter()
     result = await forecast_svc.get_historical_area_demand_forecast(
         *interactive_coordinate, arrival, now=now, interactive=True

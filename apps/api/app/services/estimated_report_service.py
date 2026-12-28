@@ -55,7 +55,6 @@ from typing import Any
 import structlog
 
 from app.core.executors import run_admin_io, run_heavy
-from app.core.region import PUBLIC_REGION, apply_region, run_region_scoped
 from app.core.supabase import fetch_all_rows, supabase_admin
 from app.services import congestion_calibration_service as calibration
 from app.services.congestion_estimator_service import (
@@ -63,6 +62,7 @@ from app.services.congestion_estimator_service import (
     ESTIMATE_SOURCE,
     PARKING_WEIGHT,
     TOURISM_WEIGHT,
+    _load_base_facilities,
     blend_level,
     facility_tourism_level,
 )
@@ -368,32 +368,6 @@ _SNAPSHOT_SELECT = (
     "area_demand_snapshot_lots(source_lot_id,name,latitude,longitude,total_spaces,available_spaces)"
 )
 
-_FACILITY_TTL_SECONDS = 600.0
-_facility_cache: tuple[float, list[dict[str, Any]]] | None = None
-
-
-def _load_facilities() -> list[dict[str, Any]]:
-    """활성 시설. fetch_all_rows — 단발 select 는 1000행에서 조용히 잘린다(실측 1,669곳)."""
-    global _facility_cache
-    now = time.monotonic()
-    if _facility_cache and now - _facility_cache[0] < _FACILITY_TTL_SECONDS:
-        return _facility_cache[1]
-    # 주차 기반 추정은 경주 전용 — region 은 쿼리 안에서(컬럼이 없으면 필터 없이).
-    rows = run_region_scoped(
-        lambda with_region: fetch_all_rows(
-            supabase_admin,
-            "facilities",
-            "id,name,type,latitude,longitude,is_active",
-            apply_filters=lambda query: (
-                apply_region(query, PUBLIC_REGION) if with_region else query
-            ).order("id"),
-        ),
-        region=PUBLIC_REGION,
-    )
-    active = [row for row in rows if row.get("is_active", True)]
-    _facility_cache = (now, active)
-    return active
-
 
 def _load_forecasts(start_date: str, end_date: str) -> dict[str, list[dict[str, Any]]]:
     """기간 전체의 관광 통계를 한 번에 읽어 날짜별로 나눈다(하루 경로는 날짜마다 한 번 읽는다)."""
@@ -403,7 +377,8 @@ def _load_forecasts(start_date: str, end_date: str) -> dict[str, list[dict[str, 
         "tourist_attraction_name,concentration_rate,forecast_date",
         apply_filters=lambda query: query.gte("forecast_date", start_date)
         .lte("forecast_date", end_date)
-        .order("forecast_date"),
+        # 같은 날짜에 관광지가 여럿이라 날짜만으로는 페이지 경계에서 겹치거나 빠진다.
+        .order("forecast_date").order("tourist_attraction_name"),
     )
     grouped: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
@@ -489,8 +464,6 @@ _lock = asyncio.Lock()
 
 def reset_caches() -> None:
     """테스트용."""
-    global _facility_cache
-    _facility_cache = None
     _day_cache.clear()
     _basis_cache.clear()
 
@@ -531,7 +504,7 @@ def _calibration_or_identity() -> calibration.CalibrationState:
 
 def _context_sync(dates: Sequence[str]) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]], calibration.CalibrationState]:
     """스냅샷을 제외한 나머지 원본(시설·관광 통계·보정)을 **한 스레드에서 차례로** 읽는다."""
-    facilities = _load_facilities()
+    facilities = _load_base_facilities()
     forecasts = _forecasts_or_empty(dates[0], dates[-1])
     return facilities, forecasts, _calibration_or_identity()
 

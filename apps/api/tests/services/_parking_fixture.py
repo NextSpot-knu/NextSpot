@@ -156,6 +156,7 @@ def pg_round_distance(meters: float) -> float:
     return float(Decimal("%.15g" % meters).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
+@lru_cache(maxsize=None)  # 주차장·기준 좌표는 몇 개뿐인데 행마다 부른다
 def _sql_distance_pg(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     """마이그레이션의 거리식을 Postgres 의 반올림까지 흉내 낸 대조본(기존 _sql_distance_m 은 최단 repr 기준)."""
     return pg_round_distance(haversine_raw_m(lat1, lng1, lat2, lng2))

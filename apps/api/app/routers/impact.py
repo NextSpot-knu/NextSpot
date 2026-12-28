@@ -99,42 +99,43 @@ async def get_impact_summary(current_user: dict = Depends(get_current_user)):
     # 잘리면 사용자의 기여가 조용히 축소 보고된다 — 0 이 되는 게 아니라 '그럴듯하게 작은 값' 이
     # 되므로 화면만 봐서는 알 수 없다. 사용자 한 명당 상한이 없는 표라 실제로 넘는다:
     # 2026-09-07 프로덕션에서 가장 많이 쓴 계정이 이미 1,123건이다(캡 1,000).
-    try:
-        reco_rows = await asyncio.to_thread(
+    reco_rows, coupon_rows, outcome_rows = await asyncio.gather(
+        asyncio.to_thread(
             fetch_all_rows,
             supabase_admin,
             "recommendations",
-            "id, accepted, score_breakdown, recommended_facility_id, created_at",
+            # score_breakdown 은 행당 약 1.6KB 다 — 쓰는 값 셋만 받는다.
+            "id, accepted, recommended_facility_id, created_at, "
+            "incentive_relief:score_breakdown->incentive_relief, "
+            "original_wait_time:score_breakdown->original_wait_time, wait_time:score_breakdown->wait_time",
             apply_filters=lambda q: q.eq("user_id", user_id).order("id"),
-        )
-    except Exception as e:
-        logger.error("impact_summary_recommendations_fetch_failed", user_id=user_id, error=str(e))
-        raise HTTPException(status_code=500, detail="여행 임팩트 데이터를 불러오지 못했습니다.")
-
-    try:
-        coupon_rows = await asyncio.to_thread(
+        ),
+        asyncio.to_thread(
             fetch_all_rows,
             supabase_admin,
             "user_coupons",
             "status",
             apply_filters=lambda q: q.eq("user_id", user_id).order("id"),
-        )
-    except Exception as e:
-        logger.error("impact_summary_coupons_fetch_failed", user_id=user_id, error=str(e))
-        raise HTTPException(status_code=500, detail="여행 임팩트 데이터를 불러오지 못했습니다.")
-
-    # 도착 확인은 덧붙는 지표다 — 이 조회만 실패하면 화면 전체를 실패시키지 않고 None 으로 둔다.
-    outcome_rows: list[dict] | None
-    try:
-        outcome_rows = await asyncio.to_thread(
+        ),
+        asyncio.to_thread(
             fetch_all_rows,
             supabase_admin,
             "recommendation_outcomes",
             "recommendation_id, arrival_confirmed_at",
             apply_filters=lambda q: q.eq("user_id", user_id).order("recommendation_id"),
-        )
-    except Exception as e:
-        logger.warning("impact_summary_outcomes_fetch_failed", user_id=user_id, error=str(e))
+        ),
+        return_exceptions=True,
+    )
+    for event, rows in (
+        ("impact_summary_recommendations_fetch_failed", reco_rows),
+        ("impact_summary_coupons_fetch_failed", coupon_rows),
+    ):
+        if isinstance(rows, BaseException):
+            logger.error(event, user_id=user_id, error=str(rows))
+            raise HTTPException(status_code=500, detail="여행 임팩트 데이터를 불러오지 못했습니다.") from rows
+    # 도착 확인은 덧붙는 지표다 — 이 조회만 실패하면 화면 전체를 실패시키지 않고 None 으로 둔다.
+    if isinstance(outcome_rows, BaseException):
+        logger.warning("impact_summary_outcomes_fetch_failed", user_id=user_id, error=str(outcome_rows))
         outcome_rows = None
 
     # 행마다 한 번의 출발 열쇠. 수락 묶음과 도착 묶음이 같은 열쇠를 써야 둘을 나란히 읽을 수 있다.
@@ -145,14 +146,11 @@ async def get_impact_summary(current_user: dict = Depends(get_current_user)):
         if row.get("accepted") is not True:
             continue
         trip = trips.setdefault(key, {"relief": None, "saved": None})
-        bd = row.get("score_breakdown") or {}
-        if not isinstance(bd, dict):
-            continue
-        relief = _to_float(bd.get("incentive_relief"))
+        relief = _to_float(row.get("incentive_relief"))
         if relief is not None:
             trip["relief"] = relief if trip["relief"] is None else max(trip["relief"], relief)
-        original_wait = _to_float(bd.get("original_wait_time"))
-        wait = _to_float(bd.get("wait_time"))
+        original_wait = _to_float(row.get("original_wait_time"))
+        wait = _to_float(row.get("wait_time"))
         if original_wait is not None and wait is not None:
             saved = original_wait - wait
             trip["saved"] = saved if trip["saved"] is None else max(trip["saved"], saved)

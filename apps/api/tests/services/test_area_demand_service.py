@@ -176,3 +176,45 @@ async def test_no_public_basis_returns_none_even_with_weather(monkeypatch):
         datetime(2026, 8, 20, 1, tzinfo=timezone.utc),
     )
     assert signal is None
+
+
+def test_weather_beyond_the_forecast_window_is_not_used():
+    weather = {"forecasts": [{"at": "2026-08-20T23:00:00+09:00", "precipitation_type": 1}]}
+    assert area._weather_risk(weather, datetime(2026, 8, 20, 15, tzinfo=timezone.utc))
+    assert not area._weather_risk(weather, datetime(2026, 8, 22, 5, tzinfo=timezone.utc))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("rain_at, expected", [("11:00", 0.56), ("10:00", 0.5)])
+async def test_weather_is_read_for_now_and_matched_to_arrival(monkeypatch, rain_at, expected):
+    """날씨 캐시는 전역 하나다 — 도착 시각으로 채우면 /weather 의 '현재' 가 틀린다. 도착 칸은 예보 목록에서 고른다."""
+    asked = []
+
+    async def parking(_lat, _lng):
+        return None
+
+    async def history(*_args):
+        return None
+
+    async def no_event(*_args):
+        return 0.0, None
+
+    async def weather(now=None):
+        asked.append(now)
+        return {"forecasts": [
+            {"at": f"2026-08-20T{clock}:00+09:00", "precipitation_type": int(clock == rain_at)}
+            for clock in ("10:00", "11:00", "12:00")
+        ]}
+
+    monkeypatch.setattr(area, "get_nearby_parking_signal", parking)
+    monkeypatch.setattr(area, "get_historical_area_demand_forecast", history)
+    monkeypatch.setattr(area, "get_event_congestion_boost", no_event)
+    monkeypatch.setattr(area, "get_gyeongju_weather", weather)
+    signal = await area.get_area_demand_signal(
+        {"type": "cafe", "latitude": 35.838, "longitude": 129.21, "tourapi_concentration_rate": 50},
+        datetime(2026, 8, 20, 2, 10, tzinfo=timezone.utc),  # KST 11:10
+    )
+
+    assert asked == [None]
+    assert signal is not None
+    assert signal["level"] == pytest.approx(expected)

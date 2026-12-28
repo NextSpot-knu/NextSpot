@@ -357,9 +357,11 @@ def test_estimator_base_facilities_are_gyeongju_only(monkeypatch):
 
 def test_estimated_report_facilities_are_gyeongju_only(monkeypatch):
     db = mixed_db()
-    monkeypatch.setattr(estimated_report_service, "_facility_cache", None)
+    monkeypatch.setattr(congestion_estimator_service, "_facility_cache", None)
+    monkeypatch.setattr(congestion_estimator_service, "supabase_admin", db)
     monkeypatch.setattr(estimated_report_service, "supabase_admin", db)
-    rows = estimated_report_service._load_facilities()
+    monkeypatch.setattr(estimated_report_service, "_calibration_or_identity", lambda: None)
+    rows, _forecasts, _state = estimated_report_service._context_sync(["2026-10-31"])
     assert _ids(rows) == {GJ_ID, GJ2_ID}
     assert_all_facility_reads_pinned(db)
 

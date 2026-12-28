@@ -4,6 +4,7 @@
 #    TestClient(app.main.app) 패턴과 달리 여기서는 격리된 앱을 쓴다).
 #  · 인증: get_current_user 는 dependency_overrides 로 고정 사용자 대체(가드 자체는 원본 의존성 실경로).
 #  · DB: supabase_admin 을 canned 데이터 FakeSupabase 로 패치 — PostgREST 호출이 발생하지 않는다.
+import threading
 from unittest.mock import patch
 
 import pytest
@@ -14,7 +15,28 @@ from app.routers import impact
 from app.core.supabase import get_current_user
 
 # test_routers.py 의 공용 Fake(체이닝 흡수 + table별 canned)를 재사용한다.
-from tests.routers.test_routers import FakeSupabase
+from tests.routers.test_routers import FakeSupabase as _BaseFakeSupabase
+from tests.routers.test_routers import FakeTable
+
+
+class _ProjectingTable(FakeTable):
+    """select 의 `별칭:score_breakdown->키` 를 PostgREST 처럼 적용한다 — 아래 자료는 DB 행 모양 그대로다."""
+
+    def select(self, columns, *_args, **_kwargs):
+        def pick(row, column):
+            alias, _, path = column.rpartition(":")
+            if "->" not in path:
+                return column, row.get(column)
+            source, key = path.split("->")
+            return alias, (row.get(source) or {}).get(key)
+
+        self._data = [dict(pick(row, column.strip()) for column in columns.split(",")) for row in self._data]
+        return self
+
+
+class FakeSupabase(_BaseFakeSupabase):
+    def table(self, name):
+        return _ProjectingTable(self._tables.get(name, []))
 
 AUTH_USER_ID = "u-1"
 
@@ -280,3 +302,41 @@ def test_impact_summary_unknown_arrivals_are_null_not_zero(auth_client):
     body = res.json()
     assert body["arrivals_confirmed"] is None
     assert body["accepted"] == 1
+
+
+def test_impact_summary_never_downloads_the_whole_breakdown_and_reads_together(auth_client):
+    """score_breakdown 은 행당 약 1.6KB 다. 세 읽기는 함께 나간다 — 차례로 나가면 barrier 가 깨져 500 이 된다."""
+    together = threading.Barrier(3, timeout=5)
+    selected = []
+
+    class _Table(_ProjectingTable):
+        def select(self, columns, *args, **kwargs):
+            selected.extend(column.strip() for column in columns.split(","))
+            together.wait()
+            return super().select(columns, *args, **kwargs)
+
+    class _Supabase(FakeSupabase):
+        def table(self, name):
+            return _Table(self._tables.get(name, []))
+
+    with patch.object(impact, "supabase_admin", _Supabase({"recommendations": [_accept("r1", "f-a", "2026-10-30T03:00:00Z")]})):
+        res = auth_client.get("/api/v1/impact/summary")
+
+    assert res.status_code == 200, res.text
+    assert res.json()["arrivals_confirmed"] == 0
+    assert "score_breakdown" not in selected
+
+
+@pytest.mark.parametrize("broken", ["recommendations", "user_coupons"])
+def test_impact_summary_fails_when_a_required_read_fails(auth_client, broken):
+    class _Down(FakeSupabase):
+        def table(self, name):
+            if name == broken:
+                raise RuntimeError("db down")
+            return super().table(name)
+
+    with patch.object(impact, "supabase_admin", _Down({})):
+        res = auth_client.get("/api/v1/impact/summary")
+
+    assert res.status_code == 500
+    assert res.json()["detail"] == "여행 임팩트 데이터를 불러오지 못했습니다."

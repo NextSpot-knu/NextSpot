@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 
 from app.core.config import settings
+from app.core.tls import SHARED_SSL_CONTEXT
 from app.services.spot.travel import calculate_haversine_distance
 
 _URL = "https://dapi.kakao.com/v2/local/search/keyword.json"
@@ -87,7 +88,7 @@ async def search_kakao_places(query: str) -> list[dict[str, Any]]:
     key = settings.KAKAO_REST_API_KEY.strip()
     if not key:
         return []
-    async with httpx.AsyncClient(timeout=4.0) as client:
+    async with httpx.AsyncClient(timeout=4.0, verify=SHARED_SSL_CONTEXT) as client:
         async def _search(term: str) -> list[dict[str, Any]]:
             response = await client.get(
                 _URL,

@@ -14,6 +14,7 @@ import httpx
 import structlog
 
 from app.core.config import settings
+from app.core.tls import SHARED_SSL_CONTEXT
 
 logger = structlog.get_logger()
 
@@ -111,7 +112,7 @@ async def get_gyeongju_weather(now: datetime | None = None) -> Optional[dict]:
             "ny": _GYEONGJU_NY,
         }
         try:
-            async with httpx.AsyncClient(timeout=5.0) as client:
+            async with httpx.AsyncClient(timeout=5.0, verify=SHARED_SSL_CONTEXT) as client:
                 response = await client.get(_URL, params=params)
                 response.raise_for_status()
                 result = _parse(response.json(), current_time)

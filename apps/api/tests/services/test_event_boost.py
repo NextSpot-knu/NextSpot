@@ -358,3 +358,32 @@ async def test_playtime_lookup_cached_per_festival_within_ttl(monkeypatch):
     await event_boost.get_event_congestion_boost(BASE_LAT, BASE_LNG, when_in_window)
     await event_boost.get_event_congestion_boost(BASE_LAT, BASE_LNG, when_in_window)
     assert calls["n"] == 1
+
+
+@pytest.mark.asyncio
+async def test_concurrent_candidates_share_one_playtime_fetch_per_festival(monkeypatch):
+    """후보를 한꺼번에 채점해도 축제마다 detail_intro 는 한 번이다."""
+    from app.services.tourapi import client as tourapi_client
+
+    asked = []
+
+    async def _fake_detail_intro(content_id, _content_type_id):
+        asked.append(content_id)
+        await asyncio.sleep(0.01)
+        return {"response": {"header": {"resultCode": "0000"},
+                             "body": {"items": {"item": {"playtime": "13:00 ~ 22:00"}}}}}
+
+    monkeypatch.setattr(tourapi_client, "detail_intro", _fake_detail_intro)
+    monkeypatch.setattr(event_boost, "_playtime_cache", {})
+    monkeypatch.setattr(event_boost, "_playtime_lock", asyncio.Lock())
+    _patch_festivals(monkeypatch, [
+        {"title": f"축제 {cid}", "latitude": BASE_LAT, "longitude": BASE_LNG, "contentid": cid} for cid in ("1", "2")
+    ])
+
+    in_window = datetime(2026, 7, 14, 6, 30, 0, tzinfo=timezone.utc)
+    results = await asyncio.gather(*(
+        event_boost.get_event_congestion_boost(BASE_LAT, BASE_LNG, in_window) for _ in range(20)
+    ))
+
+    assert sorted(asked) == ["1", "2"]
+    assert all(boost == pytest.approx(event_boost.MAX_BOOST) for boost, _title in results)
