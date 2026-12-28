@@ -10,11 +10,11 @@
 // 이므로 조용한 안내로 가른다 — 빨간 배너를 띄우면 관리자가 매번 없는 고장을 쫓는다.
 
 import { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { AlertCircle, Loader2, RefreshCw, Sigma } from 'lucide-react';
 import { adminApi, adminApiKind, adminApiStatus } from '@/lib/admin-api';
 import { errorMessage } from '@/lib/errors';
 import type { AdminFailureNotice } from '@/lib/adminApiFailure';
-import { CalibrationCurveChart, HourShapeChart } from './CalibrationCharts';
 import {
   CALIBRATION_WINDOW_DAYS,
   calibrationPath,
@@ -31,6 +31,9 @@ import {
   type Tone,
 } from '@/lib/engineValidation';
 import { calibrationPace, type PipelineTarget } from '@/lib/rehearsalStatus';
+
+const CalibrationCurveChart = dynamic(() => import('./CalibrationCharts').then((m) => m.CalibrationCurveChart), { ssr: false });
+const HourShapeChart = dynamic(() => import('./CalibrationCharts').then((m) => m.HourShapeChart), { ssr: false });
 
 type LoadState =
   | { status: 'loading' }

@@ -16,6 +16,7 @@ import {
   readActiveUsers,
   readImpact,
   waitDiffBasisLine,
+  weeklyAcceptTrend,
 } from './adminLoopMetrics';
 
 const WINDOW = { start: '2026-10-25T15:00:00.000Z', end: '2026-10-31T14:59:59.999Z' };
@@ -116,6 +117,27 @@ assert.equal(insufficientSampleLabel(0, 3, '일'), '표본 부족 · 0일 / 필�
   assert.equal(legacy.basis, 'shown');
   assert.equal(legacy.total, 40);
   assert.equal(periodAcceptance([]).rate, null);
+}
+
+// ── 주별 수락 추이(통계 리포트) ─────────────────────────────────────────────
+{
+  const none = { rec_total: 0, rec_accepted: 0, decisions: 0, accepted: 0, rejected: 0 };
+  const week = (first: Partial<typeof none>) => [{ ...none, ...first }, ...Array.from({ length: 6 }, () => none)];
+  const trend = weeklyAcceptTrend([
+    ...week({ rec_total: 40, accepted: 6, rejected: 2, decisions: 8 }), // 노출 40건 중 32건은 응답이 없다
+    ...week({ rec_total: 30 }), // 노출만 있고 결정이 없는 주
+    ...week({ rec_total: 8, accepted: 2, decisions: 2 }), // 결정이 하한 미만
+    ...week({ accepted: 1, rejected: 4, decisions: 5 }),
+  ]);
+  assert.deepEqual(trend, [
+    { date: '1주차', 수락: 75, 거절: 25 },
+    { date: '2주차', 수락: null, 거절: null },
+    { date: '3주차', 수락: null, 거절: null },
+    { date: '4주차', 수락: 20, 거절: 80 },
+  ]);
+  // 옛 서버는 거절을 모른다 — 노출 기준 비율을 '거절' 로 뒤집어 그리지 않는다.
+  assert.equal(weeklyAcceptTrend([{ rec_total: 30, rec_accepted: 10 }])[0].거절, null);
+  assert.deepEqual(weeklyAcceptTrend([]), []);
 }
 
 console.log('adminLoopMetrics tests passed');

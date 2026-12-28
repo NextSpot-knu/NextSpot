@@ -33,6 +33,7 @@ import { apiClient, httpStatus } from '@/lib/api-client';
 import { errorMessage } from '@/lib/errors';
 import { searchFacilities, type FacilityHit } from '@/lib/facilitySearch';
 import { useAccount, canEnterDevConsole, type AccountRole } from '@/lib/account';
+import { formatKst } from '@/lib/actionLogViewer';
 
 type Tab = 'users' | 'requests' | 'audit' | 'failures';
 
@@ -1529,7 +1530,7 @@ function FailuresPanel() {
               </div>
               <div className="mt-0.5 break-all font-mono text-muk-soft">{r.error}</div>
               <div className="mt-0.5 font-mono text-[10px] text-muk-soft">
-                {r.at}
+                {formatKst(r.at, 'full')}
                 {r.context && Object.keys(r.context).length > 0
                   ? ' · ' + Object.entries(r.context).map(([k, v]) => `${k}=${v}`).join(' ')
                   : ''}
@@ -1576,7 +1577,7 @@ function AuditPanel() {
               </span>
               <div className="font-mono text-muk-soft">
                 actor {r.actorId ? r.actorId.slice(0, 8) : '시스템'} · target{' '}
-                {r.targetId.slice(0, 8)} · {(r.createdAt || '').slice(0, 19).replace('T', ' ')}
+                {r.targetId.slice(0, 8)} · {formatKst(r.createdAt, 'full')}
               </div>
               {r.reason && <div className="mt-0.5 text-muk-soft">{r.reason}</div>}
             </div>

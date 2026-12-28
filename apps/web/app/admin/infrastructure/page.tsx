@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Building2, Search, Bell, Utensils, MapPin,
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronDown, ChevronUp,
@@ -8,7 +8,8 @@ import {
   SlidersHorizontal, X, Inbox
 } from 'lucide-react';
 import { AdminSidebar } from '@/components/AdminSidebar';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import dynamic from 'next/dynamic';
+import type { ChartDataPoint } from '@/components/admin/CongestionTrendChart';
 import { createPublicClient } from '@/lib/supabase';
 import { adminApi } from '@/lib/admin-api';
 import { errorMessage } from '@/lib/errors';
@@ -41,6 +42,7 @@ import { MerchantPhotoReview } from '@/components/admin/MerchantPhotoReview';
 import { AdminDemoChip } from '@/components/admin/AdminDemoChip';
 import { useDemoToast } from '@/components/DemoBadge';
 import { useAdminDemo } from '@/lib/adminDemo';
+import { usePolling } from '@/lib/usePolling';
 import {
   DEMO_CATEGORY_SHARES,
   DEMO_INFRASTRUCTURES,
@@ -87,10 +89,10 @@ interface LatestCongestionRow {
 // 이상(anomaly) 알림 임계치 — 최신 혼잡도가 이 값 이상이면 관리자 알림 대상(포화 위험).
 const ANOMALY_THRESHOLD = 0.9;
 
-interface ChartDataPoint {
-  time: string;
-  demand: number;
-}
+const CongestionTrendChart = dynamic(
+  () => import('@/components/admin/CongestionTrendChart').then((m) => m.CongestionTrendChart),
+  { ssr: false },
+);
 
 // 실시간 키워드 게이트웨이(2위 기획) 승인 큐 — GET /api/v1/search/ingest-requests(status=pending) 행.
 // snake_case 그대로 사용(adminApi 는 admin-api.ts 도크대로 camelCase 변환을 하지 않는다).
@@ -126,6 +128,7 @@ export default function InfrastructurePage() {
   const [selectedInfra, setSelectedInfra] = useState<Infrastructure | null>(null);
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
   const [chartError, setChartError] = useState<string | null>(null); // 추이 조회 실패 ≠ 오늘 기록 없음
+  const [chartRetry, setChartRetry] = useState(0);
   const [activeFilter, setActiveFilter] = useState(demo ? '관광지' : '음식점');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -284,7 +287,9 @@ export default function InfrastructurePage() {
     return byFacility;
   }, [supabase]);
 
-  const fetchFacilities = useCallback(async (isSilent = false) => {
+  // 마지막으로 받은 시설 목록 원본 — 혼잡도만 실패했을 때 목록을 다시 받지 않으려고 둔다.
+  const facilityRowsRef = useRef<Awaited<ReturnType<typeof fetchAllFacilities>> | null>(null);
+  const fetchFacilities = useCallback(async (isSilent = false, congestionOnly = false) => {
     if (demo) {
       const rows: Infrastructure[] = [...DEMO_INFRASTRUCTURES];
       setError(null);
@@ -296,7 +301,11 @@ export default function InfrastructurePage() {
     }
     if (!isSilent) setLoading(true);
     try {
-      const [facilityRows, estimates] = await Promise.all([fetchAllFacilities(), loadEstimates()]);
+      const [facilityRows, estimates] = await Promise.all([
+        (congestionOnly && facilityRowsRef.current) || fetchAllFacilities(),
+        loadEstimates(),
+      ]);
+      facilityRowsRef.current = facilityRows;
       const ids = facilityRows.map((f) => String(f.id));
 
       // 혼잡 조회는 시설 목록과 **별개 실패 경로**다. 여기서 실패해도 시설 목록 자체는
@@ -308,6 +317,7 @@ export default function InfrastructurePage() {
       } catch (err) {
         console.warn('최신 혼잡도 일괄 조회 실패:', err);
         setCongestionError(errorMessage(err) || '최신 혼잡도를 불러오지 못했습니다.');
+        if (congestionOnly) return; // 재시도도 실패 — 그려 둔 목록·차트를 그대로 둔다.
       }
 
       const typeMap: Record<string, '음식점' | '카페' | '관광지' | '문화시설'> = {
@@ -358,7 +368,8 @@ export default function InfrastructurePage() {
     }
   }, [demo, fetchAllFacilities, fetchLatestCongestion, loadEstimates]);
 
-  const fetchChartData = useCallback(async (facilityId: string) => {
+  // isCurrent: 응답이 왔을 때 아직 그 장소를 보고 있는가 — 늦게 온 앞 장소의 응답이 지금 차트를 덮지 않게 한다.
+  const fetchChartData = useCallback(async (facilityId: string, isCurrent: () => boolean) => {
     try {
       // KST '오늘' 00:00 의 UTC 경계(브라우저 로컬 TZ 무관). 로컬 자정으로 자르면 비-KST 브라우저에서 어긋난다.
       const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000);
@@ -387,9 +398,11 @@ export default function InfrastructurePage() {
         };
       });
 
+      if (!isCurrent()) return;
       setChartData(formatted);
       setChartError(null);
     } catch (err) {
+      if (!isCurrent()) return;
       // 빈 배열로 두면 '오늘 기록이 없다' 로 읽힌다 — 실패는 실패라고 적는다.
       console.warn('차트 실데이터 로드 실패:', err);
       setChartData([]);
@@ -412,8 +425,17 @@ export default function InfrastructurePage() {
       setChartError(null);
       return;
     }
-    fetchChartData(selectedInfra.id);
-  }, [demo, selectedInfra, fetchChartData]);
+    let active = true;
+    fetchChartData(selectedInfra.id, () => active);
+    return () => { active = false; };
+  }, [demo, selectedInfra, fetchChartData, chartRetry]);
+
+  // '자동으로 표시됩니다' 라고 적은 세 자리(목록 · 최신 혼잡도 · 추이)에서 실패한 것만 60초마다 다시 부른다.
+  usePolling(async () => {
+    if (error) await fetchFacilities(true);
+    else if (congestionError) await fetchFacilities(true, true);
+    if (chartError) setChartRetry((n) => n + 1);
+  }, 60_000);
 
   // 활성 유형 탭 + 검색어(이름/유형, 대소문자 무시) 클라이언트 필터.
   const searchLower = searchQuery.trim().toLowerCase();
@@ -937,17 +959,7 @@ export default function InfrastructurePage() {
                         <p className="text-xs text-hanok-muted">잠시 후 자동으로 표시됩니다.</p>
                       </div>
                     ) : (
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={chartData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-                          {/* recharts 는 SVG 속성이라 var(--color-*) 를 못 읽는다 — 라이트 한옥 토큰의 hex 미러
-                              (line=#d8cab2 · muted=#63533f · card=#fffdf7 · ink=#251d15). 다크 시절 hex 잔재 교체. */}
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#d8cab2" />
-                          <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{fill: '#63533f', fontSize: 12}} />
-                          <YAxis axisLine={false} tickLine={false} tick={{fill: '#63533f', fontSize: 12}} />
-                          <Tooltip contentStyle={{ borderRadius: '8px', backgroundColor: '#fffdf7', border: '1px solid #d8cab2', color: '#251d15', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-                          <Line type="monotone" dataKey="demand" stroke="#0ea5e9" strokeWidth={3} dot={{r: 4, strokeWidth: 2}} activeDot={{r: 6}} fill="url(#colorDemand)" />
-                        </LineChart>
-                      </ResponsiveContainer>
+                      <CongestionTrendChart data={chartData} />
                     )}
                   </div>
                 </div>

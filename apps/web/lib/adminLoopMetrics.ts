@@ -200,6 +200,27 @@ export function periodAcceptance(daily: readonly TrendDayInput[]): AcceptanceVie
   return { accepted, rejected: null, total, rate: total > 0 ? accepted / total : null, basis: 'shown' };
 }
 
+/** 주별 추이 한 점 — 수락·거절은 %, null 은 '비율로 말할 결정이 없는 주'(0% 가 아니다). */
+export interface WeeklyAcceptPoint {
+  date: string;
+  수락: number | null;
+  거절: number | null;
+}
+
+/**
+ * 일별 추이 → 7일 묶음 수락·거절 비율(과거 → 이번 주). 응답이 없는 추천은 거절로 세지 않는다.
+ * 결정이 하한 미만인 주와 거절을 모르는 옛 서버 응답은 null 로 둔다.
+ */
+export function weeklyAcceptTrend(daily: readonly TrendDayInput[]): WeeklyAcceptPoint[] {
+  const weeks: TrendDayInput[][] = [];
+  for (let end = daily.length; end > 0; end -= 7) weeks.unshift(daily.slice(Math.max(0, end - 7), end));
+  return weeks.map((week, i) => {
+    const { basis, rate, total } = periodAcceptance(week);
+    const accepted = basis === 'decisions' && rate !== null && hasEnoughSamples(total) ? Math.round(rate * 100) : null;
+    return { date: `${i + 1}주차`, 수락: accepted, 거절: accepted === null ? null : 100 - accepted };
+  });
+}
+
 /** 수락률 한 줄의 표본 문구 — '결정 12건 중 5건 수락(거절 7건)' / 옛 서버 '추천 40건 중 10건 수락'. */
 export function acceptanceSampleLine(view: AcceptanceView): string {
   if (view.basis === 'decisions') {

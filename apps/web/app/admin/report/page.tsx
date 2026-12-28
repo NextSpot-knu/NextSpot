@@ -16,7 +16,7 @@
 // 배지와 근거 문장(출처·관측 기간·표본 간격·반경)을 반드시 달고 나간다.
 // 추천 수락률 추이에는 추정을 넣지 않는다 — 주차·관광 통계는 추천 수락에 대해 아무 말도 하지 않는다.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   ReferenceArea, ReferenceLine, ReferenceDot, Label,
@@ -34,7 +34,8 @@ import {
 import {
   formatGapLabel, formatGapNote, longestGap, summarizeSeries,
 } from '@/lib/adminSeriesGaps';
-import { adminApi } from '@/lib/admin-api';
+import { adminApi, adminApiRetryable } from '@/lib/admin-api';
+import { usePolling } from '@/lib/usePolling';
 import { estimateBasisLine, readEstimatedDay } from '@/lib/adminEstimateView';
 import {
   ESTIMATE_BADGE, ESTIMATE_NO_HEADCOUNT_NOTE, estimatedSeriesBasisLine, estimatedSeriesMethodNote,
@@ -148,6 +149,19 @@ function ValueOrState({ loading, error, value }: { loading: boolean; error: bool
   return <span>{value}</span>;
 }
 
+// 네 조각은 따로 요청한다. 추정은 몇 초가 걸리거나 죽을 수 있는데, 별도 엔드포인트라 실측 KPI 응답은
+// 애초에 영향을 받을 수 없다 — 같은 응답에 얹고 서버에서 막는 것보다 강한 보장이다.
+const PIECES = ['trend', 'today', 'freshness', 'estimate'] as const;
+type Piece = (typeof PIECES)[number];
+function fetchPiece(piece: Piece) {
+  switch (piece) {
+    case 'trend': return adminApi.get(`/api/v1/admin/metrics/trend?days=${REPORT_DAYS}`);
+    case 'today': return adminApi.get('/api/v1/admin/dashboard/today');
+    case 'freshness': return apiClient.getFreshness();
+    case 'estimate': return adminApi.get(`/api/v1/admin/reports/estimated?days=${REPORT_DAYS}`);
+  }
+}
+
 export default function AdminReportPage() {
   const demo = useAdminDemo();
   const demoToast = useDemoToast();
@@ -164,6 +178,32 @@ export default function AdminReportPage() {
   // 생성 시각은 마운트 시점에 1회 고정(리렌더마다 바뀌지 않도록).
   const [generatedAt] = useState(() => new Date());
 
+  const activeRef = useRef(false);
+  const retryRef = useRef(new Set<Piece>());
+  const loadPiece = useCallback(async (piece: Piece) => {
+    try {
+      const value = await fetchPiece(piece);
+      if (!activeRef.current) return;
+      retryRef.current.delete(piece);
+      if (piece === 'trend') { setTrend(value); setTrendError(false); }
+      else if (piece === 'today') { setToday(value); setTodayError(false); }
+      else if (piece === 'freshness') {
+        setFreshness({ lastTourapiSync: value.lastTourapiSync, source: value.source });
+        setFreshnessError(false);
+      } else setEstimateRaw(value);
+    } catch (err) {
+      console.warn(`[report] ${piece} 조회 실패:`, err);
+      if (!activeRef.current) return;
+      if (adminApiRetryable(err)) retryRef.current.add(piece);
+      else retryRef.current.delete(piece);
+      // 옛 서버에는 추정 엔드포인트가 없다(404) — 그때 원문은 undefined 로 남고, 화면은
+      // '추정 기능이 고장났다' 가 아니라 **아무 말도 하지 않는다**(없는 기능의 고장은 없다).
+      if (piece === 'trend') setTrendError(true);
+      else if (piece === 'today') setTodayError(true);
+      else if (piece === 'freshness') setFreshnessError(true);
+    }
+  }, []);
+
   useEffect(() => {
     // 관제 데모(?demo=1)는 서버를 부르지 않는다 — 고정 합성값으로 바로 채운다.
     if (demo) {
@@ -173,41 +213,16 @@ export default function AdminReportPage() {
       setLoading(false);
       return;
     }
-    let active = true;
-    (async () => {
-      // 추정은 **별도 요청**이다(별도 엔드포인트). 몇 초가 걸리거나 죽어도 실측 KPI 응답은
-      // 애초에 영향을 받을 수 없다 — 같은 응답에 얹고 서버에서 막는 것보다 강한 보장이다.
-      const results = await Promise.allSettled([
-        adminApi.get(`/api/v1/admin/metrics/trend?days=${REPORT_DAYS}`),
-        adminApi.get('/api/v1/admin/dashboard/today'),
-        apiClient.getFreshness(),
-        adminApi.get(`/api/v1/admin/reports/estimated?days=${REPORT_DAYS}`),
-      ]);
-      if (!active) return;
-      const [trendRes, todayRes, freshRes, estimateRes] = results;
+    activeRef.current = true;
+    // adminApi/apiClient 모두 요청 타임아웃(8~25초)이 있어 유한하게 종료된다.
+    Promise.all(PIECES.map(loadPiece)).then(() => { if (activeRef.current) setLoading(false); });
+    return () => { activeRef.current = false; };
+  }, [demo, generatedAt, loadPiece]);
 
-      if (trendRes.status === 'fulfilled') setTrend(trendRes.value);
-      else { setTrendError(true); console.warn('[report] 30일 추이 조회 실패:', trendRes.reason); }
-
-      if (todayRes.status === 'fulfilled') setToday(todayRes.value);
-      else { setTodayError(true); console.warn('[report] 오늘 스냅샷 조회 실패:', todayRes.reason); }
-
-      if (freshRes.status === 'fulfilled') {
-        setFreshness({ lastTourapiSync: freshRes.value.lastTourapiSync, source: freshRes.value.source });
-      } else {
-        setFreshnessError(true);
-        console.warn('[report] 데이터 신선도 조회 실패:', freshRes.reason);
-      }
-
-      // 옛 서버에는 이 엔드포인트가 없다(404) — 그때 원문은 undefined 로 남고, 화면은
-      // '추정 기능이 고장났다' 가 아니라 **아무 말도 하지 않는다**(없는 기능의 고장은 없다).
-      if (estimateRes.status === 'fulfilled') setEstimateRaw(estimateRes.value);
-      else console.warn('[report] 추정 추이 조회 실패:', estimateRes.reason);
-
-      setLoading(false); // adminApi/apiClient 모두 요청 타임아웃(8~25초)이 있어 유한하게 종료된다.
-    })();
-    return () => { active = false; };
-  }, [demo, generatedAt]);
+  // '잠시 후 자동으로 다시 불러옵니다' — 실패한 조각만 60초마다 차례로(서버 동시 처리 2) 다시 부른다.
+  usePolling(async () => {
+    for (const piece of [...retryRef.current]) await loadPiece(piece);
+  }, 60_000);
 
   // ── 30일 KPI 파생값 ──────────────────────────────────────────────────
   const kpi = useMemo(() => {

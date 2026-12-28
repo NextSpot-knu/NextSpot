@@ -85,6 +85,7 @@ import {
   type RangePreset,
   type SessionGroup,
 } from '@/lib/actionLogViewer';
+import { downloadBlob } from '@/lib/downloadBlob';
 
 /** 기기 목록 한도. 처음엔 300, 잘렸으면 상한(1000)까지 늘릴 수 있다. */
 const DEVICE_LIMIT_DEFAULT = 300;
@@ -157,20 +158,6 @@ function presetRangeNow(key: RangePreset): KstDayRange {
 /** 내려받기의 끝 시각 — 시작한 순간에 고정하되, 서버가 알려 준 마지막 시각 앞으로는 자르지 않는다(snapshotUpperBound 주석). */
 function exportSnapshotTo(toIso: string, floorIso: string | null): string {
   return snapshotUpperBound(toIso, Date.now(), { floorIso });
-}
-
-function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.rel = 'noopener';
-  link.style.display = 'none';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  // 바로 회수하면 일부 브라우저가 내려받기를 시작하기 전에 URL 이 사라진다.
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 // =========================================================================

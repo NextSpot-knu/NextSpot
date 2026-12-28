@@ -17,9 +17,13 @@ import { useAdminDemo } from '@/lib/adminDemo';
 import { AdminDemoChip } from '@/components/admin/AdminDemoChip';
 import { useDemoToast } from '@/components/DemoBadge';
 import { DEMO_REPORT_AI_TREND, DEMO_REPORT_TABLE, DEMO_REPORT_WEEKLY } from '@/lib/demo/adminReports';
-import { adminApi, adminApiKind, adminApiStatus } from '@/lib/admin-api';
+import { adminApi, adminApiKind, adminApiRetryable, adminApiStatus } from '@/lib/admin-api';
 import { errorMessage } from '@/lib/errors';
+import { downloadBlob } from '@/lib/downloadBlob';
+import { kstParts } from '@/lib/adminPredictedView';
 import { foldObservations, describeGrowth } from '@/lib/adminUsageIndex';
+import { weeklyAcceptTrend, type TrendDayInput, type WeeklyAcceptPoint } from '@/lib/adminLoopMetrics';
+import { usePolling } from '@/lib/usePolling';
 import { emptyOrFailedText, reportSourceLabel, reportSourceState, type LoadStatus } from '@/lib/adminLoadState';
 import {
   describeAdminFailure, kindFromMessage, type AdminFailureNotice,
@@ -40,11 +44,7 @@ type CategoryKo = '음식점' | '카페' | '관광지' | '문화시설';
 export type WeeklyRow = { day: string } & Record<CategoryKo, number>;
 
 /** AI 수락 트렌드 1행(주차 버킷) */
-export interface AiTrendRow {
-  date: string;
-  수락: number;
-  거절: number;
-}
+export type AiTrendRow = WeeklyAcceptPoint;
 
 /** 카테고리 요약 표 1행 */
 export interface CategoryTableRow {
@@ -62,12 +62,6 @@ interface CongestionLogRow {
   current_count: number | null;
   timestamp: string;
   facility: { type: string | null } | { type: string | null }[] | null;
-}
-
-/** /api/v1/admin/metrics 의 recommendations 행(snake_case, admin-api 는 케이스 변환 없음) */
-interface RecommendationRow {
-  accepted: boolean | null;
-  created_at: string;
 }
 
 // --- 빈 초기 상태: 실데이터 로드 전 초기값(목업 아님 — 항상 빈 배열) ---
@@ -148,16 +142,16 @@ async function fetchLastObservation(): Promise<LastObservation> {
   return typeof iso === 'string' && iso ? { status: 'at', iso } : { status: 'none' };
 }
 
-/** 추천 이력 조회 결과. 실패를 빈 배열로 뭉개지 않으려고 실패 사유를 함께 돌려준다. */
+/** 추천 결정의 일별 집계(28일). 실패를 빈 배열로 뭉개지 않으려고 실패 사유를 함께 돌려준다. */
 interface RecsResult {
-  rows: RecommendationRow[];
+  daily: TrendDayInput[];
   /** 실패했다면 '관리자가 무엇을 하면 되는지' 까지 담은 안내(성공이면 null). */
   failure: AdminFailureNotice | null;
 }
 
 async function fetchRecs28d(): Promise<RecsResult> {
   // 추천 이력은 RLS 강화(20260707 security_hardening)로 anon 열람 불가 →
-  // 관리자 API(/admin/metrics, service_role) 경유(WS-A-6).
+  // 관리자 API(/admin/metrics/trend, service_role) 경유(WS-A-6). 대시보드·성과 리포트와 같은 결정 집계다.
   //
   // 여기서 예외를 격리하는 이유는 로그 기반(막대/표) 실데이터를 살리기 위해서다. 다만
   // 예전처럼 빈 배열만 돌려주면 호출부가 '추천 이력이 아직 없다' 와 구분할 수 없어,
@@ -167,12 +161,12 @@ async function fetchRecs28d(): Promise<RecsResult> {
   // 가드라 401(세션 만료)·403(권한 없음)·타임아웃·5xx 가 전부 다른 조치를 요구하는데,
   // errorMessage() 한 줄로는 관리자가 그중 무엇인지 알 수 없었다.
   try {
-    const metrics = await adminApi.get('/api/v1/admin/metrics?days=28');
-    return { rows: metrics?.recommendations || [], failure: null };
+    const trend = await adminApi.get('/api/v1/admin/metrics/trend?days=28');
+    return { daily: Array.isArray(trend?.daily) ? trend.daily : [], failure: null };
   } catch (e) {
-    console.warn('추천 이력(/admin/metrics) 로드 실패:', e);
+    console.warn('추천 이력(/admin/metrics/trend) 로드 실패:', e);
     return {
-      rows: [],
+      daily: [],
       failure: describeAdminFailure({
         kind: adminApiKind(e),
         status: adminApiStatus(e),
@@ -181,6 +175,9 @@ async function fetchRecs28d(): Promise<RecsResult> {
     };
   }
 }
+
+/** 부를 조각. 처음과 '다시 시도' 는 전부, 자동 재시도(silent)는 실패한 것만 — 화면을 '불러오는 중' 으로 되돌리지 않는다. */
+const LOAD_ALL = { logs: true, recs: true, estimate: true, silent: false };
 
 export default function ReportsPage() {
   const demo = useAdminDemo();
@@ -201,11 +198,13 @@ export default function ReportsPage() {
   // 렌더가 아니라 **조회 시점에** 만든다 — 'N일 전' 의 기준 시각이 리렌더마다 흔들리면 안 된다.
   const [observationGap, setObservationGap] = useState<string | null>(null);
   const [rangeLabel, setRangeLabel] = useState('최근 7일');
-  // 재시도 트리거. 타임아웃(콜드 스타트)·5xx 는 다시 누르면 풀릴 수 있는 실패라 버튼을 준다.
-  const [reloadKey, setReloadKey] = useState(0);
+  // 재시도 트리거. 타임아웃(콜드 스타트)·5xx 는 다시 부르면 풀릴 수 있는 실패라 버튼과 자동 재시도를 둔다.
+  const [request, setRequest] = useState(LOAD_ALL);
   // 일별 **추정** 집계 응답 원문. 형을 믿지 않으므로 readEstimatedSeries 로만 읽는다
   // (옛 서버에는 이 엔드포인트가 없다 — 그때는 undefined 로 남고 화면은 아무 말도 하지 않는다).
   const [estimateRaw, setEstimateRaw] = useState<unknown>(undefined);
+  // 아직 못 받았고 다시 물어볼 만한가(답을 기다리는 중이거나 재시도할 만한 실패).
+  const [estimatePending, setEstimatePending] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -227,24 +226,36 @@ export default function ReportsPage() {
         return;
       }
       // 재조회 시작 — 이전 실패 안내를 남겨 두면 성공한 화면에 옛 경고가 붙는다.
-      setLoading(true);
-      setLogsStatus('loading');
-      setRecsStatus('loading');
-      setLogsFailure(null);
-      setRecsFailure(null);
-      setObservationGap(null);
-      setEstimateRaw(undefined);
+      if (!request.silent) {
+        setLoading(true);
+        setLogsStatus('loading');
+        setRecsStatus('loading');
+        setLogsFailure(null);
+        setRecsFailure(null);
+        setObservationGap(null);
+        setEstimateRaw(undefined);
+      }
 
       // 추정 추이는 **별도 요청**이다. 실측 두 출처와 서로를 막지 않는다 — 추정이 몇 초 걸리거나
       // 죽어도 실측 집계는 이미 자기 요청으로 끝나 있다.
-      adminApi.get(`/api/v1/admin/reports/estimated?days=${ESTIMATE_WINDOW_DAYS}`).then(
-        (value) => { if (active) setEstimateRaw(value); },
-        (e) => { console.warn('추정 추이(/admin/reports/estimated) 로드 실패:', e); },
-      );
+      if (request.estimate) {
+        setEstimatePending(true);
+        adminApi.get(`/api/v1/admin/reports/estimated?days=${ESTIMATE_WINDOW_DAYS}`).then(
+          (value) => {
+            if (!active) return;
+            setEstimateRaw(value);
+            setEstimatePending(false);
+          },
+          (e) => {
+            console.warn('추정 추이(/admin/reports/estimated) 로드 실패:', e);
+            if (active) setEstimatePending(adminApiRetryable(e));
+          },
+        );
+      }
 
       // 혼잡 로그 조회는 실패해도 추천 이력 쪽을 막지 않는다(allSettled).
       const [logsSettled, recs] = await Promise.all([
-        fetchLogs14d().then(
+        request.logs ? fetchLogs14d().then(
           (rows) => ({ rows, failure: null as AdminFailureNotice | null }),
           (e) => {
             console.warn('혼잡 로그 로드 실패:', e);
@@ -256,20 +267,24 @@ export default function ReportsPage() {
               failure: describeAdminFailure({ kind: kindFromMessage(message), message }),
             };
           },
-        ),
-        fetchRecs28d(),
+        ) : null,
+        request.recs ? fetchRecs28d() : null,
       ]);
       if (!active) return;
 
-      const logs = logsSettled.rows;
-      setLogsStatus(logsSettled.failure ? 'failed' : 'ok');
-      setRecsStatus(recs.failure ? 'failed' : 'ok');
-      setLogsFailure(logsSettled.failure);
-      setRecsFailure(recs.failure);
+      const logs = logsSettled?.rows ?? [];
+      if (logsSettled) {
+        setLogsStatus(logsSettled.failure ? 'failed' : 'ok');
+        setLogsFailure(logsSettled.failure);
+      }
+      if (recs) {
+        setRecsStatus(recs.failure ? 'failed' : 'ok');
+        setRecsFailure(recs.failure);
+      }
 
       // 조회는 성공했는데 창이 비었다 = 실패가 아니라 '수집이 멈췄을 수 있다' 는 사실.
       // 언제가 마지막이었는지는 조회해서 말한다(창 밖이라 위 질의로는 알 수 없다).
-      if (!logsSettled.failure && logs.length === 0) {
+      if (logsSettled && !logsSettled.failure && logs.length === 0) {
         let last: LastObservation = { status: 'unknown' };
         try {
           last = await fetchLastObservation();
@@ -357,30 +372,11 @@ export default function ReportsPage() {
           }
         }
 
-        // (3) AI 수락 트렌드 (4주 버킷) — 추천 데이터가 충분할 때만 실측 반영
-        if (recs.rows.length >= 8) {
-          const buckets = [0, 1, 2, 3].map(() => ({ acc: 0, tot: 0 }));
-          for (const r of recs.rows) {
-            // age 를 0 아래로 두면 인덱스가 **위로** 튄다: 미래 시각이면 Math.min(3, -1) = -1 →
-            // wIdx = 4 → buckets[4] 가 undefined 라 그 자리에서 TypeError 가 나고, 바깥
-            // catch 가 이 계산을 통째로 날린다(차트는 빈 채로 남는다).
-            // 기존 `if (wIdx < 0)` 가드는 죽은 코드였다 — Math.min(3, x) ≤ 3 이라 wIdx 는
-            // 절대 음수가 되지 않는다. 막아야 했던 쪽은 반대편이었다.
-            const age = now - new Date(r.created_at).getTime();
-            if (!Number.isFinite(age)) continue; // created_at 파싱 실패 → NaN 인덱스
-            const wIdx = 3 - Math.min(3, Math.floor(Math.max(0, age) / (7 * 24 * 60 * 60 * 1000)));
-            buckets[wIdx].tot += 1;
-            if (r.accepted) buckets[wIdx].acc += 1;
-          }
-          if (buckets.every((b) => b.tot > 0)) {
-            setAiTrend(
-              buckets.map((b, i) => {
-                const acc = Math.round((b.acc / b.tot) * 100);
-                return { date: `${i + 1}주차`, 수락: acc, 거절: 100 - acc };
-              })
-            );
-            gotReal = true;
-          }
+        // (3) AI 수락 트렌드(4주) — 결정이 모자란 주는 비우고, 네 주 모두 비면 차트를 그리지 않는다.
+        const weeks = weeklyAcceptTrend(recs?.daily ?? []);
+        if (weeks.some((w) => w.수락 !== null)) {
+          setAiTrend(weeks);
+          gotReal = true;
         }
 
         if (gotReal) setIsLive(true);
@@ -394,11 +390,15 @@ export default function ReportsPage() {
           // 집계에서 죽은 것은 서버 탓이 아니라 우리 코드 탓이다 — 재시도로 풀릴 가능성은
           // 낮지만 상태 코드가 없는 실패이므로 일반 안내로 떨어진다(사유는 detail 에 남는다).
           const aggregateFailure = describeAdminFailure({ message: errorMessage(e) });
-          setLogsStatus('failed');
-          setRecsStatus('failed');
-          setLogsFailure((prev) => prev ?? aggregateFailure);
-          setRecsFailure((prev) => prev ?? aggregateFailure);
-          setObservationGap(null);
+          if (request.logs) {
+            setLogsStatus('failed');
+            setLogsFailure((prev) => prev ?? aggregateFailure);
+            setObservationGap(null);
+          }
+          if (request.recs) {
+            setRecsStatus('failed');
+            setRecsFailure((prev) => prev ?? aggregateFailure);
+          }
         }
       } finally {
         // 로딩 종료. 이후 빈 자리는 조회 상태에 따라 '데이터 없음' 또는 '조회 실패' 로 안내한다.
@@ -408,8 +408,9 @@ export default function ReportsPage() {
     return () => {
       active = false;
     };
-  }, [reloadKey, demo]);
+  }, [request, demo]);
 
+  const aiTrendHasGap = aiTrend.some((w) => w.수락 === null);
   const anyFailed = logsStatus === 'failed' || recsStatus === 'failed';
   const sourceState = reportSourceState({ loading, failed: anyFailed, live: isLive });
 
@@ -444,7 +445,17 @@ export default function ReportsPage() {
     logsFailure ? { source: '혼잡 로그', notice: logsFailure } : null,
     recsFailure ? { source: '추천 이력', notice: recsFailure } : null,
   ].filter((f): f is { source: string; notice: AdminFailureNotice } => f !== null);
-  const reload = () => setReloadKey((k) => k + 1);
+  const reload = () => setRequest({ ...LOAD_ALL });
+  usePolling(() => {
+    const failed = {
+      logs: logsFailure?.retryable === true,
+      recs: recsFailure?.retryable === true,
+      // 추정은 실측이 비었을 때만 쓰는 무거운 집계다 — 쓸 자리가 없으면 다시 부르지 않는다.
+      estimate: measuredEmpty && estimatePending,
+      silent: true,
+    };
+    if (failed.logs || failed.recs || failed.estimate) setRequest(failed);
+  }, 60_000);
 
   // Excel(=CSV) 내보내기: 현재 표시 중인 데이터로 클라이언트에서 생성(엑셀 한글 BOM).
   const handleExcel = () => {
@@ -489,14 +500,7 @@ export default function ReportsPage() {
       }
       const csv = '﻿' + lines.join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `nextspot-report-${new Date().toISOString().split('T')[0]}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      downloadBlob(blob, `nextspot-report-${kstParts(new Date()).dateKst}.csv`);
     } catch (e) {
       console.warn('CSV 내보내기 실패:', e);
       toast.error('내보내기를 다시 시도해 주세요.');
@@ -796,8 +800,9 @@ export default function ReportsPage() {
                     <YAxis axisLine={false} tickLine={false} tick={{fill: '#63533f', fontSize: 12}} />
                     <Tooltip contentStyle={{ borderRadius: '8px', backgroundColor: '#fffdf7', border: '1px solid #d8cab2', color: '#251d15', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
                     <Legend iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
-                    <Area type="monotone" dataKey="수락" stroke="#8b5cf6" fillOpacity={1} fill="url(#colorAccept)" />
-                    <Area type="monotone" dataKey="거절" stroke="#8d7f6e" fillOpacity={1} fill="url(#colorReject)" />
+                    {/* 빈 주가 있으면 이웃 없는 주는 면이 그려지지 않는다 — 그때만 점을 찍는다. */}
+                    <Area type="monotone" dataKey="수락" dot={aiTrendHasGap} stroke="#8b5cf6" fillOpacity={1} fill="url(#colorAccept)" />
+                    <Area type="monotone" dataKey="거절" dot={aiTrendHasGap} stroke="#8d7f6e" fillOpacity={1} fill="url(#colorReject)" />
                   </AreaChart>
                 </ResponsiveContainer>
                 )}

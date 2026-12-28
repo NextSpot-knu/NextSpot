@@ -9,7 +9,7 @@
 // 원형 JSON 을 반환해야 페이지 수정이 최소화된다.
 
 import { createPublicClient } from "./supabase";
-import type { AdminFailureKind } from "./adminApiFailure";
+import { describeAdminFailure, type AdminFailureKind } from "./adminApiFailure";
 import { isAdminDemoActive } from "./adminDemo";
 
 const BASE_URL = process.env.NEXT_PUBLIC_FASTAPI_URL || "http://localhost:8000";
@@ -81,6 +81,11 @@ export function adminApiForbiddenDetail(err: unknown): string | null {
 /** 에러의 실패 종류(모르면 null). */
 export function adminApiKind(err: unknown): AdminFailureKind | null {
   return err instanceof AdminApiError ? err.kind : null;
+}
+
+/** 자동으로 다시 물어도 되는 실패인가 — 로그인 만료·권한 없음은 다시 물어도 같다('다시 시도' 버튼과 같은 판정). */
+export function adminApiRetryable(err: unknown): boolean {
+  return describeAdminFailure({ kind: adminApiKind(err), status: adminApiStatus(err) }).retryable;
 }
 
 async function adminRequest(path: string, options: RequestInit = {}): Promise<any> {

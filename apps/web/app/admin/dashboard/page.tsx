@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -9,7 +10,6 @@ import {
 import { toast } from 'sonner';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { useAccount, canSeeInternalRegions } from '@/lib/account';
-import { DashboardCharts, DashboardHeatmap } from '@/components/admin/DashboardCharts';
 import { FacilityTable } from '@/components/admin/FacilityTable';
 import { CouponPolicyPanel } from '@/components/admin/CouponPolicyPanel';
 import { ImpactWidget } from '@/components/admin/ImpactWidget';
@@ -19,7 +19,7 @@ import { AreaDemandReliabilityPanel } from '@/components/admin/AreaDemandReliabi
 import { DataFreshnessBadge } from '@/components/admin/DataFreshnessBadge';
 import { UsageSummaryPanel } from '@/components/admin/UsageSummaryPanel';
 
-import { adminApi, getDashboardBriefing } from '@/lib/admin-api';
+import { adminApi, adminApiRetryable, getDashboardBriefing } from '@/lib/admin-api';
 import {
   changeBadge,
   congestionMetric,
@@ -89,8 +89,23 @@ import { ADMIN_ALERT_LEVEL, levelPercent } from '@/lib/adminAlertLevels';
 import { createPublicClient } from '@/lib/supabase';
 import { hasMeasuredTrend } from '@/lib/adminTrendThreshold';
 import { useCountUp } from '@/lib/useCountUp';
-import { AdminDemoDashboard } from '@/components/admin/DemoDashboard';
+import { downloadBlob } from '@/lib/downloadBlob';
+import { usePolling } from '@/lib/usePolling';
 import { isDemoParam } from '@/lib/demoFixtures';
+
+// 차트 묶음은 필요할 때 내려받는다. 그동안은 아래 고스트가 같은 자리를 지킨다.
+const AdminDemoDashboard = dynamic(() => import('@/components/admin/DemoDashboard').then((m) => m.AdminDemoDashboard), {
+  ssr: false,
+  loading: () => <div className="min-h-screen w-full bg-hanok" />,
+});
+const DashboardHeatmap = dynamic(() => import('@/components/admin/DashboardCharts').then((m) => m.DashboardHeatmap), {
+  ssr: false,
+  loading: () => <HeatmapGhost />,
+});
+const DashboardCharts = dynamic(() => import('@/components/admin/DashboardCharts').then((m) => m.DashboardCharts), {
+  ssr: false,
+  loading: () => <ChartGhost />,
+});
 
 // 라우트 진입점 — `?demo=1` 이면 아래 DashboardPage(관리자 API 를 병렬로 호출하는 실화면)를
 // **아예 렌더하지 않는다**. 컴포넌트가 마운트되지 않으므로 loadData 의 어떤 요청도 나가지 않는다.
@@ -446,6 +461,10 @@ async function withColdStartRetry<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+type Attempt = <T>(fn: () => Promise<T>) => Promise<T>;
+/** 자동 재시도용 — 60초마다 다시 오므로 그 안에서 또 거듭 묻지 않는다. */
+const once: Attempt = (fn) => fn();
+
 // 혼잡 집계 슬라이스 — 12k행 클라이언트 집계를 서버(/admin/dashboard/today, service_role)로 이관(최적화 #4).
 // 서버가 오늘/어제 congestion_logs 를 집계해 compact JSON 만 내려주므로, 브라우저는 페이지네이션·JS 집계 없이
 // 슬라이스({ hasLogs, avgCongestion, anomalyCount, heatmap, anomalies })를 그대로 소비한다.
@@ -475,7 +494,7 @@ async function withColdStartRetry<T>(fn: () => Promise<T>): Promise<T> {
 // 추정 집계**(경주 추정 모드). 오늘 실측이 비면 과거 날짜(폴백)보다 이걸 먼저 그린다.
 // 판정(순서·형 가드·근거 문장)은 lib/adminEstimateView.ts 에 두고 테스트로 고정한다.
 async function fetchCongestion(): Promise<DashboardTodayWithEstimate> {
-  return withColdStartRetry(() => adminApi.get('/api/v1/admin/dashboard/today'));
+  return adminApi.get('/api/v1/admin/dashboard/today');
 }
 
 // 추천 수락률(최근 7일)/DAU(오늘) 슬라이스 — recommendations/user_feedback 은 RLS 강화로 anon 열람이
@@ -492,9 +511,7 @@ async function fetchCongestion(): Promise<DashboardTodayWithEstimate> {
 async function fetchMetrics(): Promise<LoopMetricsSlice> {
   const { start, end } = getKstTodayRangeUtc();
   const weekAgo = new Date(new Date(start).getTime() - 6 * 24 * 60 * 60 * 1000).toISOString();
-  const metrics: unknown = await withColdStartRetry(() =>
-    adminApi.get(`/api/v1/admin/metrics?days=8&since=${encodeURIComponent(weekAgo)}`),
-  );
+  const metrics: unknown = await adminApi.get(`/api/v1/admin/metrics?days=8&since=${encodeURIComponent(weekAgo)}`);
   const acceptance = readAcceptance(metrics, { start: weekAgo, end });
   const activeUsersView = readActiveUsers(metrics, { start, end });
   if (!acceptance || !activeUsersView) throw new Error('admin/metrics 응답 모양이 어긋났습니다');
@@ -571,32 +588,28 @@ type TrendSlice =
   | { mode: 'failed' };
 
 async function fetchTrend(): Promise<TrendSlice> {
-  try {
-    const t = await withColdStartRetry(() => adminApi.get('/api/v1/admin/metrics/trend?days=30'));
-    const daily: TrendDayRow[] = Array.isArray(t?.daily) ? t.daily : [];
-    const liveDays = daily.filter((d) => d.samples > 0).length;
-    // 문턱(3일)은 성과 리포트와 같은 값이다(lib/adminTrendThreshold.ts) — 두 화면이 같은 응답을 다르게 읽지 않게.
-    if (hasMeasuredTrend(liveDays)) {
-      const rows = daily.map((d): TrendChartRow => {
-        const [, m, dd] = String(d.date).split('-');
-        return {
-          date: `${Number(m)}/${Number(dd)}`,
-          // 로그/추천 없는 날은 **null 로 둔다**(0 으로 채우지 않는다 — 0 은 '실측 0' 이라는 뜻이다).
-          // 차트는 이 null 을 잇지 않고 끊어 그리고 미관측 구간을 음영으로 표시한다
-          // (DashboardCharts 의 connectNulls={false} + lib/adminSeriesGaps.ts).
-          avgCongestion: d.avg_congestion,
-          // 하루 수락률은 그 날 결정이 하한(5건) 이상일 때만 — 1~2건으로 0%·100% 점을 찍지 않는다.
-          acceptShare: dailyAcceptShare(d),
-        };
-      });
-      // truncated 면 창의 **앞쪽(오래된 날)** 이 실제보다 비어 보인다 — 서버가 상한에 닿으면
-      // 최신순으로 남기기 때문이다. 추이 차트에서 이건 '그때는 한산했다' 로 읽힌다.
-      return { mode: 'live', rows, truncated: t?.truncated === true, observedDays: liveDays };
-    }
-    return { mode: 'insufficient', rows: [], truncated: t?.truncated === true, observedDays: liveDays };
-  } catch {
-    return { mode: 'failed' };
+  const t = await adminApi.get('/api/v1/admin/metrics/trend?days=30');
+  const daily: TrendDayRow[] = Array.isArray(t?.daily) ? t.daily : [];
+  const liveDays = daily.filter((d) => d.samples > 0).length;
+  // 문턱(3일)은 성과 리포트와 같은 값이다(lib/adminTrendThreshold.ts) — 두 화면이 같은 응답을 다르게 읽지 않게.
+  if (hasMeasuredTrend(liveDays)) {
+    const rows = daily.map((d): TrendChartRow => {
+      const [, m, dd] = String(d.date).split('-');
+      return {
+        date: `${Number(m)}/${Number(dd)}`,
+        // 로그/추천 없는 날은 **null 로 둔다**(0 으로 채우지 않는다 — 0 은 '실측 0' 이라는 뜻이다).
+        // 차트는 이 null 을 잇지 않고 끊어 그리고 미관측 구간을 음영으로 표시한다
+        // (DashboardCharts 의 connectNulls={false} + lib/adminSeriesGaps.ts).
+        avgCongestion: d.avg_congestion,
+        // 하루 수락률은 그 날 결정이 하한(5건) 이상일 때만 — 1~2건으로 0%·100% 점을 찍지 않는다.
+        acceptShare: dailyAcceptShare(d),
+      };
+    });
+    // truncated 면 창의 **앞쪽(오래된 날)** 이 실제보다 비어 보인다 — 서버가 상한에 닿으면
+    // 최신순으로 남기기 때문이다. 추이 차트에서 이건 '그때는 한산했다' 로 읽힌다.
+    return { mode: 'live', rows, truncated: t?.truncated === true, observedDays: liveDays };
   }
+  return { mode: 'insufficient', rows: [], truncated: t?.truncated === true, observedDays: liveDays };
 }
 
 // 오늘의 브리핑(P0-2) 슬라이스 — 서버(briefing_service)가 대시보드 집계를 Solar 로 프로즈화.
@@ -644,37 +657,56 @@ function DashboardPage() {
     };
   }, []);
 
+  // 실패했고 다시 부르면 풀릴 수 있는 조각(로그인 만료·권한 없음은 빼고).
+  const retryRef = useRef({ congestion: false, metrics: false, trend: false });
+
+  const loadCongestion = useCallback(async (attempt: Attempt) => {
+    try {
+      const c = await attempt(fetchCongestion);
+      retryRef.current.congestion = false;
+      if (!mountedRef.current) return;
+      setCongestion(c);
+      setCongestionAt(Date.now());
+    } catch (err) {
+      // 실패를 '표본 없음'(hasLogs=false)으로 강등하지 않는다. 그렇게 하면 관리자 화면에
+      // 0.0% / 0건이 찍히고, 그건 '문제 없음' 으로 읽힌다.
+      console.warn('혼잡 집계 조회 실패:', err);
+      retryRef.current.congestion = adminApiRetryable(err);
+      if (mountedRef.current) setCongestion({ failed: true });
+    }
+  }, []);
+  const loadMetrics = useCallback(async (attempt: Attempt) => {
+    try {
+      const m = await attempt(fetchMetrics);
+      retryRef.current.metrics = false;
+      if (!mountedRef.current) return;
+      setMetrics(m);
+      setMetricsTruncated(m.truncated === true);
+    } catch (err) {
+      console.warn('추천 수락률/DAU 조회 실패:', err);
+      retryRef.current.metrics = adminApiRetryable(err);
+      if (mountedRef.current) setMetrics({ failed: true });
+    }
+  }, []);
+  const loadTrend = useCallback(async (attempt: Attempt) => {
+    try {
+      const t = await attempt(fetchTrend);
+      retryRef.current.trend = false;
+      if (mountedRef.current) setDistribution(t);
+    } catch (err) {
+      // 조회 실패는 { mode: 'failed' } 다 — 예시 곡선으로 메우지 않는다.
+      console.warn('30일 추이 조회 실패:', err);
+      retryRef.current.trend = adminApiRetryable(err);
+      if (mountedRef.current) setDistribution({ mode: 'failed' });
+    }
+  }, []);
+
   // 대시보드 데이터 로드 — 독립 슬라이스(혼잡 집계·추천/DAU 지표·추이·브리핑)를 '병렬'로 로드하고
   // 각자 완료되는 대로 setState 한다(직렬 워터폴·전면 스피너 제거).
   // (예전에는 '24시간 모의 발생'·'주차 실측 기반 추정 적재' 버튼의 성공 콜백도 이걸 불렀다.
   //  두 버튼은 D6 결정으로 걷어냈다 — 추정은 이제 서버가 읽을 때 계산해 estimated 로 싣는다.)
   const loadData = useCallback(async () => {
-    const congestionTask = fetchCongestion()
-      .then((c) => {
-        if (!mountedRef.current) return;
-        setCongestion(c);
-        setCongestionAt(Date.now());
-      })
-      .catch((err) => {
-        // 실패를 '표본 없음'(hasLogs=false)으로 강등하지 않는다. 그렇게 하면 관리자 화면에
-        // 0.0% / 0건이 찍히고, 그건 '문제 없음' 으로 읽힌다.
-        console.warn('혼잡 집계 조회 실패:', err);
-        if (mountedRef.current) setCongestion({ failed: true });
-      });
-    const metricsTask = fetchMetrics()
-      .then((m) => {
-        if (!mountedRef.current) return;
-        setMetrics(m);
-        setMetricsTruncated(m.truncated === true);
-      })
-      .catch((err) => {
-        console.warn('추천 수락률/DAU 조회 실패:', err);
-        if (mountedRef.current) setMetrics({ failed: true });
-      });
-    // 실패는 fetchTrend 안에서 { mode: 'failed' } 로 바뀐다 — 예시 곡선으로 메우지 않는다.
-    const trendTask = fetchTrend()
-      .then((t) => { if (mountedRef.current) setDistribution(t); })
-      .catch(() => { if (mountedRef.current) setDistribution({ mode: 'failed' }); });
+    const kpiTasks = [loadCongestion(withColdStartRetry), loadMetrics(withColdStartRetry), loadTrend(withColdStartRetry)];
     // 브리핑은 후행 fetch — KPI/히트맵 슬라이스와 병렬이라 타일 렌더를 절대 막지 않는다.
     const briefingTask = fetchBriefing()
       .then((b) => { if (mountedRef.current) setBriefing(b); })
@@ -684,12 +716,19 @@ function DashboardPage() {
       .then((f) => { if (mountedRef.current) setFacilities(f); });
     const tourInfoTask = fetchTourInfoCount()
       .then((n) => { if (mountedRef.current) setTourInfoCount(n); });
-    await Promise.all([congestionTask, metricsTask, trendTask, briefingTask, facilitiesTask, tourInfoTask]);
-  }, []);
+    await Promise.all([...kpiTasks, briefingTask, facilitiesTask, tourInfoTask]);
+  }, [loadCongestion, loadMetrics, loadTrend]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // '잠시 후 자동으로 표시됩니다' 를 지킨다 — 실패한 조각만 60초마다 한 번씩, 차례로(서버 동시 처리 2) 다시 부른다.
+  usePolling(async () => {
+    if (retryRef.current.congestion) await loadCongestion(once);
+    if (retryRef.current.metrics) await loadMetrics(once);
+    if (retryRef.current.trend) await loadTrend(once);
+  }, 60_000);
 
   // 무엇을 보고 있는가(오늘 / 폴백 기준일 / 표본 없음 / 실패)를 먼저 정한다 — 그 다음에야
   // 지표를 뽑을 수 있다. 오늘이 비었을 때 폴백일 집계를 그리되, **기준 날짜를 항상 함께**
@@ -873,15 +912,7 @@ function DashboardPage() {
       }
       const csv = '﻿' + lines.join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const today = new Date().toISOString().split('T')[0];
-      a.href = url;
-      a.download = `nextspot-dashboard-${today}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      downloadBlob(blob, `nextspot-dashboard-${kstParts(new Date()).dateKst}.csv`);
     } catch (e) {
       console.warn('CSV 내보내기 실패:', e);
       toast.error('잠시 후 다시 시도해 주세요.');

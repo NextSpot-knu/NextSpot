@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { Route, Timer } from 'lucide-react';
-import { adminApi } from '@/lib/admin-api';
+import { adminApi, adminApiRetryable } from '@/lib/admin-api';
+import { usePolling } from '@/lib/usePolling';
 import {
   MIN_RATE_SAMPLES,
   hasEnoughSamples,
@@ -37,6 +38,8 @@ function kstWindowStartUtcIso(days: number = IMPACT_WINDOW_DAYS): string {
 export function ImpactWidget() {
   const [data, setData] = useState<ImpactView | null>(null);
   const [failed, setFailed] = useState(false);
+  const [retryable, setRetryable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -47,16 +50,22 @@ export function ImpactWidget() {
         // 모양 검증은 readImpact 한 곳에서 — 옛 서버의 '수락 행 수' 를 재배치로 읽지 않는다.
         const view = readImpact(res);
         if (view) setData(view);
-        else setFailed(true);
+        setFailed(!view);
+        setRetryable(!view);
       })
       .catch((err) => {
         console.warn('추천 수락 결과 조회 실패:', err);
-        if (active) setFailed(true);
+        if (!active) return;
+        setFailed(true);
+        setRetryable(adminApiRetryable(err));
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
+  usePolling(() => {
+    if (retryable) setAttempt((n) => n + 1);
+  }, 60_000);
 
   const enough = data !== null && hasEnoughSamples(data.relocations);
   const basisLine = data ? waitDiffBasisLine(data) : '';

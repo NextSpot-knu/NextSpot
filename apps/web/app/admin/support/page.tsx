@@ -109,7 +109,9 @@ export default function SupportPage() {
   const demoToast = useDemoToast();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
-  const [replyText, setReplyText] = useState('');
+  // 문의 id → 쓰던 답변. 문의마다 따로 두어 초안이 다른 문의자에게 저장되지 않게 한다.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const replyText = selectedTicket ? drafts[selectedTicket.id] ?? '' : '';
   // 전송 중 이중 클릭 차단 — 같은 티켓에 답변이 두 번 저장되면 뒤엣것이 앞엣것을 덮는다.
   const [isSending, setIsSending] = useState(false);
   // 조회 실패를 '문의 없음' 과 같은 값(빈 목록)으로 표현하지 않는다. 예전에는 목록 조회가
@@ -188,9 +190,10 @@ export default function SupportPage() {
         replyBody: replySaved ? (res.reply_body ?? body) : selectedTicket.replyBody,
         repliedAt: replySaved ? (res.replied_at ?? new Date().toISOString()) : selectedTicket.repliedAt,
       };
-      setTickets(tickets.map(t => (t.id === patched.id ? patched : t)));
-      setSelectedTicket(patched);
-      if (replySaved) setReplyText('');
+      setTickets(prev => prev.map(t => (t.id === patched.id ? patched : t)));
+      // 저장하는 동안 다른 문의로 옮겼으면 그 화면을 그대로 둔다.
+      setSelectedTicket(current => (current?.id === patched.id ? patched : current));
+      if (replySaved) setDrafts(prev => ({ ...prev, [patched.id]: '' }));
 
       if (body && replySaved) {
         toast.success('답변을 저장했습니다.', {
@@ -413,7 +416,7 @@ export default function SupportPage() {
                         className="flex-1 w-full max-lg:flex-none max-lg:h-40 bg-hanok border border-hanok-line text-hanok-ink rounded-xl p-4 resize-none focus:outline-none focus:ring-2 focus:ring-gold mb-4"
                         placeholder={selectedTicket.replyBody ? '답변을 새로 쓰면 기존 답변을 덮어씁니다' : '문의자에게 보낼 답변을 작성하세요'}
                         value={replyText}
-                        onChange={(e) => setReplyText(e.target.value)}
+                        onChange={(e) => setDrafts(prev => ({ ...prev, [selectedTicket.id]: e.target.value }))}
                       ></textarea>
                       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 lg:gap-4">
                         <div className="text-sm text-hanok-muted">

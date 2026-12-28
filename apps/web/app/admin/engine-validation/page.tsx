@@ -13,6 +13,7 @@
 //  2) **기준에 못 미친 지표를 감추지 않을 것.** 개선 중은 개선 중으로, 보고 제외는 이유와 함께.
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   AlertCircle, AlertTriangle, CheckCircle2, Info, LogIn, MapPin, RefreshCw, Loader2, Database, FlaskConical,
@@ -21,7 +22,6 @@ import { AdminSidebar } from '@/components/AdminSidebar';
 import { useAccount, canSeeInternalRegions } from '@/lib/account';
 import { MetricTile, OmittedMetricTile } from '@/components/admin/engine-validation/MetricTile';
 import { ConfusionTable } from '@/components/admin/engine-validation/ConfusionTable';
-import { ValidationSeriesChart } from '@/components/admin/engine-validation/ValidationSeriesChart';
 import { SeoulAlternativesPanel } from '@/components/admin/engine-validation/SeoulAlternativesPanel';
 import { SeoulCalibrationPanel } from '@/components/admin/engine-validation/SeoulCalibrationPanel';
 import { DecisionQualityPanel, RehearsalStatusPanel } from '@/components/admin/engine-validation/RehearsalStatusPanel';
@@ -35,6 +35,11 @@ import {
   tallyMetrics, tallySentence,
   type PlaceSummary, type Tone, type ValidationSummary,
 } from '@/lib/engineValidation';
+
+const ValidationSeriesChart = dynamic(
+  () => import('@/components/admin/engine-validation/ValidationSeriesChart').then((m) => m.ValidationSeriesChart),
+  { ssr: false },
+);
 
 type LoadState =
   | { status: 'loading' }

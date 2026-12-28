@@ -7,9 +7,15 @@
 // CSR bailout 을 피하려면 반드시 Suspense 경계 안에 있어야 한다(app/login/page.tsx 와 같은 관례).
 
 import { Suspense } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { MerchantConsole } from '@/components/merchant/MerchantConsole';
 import { isDemoParam } from '@/lib/demoFixtures';
+
+// 차트 묶음이 무거워 껍데기를 먼저 그린다.
+const MerchantConsole = dynamic(() => import('@/components/merchant/MerchantConsole').then((m) => m.MerchantConsole), {
+  ssr: false,
+  loading: () => <div className="min-h-screen w-full bg-hanji" />,
+});
 
 function MerchantDashboardRoute() {
   const demo = isDemoParam(useSearchParams().get('demo'));

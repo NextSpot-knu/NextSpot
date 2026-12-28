@@ -1,9 +1,11 @@
 'use client';
 
 import React from 'react';
-import SPOTSimulator from '@/components/admin/SPOTSimulator';
+import dynamic from 'next/dynamic';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { AdminDemoChip } from '@/components/admin/AdminDemoChip';
+
+const SPOTSimulator = dynamic(() => import('@/components/admin/SPOTSimulator'), { ssr: false });
 
 export default function SimulatorPage() {
   return (

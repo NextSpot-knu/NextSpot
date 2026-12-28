@@ -11,6 +11,7 @@
 // 모든 API 가 403 을 돌려준다(app/core/authz.py).
 
 import React, { Suspense, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Store, ChevronRight, Loader2, LogOut, Clock, ShieldAlert } from 'lucide-react';
 import { createPublicClient } from '@/lib/supabase';
@@ -23,8 +24,13 @@ import {
   getMerchantFacility,
   type MerchantFacility,
 } from '../../lib/merchant/localState';
-import { MerchantConsole } from '@/components/merchant/MerchantConsole';
 import { isDemoParam } from '@/lib/demoFixtures';
+
+// 데모에서만 쓴다 — 가게 고르기 화면이 콘솔과 차트 묶음을 내려받지 않게 나눈다.
+const MerchantConsole = dynamic(() => import('@/components/merchant/MerchantConsole').then((m) => m.MerchantConsole), {
+  ssr: false,
+  loading: () => <div className="min-h-screen w-full bg-hanji" />,
+});
 
 const TYPE_LABEL: Record<string, string> = {
   restaurant: '음식점',
