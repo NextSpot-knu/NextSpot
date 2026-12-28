@@ -68,6 +68,3 @@ export function createPublicClient(): SupabaseClient {
   }
   return client;
 }
-
-/** 앱 코드용 짧은 이름. */
-export const getSupabase = createPublicClient;

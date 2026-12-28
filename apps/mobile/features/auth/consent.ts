@@ -3,8 +3,6 @@
 // 다른 화면(홈의 위치 권한 안내, 대안 추천, 코스)은 위치를 읽기 **전에** 반드시 hasLocationConsent() 를 본다.
 // false 면 OS 권한 창을 띄우지도, 좌표를 읽지도, 서버에 보내지도 않고 황리단길 중심으로 추천한다.
 import {
-  clearLocationConsentIn,
-  hasLocationConsentDecisionIn,
   hasLocationConsentIn,
   readLocationConsent,
   writeLocationConsent,
@@ -32,11 +30,6 @@ export function hasLocationConsent(): boolean {
   return hasLocationConsentIn(store());
 }
 
-/** 동의·거절 중 하나를 이미 골랐는가(첫 실행 단계 판정용). */
-export function hasLocationConsentDecision(): boolean {
-  return hasLocationConsentDecisionIn(store());
-}
-
 export function getLocationConsent(): LocationConsentRecord | null {
   return readLocationConsent(store());
 }
@@ -47,12 +40,6 @@ export function setLocationConsent(decision: ConsentDecision, ageConfirmed: bool
   const granted = hasLocationConsent();
   for (const l of [...listeners]) l(granted);
   return ok;
-}
-
-/** 기록을 지운다 — 다음 첫 실행 판정에서 다시 묻는다. */
-export function clearLocationConsent(): void {
-  clearLocationConsentIn(store());
-  for (const l of [...listeners]) l(false);
 }
 
 /** 동의 상태가 바뀌면 알린다(설정에서 철회했을 때 홈이 위치 사용을 멈추게). */

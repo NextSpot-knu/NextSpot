@@ -13,7 +13,7 @@ import { cn } from './cn';
 import { Icon } from './Icon';
 import { Pressable } from './Pressable';
 import { Text } from './Text';
-import { SelectBox, labelOf, type SelectFieldProps, type SelectOption, type SelectVariant } from './selectFieldShared';
+import { SelectBox, labelOf, type SelectFieldProps, type SelectOption } from './selectFieldShared';
 
 export type { SelectFieldProps, SelectOption, SelectVariant } from './selectFieldShared';
 

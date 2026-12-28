@@ -41,7 +41,6 @@ import {
   overlayAnchor,
   parseCssColor,
   type KakaoCamera,
-  type KakaoCustomOverlay,
   type KakaoMap,
   type KakaoMapsNamespace,
   type KakaoMouseEvent,
@@ -90,8 +89,6 @@ export interface NextSpotMapProps {
   onMapPress?: (coordinate: LatLng) => void;
   /** 지도가 멈췄다(카카오 'idle'). 첫 준비 때도 한 번 불린다. */
   onRegionChangeComplete?: (viewport: MapViewport, info: { isGesture: boolean }) => void;
-  /** 사용자가 지도를 만졌다(누르기·휠). 마커 탭도 포함. */
-  onUserTouch?: () => void;
   /** 지도가 준비됐다. onUnavailable 뒤에 오면 늦게 받은 SDK 로 복구된 것이다(웹 /main 의 늦은 SDK 복구). */
   onMapReady?: () => void;
   /**
@@ -203,7 +200,6 @@ interface Callbacks {
   onGroupPress?: NextSpotMapProps['onGroupPress'];
   onMapPress?: NextSpotMapProps['onMapPress'];
   onRegionChangeComplete?: NextSpotMapProps['onRegionChangeComplete'];
-  onUserTouch?: NextSpotMapProps['onUserTouch'];
   onMapReady?: NextSpotMapProps['onMapReady'];
   onUnavailable?: NextSpotMapProps['onUnavailable'];
   onPopoverPick?: NextSpotMapProps['onPopoverPick'];
@@ -227,7 +223,6 @@ export function NextSpotMap({
   onGroupPress,
   onMapPress,
   onRegionChangeComplete,
-  onUserTouch,
   onMapReady,
   onUnavailable,
   unavailableTimeoutMs = KAKAO_LOAD_TIMEOUT_MS,
@@ -269,7 +264,6 @@ export function NextSpotMap({
     onGroupPress,
     onMapPress,
     onRegionChangeComplete,
-    onUserTouch,
     onMapReady,
     onUnavailable,
     onPopoverPick,
@@ -358,8 +352,6 @@ export function NextSpotMap({
       if (mapRef.current) run();
       else pendingCameraRef.current = run;
     },
-    getRegion: () => regionRef.current,
-    getViewport: viewport,
     async pointForCoordinate(coordinate) {
       const map = mapRef.current;
       const ns = nsRef.current;
@@ -493,19 +485,6 @@ export function NextSpotMap({
     map.setDraggable(interactive);
     map.setZoomable(interactive);
   }, [ready, interactive]);
-
-  // 사용자가 지도를 만졌다 — 카카오가 이벤트를 삼키기 전에 잡으려고 캡처 단계에서 듣는다.
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return undefined;
-    const touch = () => cbRef.current.onUserTouch?.();
-    el.addEventListener('pointerdown', touch, true);
-    el.addEventListener('wheel', touch, { capture: true, passive: true });
-    return () => {
-      el.removeEventListener('pointerdown', touch, true);
-      el.removeEventListener('wheel', touch, true);
-    };
-  }, []);
 
   const handleLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;

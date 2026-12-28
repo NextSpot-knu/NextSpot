@@ -41,19 +41,6 @@ export function hidePhoto(url: string, store: KeyValueStore | null = defaultStor
   return next;
 }
 
-export function unhidePhoto(url: string, store: KeyValueStore | null = defaultStore()): string[] {
-  const next = loadHiddenPhotos(store).filter((u) => u !== url);
-  save(next, store);
-  return next;
-}
-
-/** 숨긴 사진을 뺀 후보. 순서는 지킨다. */
-export function withoutHidden(urls: readonly string[], hidden: readonly string[]): string[] {
-  if (hidden.length === 0) return [...urls];
-  const set = new Set(hidden);
-  return urls.filter((u) => !set.has(u));
-}
-
 export interface PhotoReportInput {
   facilityId: string;
   facilityName: string;

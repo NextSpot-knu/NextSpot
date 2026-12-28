@@ -27,11 +27,6 @@ export const PUBLIC_SETTINGS_TIMEOUT_MS = 4000;
 
 const PublicSettingsContext = createContext<PublicSettings>(FALLBACK_PUBLIC_SETTINGS);
 
-/** 운영자 설정. 프로바이더 밖에서도 폴백을 돌려준다. */
-export function usePublicSettings(): PublicSettings {
-  return useContext(PublicSettingsContext);
-}
-
 /** '혼잡' 등급 경계(0..1). 설정을 못 받았으면 DEFAULT_BUSY_THRESHOLD. */
 export function useBusyThreshold(): number {
   return useContext(PublicSettingsContext).busyThreshold;

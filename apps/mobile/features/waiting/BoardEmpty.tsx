@@ -1,5 +1,5 @@
 // 대기 보드에 올릴 곳이 하나도 없을 때(밤·가정 시간) — 웹 waiting/page.tsx 의 화면 전용 EmptyState(G5a-21).
-// '없어요' 대신 바로 할 수 있는 다음 행동 하나(지도에서 고르기). 공용 EmptyState 는 다른 화면이 써서 건드리지 않는다.
+// '없어요' 대신 바로 할 수 있는 다음 행동 하나(지도에서 고르기).
 import { Button } from '~/components/ui/Button';
 import { Card } from '~/components/ui/Card';
 import { Text } from '~/components/ui/Text';

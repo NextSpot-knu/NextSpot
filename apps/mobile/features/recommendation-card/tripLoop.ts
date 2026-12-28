@@ -49,7 +49,7 @@ export interface VisitHistoryEntry {
 
 /**
  * 여정이 바뀌었다는 알림(웹 'nextspot:trip-navigating' · 'nextspot:trip-arrived'). 카드들이 저장소를 다시 읽는다.
- * 'trip-cleared' 는 앱 전용 — 방문 확인을 끝까지 마쳐(completeVisit) 여정이 지워졌다. 진행 중 여행 카드만 듣는다
+ * 'trip-cleared' 는 앱 전용 — 방문 확인을 끝까지 마쳐(completeVisit) 여정이 지워졌다. 진행 중 여행 카드와 홈(방문 목록)이 듣는다
  * (방문 확인 카드는 '고마워요' 단계를 보여 주는 중이라 다시 읽으면 안 된다).
  */
 export const tripEvents = createEmitter<{ 'trip-navigating': undefined; 'trip-arrived': undefined; 'trip-cleared': undefined }>();

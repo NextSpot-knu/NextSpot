@@ -209,23 +209,6 @@ export function isBaselinePrediction(input: {
   return input.scoringMode !== 'model';
 }
 
-/**
- * 추정 피드(GET /congestion/estimates) 응답 → {facilityId: 원본 추정}. 모양이 어긋나면 빈 객체.
- *
- * 값 하나하나는 여기서 검증하지 않는다 — 신선도(60분)는 **그릴 때의 시각**으로 봐야 하므로
- * 소비처가 parseCongestionEstimate/displayableEstimate 를 매번 다시 부른다. 여기서 한 번 걸러
- * 저장하면 5분 뒤·30분 뒤의 화면이 받아 온 순간의 판정을 그대로 믿게 된다.
- * `available: false`(스냅샷 낡음·수집 실패)·구 서버 404·e2e 스텁의 `[]` 는 전부 '추정 없음'.
- */
-export function estimatesFromFeed(payload: unknown): Record<string, unknown> {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return {};
-  const p = payload as { available?: unknown; estimates?: unknown };
-  if (p.available !== true) return {};
-  const e = p.estimates;
-  if (!e || typeof e !== 'object' || Array.isArray(e)) return {};
-  return e as Record<string, unknown>;
-}
-
 /** 관측 시각을 경주 현지(KST) 'HH:MM' 으로. 기기 시간대와 무관하게 같은 문자열이다. */
 export function formatEstimateTime(observedAt: string | null | undefined): string | null {
   if (!observedAt) return null;
@@ -276,25 +259,6 @@ export function measurementIsCurrentFallback(
 }
 
 /**
- * localStorage 에서 되살린 '지금' 판정을 **나이로 다시** 본다.
- *
- * 지도 시설 목록은 24시간 캐시된다. 30분짜리 판정을 24시간 캐시에 그대로 실어 두면, 5시간 전
- * 캐시가 첫 화면에 그려질 때 5시간 된 관측이 `is_current: true` 라고 주장하고 방금 받은 추정을
- * 가린다 — 이 파일 머리말 2)번이 추정에 대해 막아 둔 바로 그 실수를, 새 불리언이 그대로 밟는다.
- *
- * true 였던 판정만 다시 잰다: 등급(verified/corroborated)은 시간이 지나도 변하지 않으므로 나이만
- * 보면 되고, false/미상은 시간이 지나도 true 가 될 수 없다.
- */
-export function revalidateIsCurrent(
-  isCurrent: boolean | null | undefined,
-  observedAt: string | null | undefined,
-  now: Date = new Date(),
-): boolean | undefined {
-  if (isCurrent !== true) return isCurrent ?? undefined;
-  return withinNowWindow(observedAt, now);
-}
-
-/**
  * '지금' 자격을 잃은 관측의 시각 표기.
  * 오늘(KST)이면 'HH:MM', 올해면 'M/D HH:MM', 해가 다르면 'YYYY. M/D HH:MM'.
  *
@@ -323,10 +287,4 @@ export function formatLastObserved(
   if (sameDay) return hhmm;
   const md = `${kst.getUTCMonth() + 1}/${kst.getUTCDate()} ${hhmm}`;
   return sameYear ? md : `${kst.getUTCFullYear()}. ${md}`;
-}
-
-/** 반경(m) → km 표기용 숫자. 2000 → 2, 1500 → 1.5. */
-export function estimateRadiusKm(radiusM: number | null | undefined): number {
-  const m = typeof radiusM === 'number' && Number.isFinite(radiusM) && radiusM > 0 ? radiusM : 2000;
-  return Math.round((m / 1000) * 10) / 10;
 }

@@ -2,8 +2,6 @@ export {
   AI_CONSENT_KEY,
   AI_CONSENT_VERSION,
   canSendToAi,
-  clearAiConsent,
-  getAiConsent,
   getAiConsentStatus,
   promptAiConsent,
   setAiConsent,

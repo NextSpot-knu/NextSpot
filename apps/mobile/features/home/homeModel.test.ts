@@ -8,7 +8,6 @@ import {
   canSeeInstead,
   estimatesFromFeed,
   festivalFocus,
-  freshEstimate,
   isAreaLevelAddress,
   mapInfrastructure,
   mapInfrastructures,
@@ -52,14 +51,10 @@ assert.equal(mapped?.congestionIsCurrent, false);
 assert.equal(mapInfrastructures([{ id: 'a', latitude: 1, longitude: 2 }, { latitude: 1 }]).length, 1);
 assert.throws(() => mapInfrastructures({}));
 
-// 추정 — 60분 넘으면 버린다.
+// 추정 피드 — available 일 때만.
 assert.deepEqual(estimatesFromFeed({ available: false, estimates: { a: 1 } }), {});
 assert.deepEqual(estimatesFromFeed([]), {});
 assert.deepEqual(estimatesFromFeed({ available: true, estimates: { a: 1 } }), { a: 1 });
-assert.ok(freshEstimate({ source: 'estimated', level: 0.4, observedAt: iso(30) }, now));
-assert.equal(freshEstimate({ source: 'estimated', level: 0.4, observedAt: iso(61) }, now), null);
-assert.equal(freshEstimate({ source: 'measured', level: 0.4, observedAt: iso(1) }, now), null);
-assert.equal(freshEstimate({ source: 'estimated', level: 1.4, observedAt: iso(1) }, now), null);
 
 // 편의 필터 — AND.
 const list = [

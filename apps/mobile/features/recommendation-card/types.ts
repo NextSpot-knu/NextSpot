@@ -1,7 +1,7 @@
 // 추천 카드 시트가 받는 자료형 — 서버 추천 응답(RecommendationResponse)을 그대로 받는다.
 //
 // 웹은 /main 이 응답을 클라이언트 Facility(spot·pickKind …)로 바꿔 카드에 흩어 넘겼다. 앱은 그 변환을 홈 화면에 맡기지 않고
-// 카드가 서버 응답에서 직접 읽는다(buildCardModel). 핀·검색으로 직접 고른 장소(추천 응답이 없다)는 candidateFromPlace 로 감싼다.
+// 카드가 서버 응답에서 직접 읽는다(buildCardModel). 핀·검색으로 직접 고른 장소(추천 응답이 없다)는 buildSelectedCandidate 가 감싼다.
 import type { RecommendationResponse, TravelContext } from '~/lib/core/apiClient';
 
 export type { TravelContext };
@@ -25,16 +25,6 @@ export type SheetCandidate = Partial<Omit<RecommendationResponse, 'facility'>> &
   facility: CardFacility;
   userPicked?: boolean;
 };
-
-/** 핀·검색으로 고른 장소를 시트 후보로. */
-export function candidateFromPlace(place: CardFacility): SheetCandidate {
-  return { facility: place, userPicked: true };
-}
-
-export interface LatLngPoint {
-  lat: number;
-  lng: number;
-}
 
 /** 비교 헤더의 기준 명소(지도에서 먼저 고른 곳 — '대신 갈 곳'의 A). 없으면 비교 줄은 혜택 문장으로 돌아간다. */
 export interface CompareAnchor {

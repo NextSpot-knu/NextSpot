@@ -44,7 +44,6 @@ export { Button, type ButtonProps, type ButtonVariant } from './Button';
 export { Card, type CardProps } from './Card';
 export { Chip, type ChipProps } from './Chip';
 export { cn, withDefault } from './cn';
-export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
 export { Glass, GlassBlurProvider, GlassBlurTarget, useReduceTransparency, type GlassProps } from './Glass';
 export { GlassToneContext, useGlassTone } from './glassContext';

@@ -13,7 +13,7 @@ import { track } from '~/lib/platform/analytics';
 import { congestionKey } from '@/lib/congestionScale';
 
 import { isSyntheticRecommendationId } from './logic';
-import { congestionDisplay, isBaselinePrediction } from './port/congestionEstimate';
+import { congestionDisplay, isBaselinePrediction } from '~/features/recommendation-card/congestionEstimate';
 import { buildSpotComparisons, formatSpotComparison, type SpotComparisonCandidate } from './port/spotComparison';
 import { displayWalkingMinutes } from './port/walking';
 

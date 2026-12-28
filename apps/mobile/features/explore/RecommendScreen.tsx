@@ -28,7 +28,7 @@ import {
   type HeaderTitleSpec,
 } from './logic';
 import { hasOrigin, parseRecommendParams, showsOtherKinds } from './origin';
-import { congestionDisplay } from './port/congestionEstimate';
+import { congestionDisplay } from '~/features/recommendation-card/congestionEstimate';
 import { buildSpotComparisons, formatSpotComparison } from './port/spotComparison';
 import { useAlternatives } from './useAlternatives';
 import { useRecommendLocation } from './useRecommendLocation';

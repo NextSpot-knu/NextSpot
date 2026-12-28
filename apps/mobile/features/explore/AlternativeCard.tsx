@@ -37,7 +37,7 @@ import {
   formatEstimateTime,
   formatLastObserved,
   isBaselinePrediction,
-} from './port/congestionEstimate';
+} from '~/features/recommendation-card/congestionEstimate';
 import { displayWalkingMinutes } from './port/walking';
 import { faceTastePercent } from './port/taste';
 

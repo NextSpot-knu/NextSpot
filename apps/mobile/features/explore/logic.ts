@@ -4,7 +4,7 @@ import type { CongestionKey } from '@/lib/congestionScale';
 import { isWithinRegion, REGION } from '@/lib/region';
 
 import { type RecommendParams, candidateTypesFor, isNamedOrigin, withTopicJosa } from './origin';
-import { congestionDisplay, isBaselinePrediction, type CongestionDisplayInput } from './port/congestionEstimate';
+import { congestionDisplay, isBaselinePrediction, type CongestionDisplayInput } from '~/features/recommendation-card/congestionEstimate';
 import { displayWalkingMinutes } from './port/walking';
 
 export type Translate = (key: string, vars?: Record<string, string | number>) => string;

@@ -58,8 +58,6 @@ export interface ToolsSheetProps {
   /** 시트 맨 아래 축제·화장실 칩용. 위치가 없으면 화장실은 그리지 않고 축제는 거리 없이. */
   location?: { lat: number; lng: number } | null;
   onFocusFestival?: (event: FestivalEvent) => void;
-  /** 서비스 지역에 축제가 없으면 false(웹 regionFeatures.festival). 기본 true. */
-  showFestival?: boolean;
 }
 
 /** 필터·편의 시트(G2-27) — 웹 page.tsx 4571-4595: 한지 바탕 · 손잡이 없음 · X(흰 원) · 막 muk 35% · 2열 칸 · 음식 칩 한 줄 · 축제·화장실. */
@@ -123,7 +121,7 @@ export function ToolsSheet(props: ToolsSheetProps) {
         </View>
       ) : null}
       <View className="mt-[16px] flex-row flex-wrap gap-[8px]">
-        {props.showFestival === false ? null : <FestivalBanner variant="chip" location={props.location} onFocus={props.onFocusFestival} />}
+        <FestivalBanner variant="chip" location={props.location} onFocus={props.onFocusFestival} />
         {props.location ? <RestroomChip location={props.location} /> : null}
       </View>
     </ModalSheet>

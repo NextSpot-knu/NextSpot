@@ -46,7 +46,7 @@ export interface FacilitiesState {
   loading: boolean;
   error: boolean;
   reload: () => void;
-  /** {시설 id: 원본 추정}. 그릴 때 freshEstimate 로 60분을 다시 본다(저장하지 않는다). */
+  /** {시설 id: 원본 추정}. 그릴 때 parseCongestionEstimate 로 60분을 다시 본다(저장하지 않는다). */
   estimateById: Record<string, unknown>;
 }
 

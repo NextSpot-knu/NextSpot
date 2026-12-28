@@ -137,13 +137,6 @@ export interface RecommendationCardProps {
   travelContext?: TravelContext;
   /** '다시 안볼래요' 를 서버 거절·취향 학습 없이 — 저장 목록의 '목록에서 뺀다'. */
   rejectIsRemoval?: boolean;
-  /**
-   * 바로 갈래요 = 카카오맵 도보 길안내만(웹 /saved 의 onAccept) — 수락 POST · 여정 기록 · 안내 토스트 · rec_accept/rec_next/rec_drive 를
-   * 보내지 않는다. 없으면 rejectIsRemoval 을 따른다(저장 상세 변형). 홈은 false.
-   */
-  directionsOnly?: boolean;
-  /** 카드 최대 높이(pt). 없으면 홈 기준(창 − 탭 막대 − NAV_GAP − 위 안전 영역 − 160, 웹 100dvh − clearance − 10rem). */
-  maxHeight?: number;
   /** 미리보기 ↔ 펼친 카드가 바뀔 때(홈 예측 띠, G2-24). */
   onPeekChange?: (peek: boolean) => void;
   /** 웹 /main 의 알약 토스트(한 칸 · 3초)로 띄울 안내 — 홈이 HomeToast 를 넘긴다(G3-33). 없으면 앱 토스트. */
@@ -254,7 +247,7 @@ function CardBody(props: CardBodyProps) {
   const { height: windowHeight } = useWindowDimensions();
   const f = c.facility;
   const id = String(f.id);
-  const maxHeight = props.maxHeight ?? Math.max(240, windowHeight - nav.barHeight - nav.gap - insets.top - 160);
+  const maxHeight = Math.max(240, windowHeight - nav.barHeight - nav.gap - insets.top - 160);
 
   // ── 높이 상태(웹 isMinimized · isExpanded) ───────────────────────────────────────────
   const [isMinimized, setIsMinimized] = useState(compactPeek);
@@ -519,7 +512,7 @@ function CardBody(props: CardBodyProps) {
 
   // ── 행동 ─────────────────────────────────────────────────────────────────────────────
   const notify = props.onToast;
-  const directionsOnly = props.directionsOnly ?? props.rejectIsRemoval === true;
+  const directionsOnly = props.rejectIsRemoval === true;
   const excludedNow = () => new Set<string>([...(props.excludedIds ?? []), ...handled.current]);
   const doAccept = (mode: NavigationMode) => {
     setConfirmed('accepted');

@@ -18,7 +18,3 @@ export function ensureMessages(locale: Locale): MessageTable {
   if (!table[locale] && locale !== 'ko') table[locale] = loaders[locale]();
   return table;
 }
-
-export function messageTable(): MessageTable {
-  return table;
-}

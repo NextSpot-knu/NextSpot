@@ -21,12 +21,3 @@ export function shareLink(input: ShareInput): Promise<ShareOutcome> {
     copy: (text) => Clipboard.setStringAsync(text),
   });
 }
-
-/** 링크만 복사 — 공유 시트 없이. */
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    return await Clipboard.setStringAsync(text);
-  } catch {
-    return false;
-  }
-}

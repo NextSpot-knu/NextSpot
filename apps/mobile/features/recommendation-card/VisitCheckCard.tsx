@@ -32,14 +32,10 @@ import {
 import { useT } from '~/lib/i18n/I18nProvider';
 
 export interface VisitCheckCardProps {
-  /** 위치·크기(홈이 지도 위에 띄운다). */
-  className?: string;
   /** 위치를 계산값으로 줄 때(예: bottom: NAV_GAP + 8, 가운데 maxWidth 384) — 바깥 상자에 붙는다. */
   style?: StyleProp<ViewStyle>;
   /** 방문을 마친 뒤 '쿠폰함 보기' 로 간다. 없으면 그 버튼을 그리지 않는다(쿠폰은 경주 가게만 준다 — 앱 v1 은 경주만이라 홈이 넘기면 된다). */
   onOpenCoupons?: () => void;
-  /** 그릴 것이 생기거나 없어질 때(때가 된 방문 — 답하는 중 · 고마워요 단계 포함) — 홈이 카드 자리를 고른다. */
-  onActiveChange?: (active: boolean) => void;
   /**
    * '고마워요'·'혼잡 답은 기록하지 않았어요' 알림을 띄우는 곳 — 웹은 홈 알약 토스트(showToast)로 보낸다(G3-33).
    * 없으면 앱 공용 토스트(sonner)로.
@@ -80,7 +76,7 @@ const TEXT_BUTTON_SLOP = { top: 14, bottom: 14, left: 0, right: 0 };
  * 반영되고 게스트는 그림자 저장이라 안내 문구가 다르다(웹과 같은 규칙). 단계 판정·저장은 tripLoop.
  * 다시 보는 때는 웹처럼(G3-32 나): 처음 붙을 때 · 화면에 돌아올 때 · 앱이 앞으로 올 때 · 도착/길안내 알림. 30분 타이머는 없다.
  */
-export function VisitCheckCard({ className, style, onOpenCoupons, onActiveChange, onToast }: VisitCheckCardProps) {
+export function VisitCheckCard({ style, onOpenCoupons, onToast }: VisitCheckCardProps) {
   const t = useT();
   const reduceMotion = useReduceMotion();
   const { account } = useAccount();
@@ -143,12 +139,8 @@ export function VisitCheckCard({ className, style, onOpenCoupons, onActiveChange
     }, [check]),
   );
 
-  const onActiveChangeRef = useRef(onActiveChange);
-  onActiveChangeRef.current = onActiveChange;
+
   const isActive = due !== null;
-  useEffect(() => {
-    onActiveChangeRef.current?.(isActive);
-  }, [isActive]);
 
   // 등장 — 웹 initial {opacity 0, y 24} → sheetSpring.
   const enter = useSharedValue(0);
@@ -229,7 +221,7 @@ export function VisitCheckCard({ className, style, onOpenCoupons, onActiveChange
   // 웹 판: relative bg-white/95 border-line rounded-3xl p-4 shadow + 위 2px 장식선. 그림자는 바깥 상자(잘리지 않게),
   // 둥근 모서리 자르기는 안쪽 상자에 둔다(안드로이드는 overflow hidden 상자의 그림자를 자른다).
   return (
-    <View className={className} style={style}>
+    <View style={style}>
       <Animated.View style={enterStyle}>
         <View
           accessibilityLabel={t('visit.askDesc')}

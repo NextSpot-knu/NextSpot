@@ -47,8 +47,3 @@ const offCrowd = appEvents.on('crowd-answer', (d) => { crowd = d.crowdAnswer; })
 appEvents.emit('crowd-answer', { recommendationId: 'r', crowdAnswer: null });
 assert.equal(crowd, null);
 offCrowd();
-let llm = 0;
-const offLlm = appEvents.on('llm-debug', (d) => { if (d.feature === 'reason') llm = d.llmCount; });
-appEvents.emit('llm-debug', { feature: 'reason', llmCount: 3, templateCount: 1 });
-assert.equal(llm, 3);
-offLlm();

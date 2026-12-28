@@ -97,8 +97,6 @@ export type ModalSheetProps = {
   open: boolean;
   /** 사용자가 바탕을 누르거나 끌어 내리거나 안드로이드 뒤로 가기·머리 X 로 닫았을 때(부모가 open 을 false 로). */
   onClose: () => void;
-  /** 정한 높이. 없으면 내용 높이에 맞춘다. */
-  snapPoints?: Array<number | string>;
   /** 손잡이 읽기 라벨(예: t('common.close')). */
   handleLabel: string;
   /** 흐린 바탕(과 머리 X)의 읽기 라벨 — 누르면 닫힌다. 웹과 같은 키 t('common.close') 를 넘긴다. */
@@ -122,7 +120,7 @@ export type ModalSheetProps = {
   backdrop?: ModalSheetBackdrop;
   /** 판 폭 상한(pt) — 화면이 더 넓으면 가운데. 기본 없음(화면 폭). 웹 max-w-sm 384 · max-w-lg 512. */
   maxWidth?: number;
-  /** 내용 높이에 맞출 때(snapPoints 없음) 판 높이 상한(pt). 기본은 gorhom 값. 웹 max-h-[78vh] 같은 값은 창 높이 × 비율로 넘긴다. */
+  /** 판(내용 높이에 맞춘다) 높이 상한(pt). 기본은 gorhom 값. 웹 max-h-[78vh] 같은 값은 창 높이 × 비율로 넘긴다. */
   maxHeight?: number;
   /** 내용 여백. 기본 { x: 16, top: 0, bottom: 16 }. 아래에는 늘 아래 안전 영역을 더한다. 웹: 제보 24·24·24, 필터 16·12·20, 축제·화장실 20·20·20. */
   contentPadding?: ModalSheetPadding;
@@ -150,7 +148,6 @@ export function ModalSheet({
   children,
   open,
   onClose,
-  snapPoints,
   handleLabel,
   closeLabel,
   background: surface = 'default',
@@ -277,8 +274,7 @@ export function ModalSheet({
   return (
     <BottomSheetModal
       ref={ref}
-      snapPoints={snapPoints}
-      enableDynamicSizing={!snapPoints}
+      enableDynamicSizing
       maxDynamicContentSize={maxHeight}
       stackBehavior={stackBehavior}
       enablePanDownToClose={dismissible}

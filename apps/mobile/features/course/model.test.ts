@@ -23,7 +23,7 @@ import {
   walkMinutesOf,
 } from './model';
 import type { TravelContext } from '~/lib/core/travelContextTypes';
-import { parseTravelContext, widenTimeBudget } from './travelContext';
+import { loadTravelContext, widenTimeBudget } from './travelContext';
 import { MAX_SEQUENCE, type CourseStop, type SequenceItem, type SlotOutcome } from './types';
 
 const stop = (id: string, order: number, offset = 10): CourseStop => ({
@@ -142,12 +142,19 @@ const seq = (...types: string[]): SequenceItem[] => types.map((type, i) => ({ ui
   assert.equal(widenTimeBudget({ ...base, availableMinutes: 30 })?.availableMinutes, 60);
   assert.equal(widenTimeBudget({ ...base, availableMinutes: 60 })?.availableMinutes, 120);
   assert.equal('availableMinutes' in (widenTimeBudget({ ...base, availableMinutes: 120 }) ?? { availableMinutes: 1 }), false);
-  assert.deepEqual(parseTravelContext(null).categories, []);
-  assert.deepEqual(parseTravelContext('{oops').categories, []);
-  const saved = parseTravelContext(JSON.stringify({ version: 2, categories: ['cafe'], requiredAttributes: [], excludeVisited: true, visitedFacilityIds: ['x'], maxWalkMinutes: 10 }));
+  // 코스·홈·대안이 읽는 조건 — '다녀온 곳 제외'면 방문 이력이 실린다.
+  const data = new Map<string, string>([
+    ['nextspot_setup_prefs', JSON.stringify({ version: 2, categories: ['cafe'], requiredAttributes: [], excludeVisited: true, visitedFacilityIds: ['x'], maxWalkMinutes: 10 })],
+    ['nextspot_visit_history', JSON.stringify([{ facilityId: 'seen' }, { facilityId: 'seen' }])],
+  ]);
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k: string) => data.get(k) ?? null, setItem: () => {}, removeItem: () => {} },
+  });
+  const saved = loadTravelContext();
   assert.deepEqual(saved.categories, ['cafe']);
   assert.equal(saved.maxWalkMinutes, 10);
-  assert.deepEqual(saved.visitedFacilityIds, []);
+  assert.deepEqual(saved.visitedFacilityIds, ['seen']);
 }
 
 console.log('features/course/model.test.ts OK');

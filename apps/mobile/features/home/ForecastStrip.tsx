@@ -7,7 +7,7 @@
 //   · 한 줄: '🔮 혼잡 예측'(11 extrabold) 또는 예측을 받았으면 그 자리에 짧은 배지('🔮 여유 예측', 등급색) · 네 칸 트랙(225×27,
 //     hanji-deep 알약, 고른 칸 먹 알약 + 한지 글자) · '다른 시간' 50×32(시계 14 + ▾ 14, 글자는 읽기 이름만).
 //   · 긴 배지 줄은 휴대폰에서 숨긴다. 범례 줄은 예측 중(점선)일 때만, 키 낮은 화면(높이 720 미만)에서는 그때도 숨긴다.
-//     '지금 이 일대 … · 추정' 칩(areaChip)은 휴대폰에서 그리지 않는다(웹 max-md:hidden) — 넓은 화면용 값이라 prop 만 받는다.
+//     '지금 이 일대 … · 추정' 칩은 휴대폰에서 그리지 않는다(웹 max-md:hidden).
 //   · 트랙: 누르기 · 끌기(끄는 동안 칸만 따라오고 뗄 때 한 번 고른다) · 접근성 adjustable(increment/decrement) · 웹 빌드 방향키.
 //   · '다른 시간': 웹처럼 버튼 위 오른쪽에 붙는 메뉴(폭 176). 안드로이드는 부모 밖 터치가 막히므로 RN Modal 위에 단추 자리를 재서 그린다.
 // 등장: 웹 .strip-enter(240ms 뒤 180ms 흐려졌다 나타남 — 카드가 접히는 동안 숨었다가 떠오른다). 동작 줄이기면 바로.
@@ -87,10 +87,6 @@ export interface ForecastStripProps {
   badge: StripBadge | null;
   /** 범례(stripLegendFor). 휴대폰은 dashed 일 때만. */
   legend: StripLegend | null;
-  /** '지금 이 일대 … · 추정' — 휴대폰은 그리지 않는다(웹 max-md:hidden). */
-  areaChip?: string | null;
-  /** 소개 바로가기(?focus=forecast)로 왔을 때 판 고리 — 웹 ring-4 gold + offset 2 hanji. */
-  ringed?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -103,7 +99,6 @@ export function ForecastStrip({
   onSelectPreset,
   badge,
   legend,
-  ringed = false,
   style,
 }: ForecastStripProps) {
   const t = useT();
@@ -226,7 +221,6 @@ export function ForecastStrip({
   const triggerLabel = activePreset ? `${t('forecast.otherTimes')}: ${activePreset.label}` : t('forecast.otherTimes');
   const triggerTone = presetActive ? 'gold-deep' : 'muk-soft';
 
-  const ring = ringed ? `0px 0px 0px 2px ${colors.hanji}, 0px 0px 0px 6px ${colors.gold}, ` : '';
   const badgeTone = BADGE_TONE[badge?.grade ?? 'none'];
   const showLegend = !!legend?.dashed && windowHeight >= SHORT_SCREEN_MAX_HEIGHT;
 
@@ -238,7 +232,7 @@ export function ForecastStrip({
       role="region"
       accessibilityLabel={t('forecast.name')}
       className="w-full rounded-2xl border border-line bg-white px-[8px] py-[6px]"
-      style={{ boxShadow: `${ring}${shadows.glass}` }}
+      style={{ boxShadow: shadows.glass }}
     >
       <View className="flex-row items-center gap-[6px]">
         {badge ? (

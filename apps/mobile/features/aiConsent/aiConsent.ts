@@ -7,11 +7,8 @@ import { Alert } from 'react-native';
 import {
   aiConsentStatusIn,
   canSendToAiIn,
-  clearAiConsentIn,
-  readAiConsent,
   writeAiConsent,
   type AiConsentDecision,
-  type AiConsentRecord,
   type AiConsentStatus,
 } from './aiConsentCore';
 
@@ -40,21 +37,11 @@ export function canSendToAi(): boolean {
   return canSendToAiIn(store());
 }
 
-export function getAiConsent(): AiConsentRecord | null {
-  return readAiConsent(store());
-}
-
 /** 결정을 적고 듣는 쪽에 알린다. 저장에 실패하면 false(호출부는 허용받지 못한 것으로 다룬다). */
 export function setAiConsent(decision: AiConsentDecision): boolean {
   const ok = writeAiConsent(store(), decision, new Date());
   emit();
   return ok;
-}
-
-/** 기록을 지운다 — 다음 사용 때 다시 묻는다. */
-export function clearAiConsent(): void {
-  clearAiConsentIn(store());
-  emit();
 }
 
 export function subscribeAiConsent(listener: () => void): () => void {

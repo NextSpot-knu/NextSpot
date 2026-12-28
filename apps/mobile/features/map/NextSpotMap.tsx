@@ -105,8 +105,6 @@ export interface NextSpotMapProps {
   onMapPress?: (coordinate: LatLng) => void;
   /** 지도가 멈췄다(웹 'idle'). 첫 준비 때도 한 번 불린다. isGesture 는 구글에서만 참이 될 수 있다. */
   onRegionChangeComplete?: (viewport: MapViewport, info: { isGesture: boolean }) => void;
-  /** 사용자가 지도를 만졌다(웹 dragstart·zoom_start·click — 음성 안내 끊기 등). 마커 탭도 포함. */
-  onUserTouch?: () => void;
   /** 지도가 준비됐다. onUnavailable 뒤에 오면 복구된 것이다(웹 빌드의 늦은 SDK). */
   onMapReady?: () => void;
   /**
@@ -162,7 +160,6 @@ export function NextSpotMap({
   onGroupPress,
   onMapPress,
   onRegionChangeComplete,
-  onUserTouch,
   onMapReady,
   onUnavailable,
   mapPadding,
@@ -261,8 +258,6 @@ export function NextSpotMap({
       const scale = options.level !== undefined ? { level: options.level } : { region: regionRef.current };
       moveTo(regionCenteredInBand(target, size, options.insets ?? {}, scale), options.duration ?? DEFAULT_DURATION_MS);
     },
-    getRegion: () => regionRef.current,
-    getViewport: viewport,
     pointForCoordinate: pointFor,
   }), [moveTo, pointFor, viewport]);
 
@@ -451,7 +446,7 @@ export function NextSpotMap({
   }
 
   return (
-    <View style={[styles.root, style]} onLayout={handleLayout} onTouchStart={onUserTouch} testID={testID}>
+    <View style={[styles.root, style]} onLayout={handleLayout} testID={testID}>
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}

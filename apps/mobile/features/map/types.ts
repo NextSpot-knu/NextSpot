@@ -145,10 +145,6 @@ export interface AnimateToOptions {
 export interface NextSpotMapHandle {
   fitToCoordinates(coordinates: LatLng[], options?: FitToCoordinatesOptions): void;
   animateTo(target: LatLng, options?: AnimateToOptions): void;
-  /** 마지막으로 알려진 영역(지도 준비 전이면 첫 영역). */
-  getRegion(): Region | null;
-  /** 영역 + 상자 크기 + level. 상자 크기를 모르면 null. */
-  getViewport(): MapViewport | null;
   /**
    * 좌표 → 지도 상자 안 점(dp, 왼쪽 위 원점) — 웹 `getProjection().containerPointFromCoords`.
    * 네이티브는 react-native-maps pointForCoordinate(비동기, 안드로이드도 dp). 지도가 없으면 null.

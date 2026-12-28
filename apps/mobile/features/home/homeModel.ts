@@ -92,16 +92,6 @@ export function mapInfrastructures(items: unknown): HomeFacility[] {
 
 // ── 추정 피드(GET /congestion/estimates) ─────────────────────────────────
 
-export const ESTIMATE_MAX_AGE_MS = 60 * 60 * 1000;
-const FUTURE_SKEW_MS = 5 * 60 * 1000;
-
-export interface FreshEstimate {
-  level: number;
-  source: 'estimated';
-  observedAt: string;
-  [key: string]: unknown;
-}
-
 /** 웹 congestionEstimate.estimatesFromFeed — available 가 true 일 때만. */
 export function estimatesFromFeed(payload: unknown): Record<string, unknown> {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return {};
@@ -110,20 +100,6 @@ export function estimatesFromFeed(payload: unknown): Record<string, unknown> {
   const e = p.estimates;
   if (!e || typeof e !== 'object' || Array.isArray(e)) return {};
   return e as Record<string, unknown>;
-}
-
-/** 60분 안에 잰 추정만 통과(웹 parseCongestionEstimate 의 신선도 판정). 나머지 필드는 그대로 둔다. */
-export function freshEstimate(raw: unknown, now: Date = new Date()): FreshEstimate | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const r = raw as Record<string, unknown>;
-  if (r.source !== 'estimated') return null;
-  if (typeof r.level !== 'number' || !Number.isFinite(r.level) || r.level < 0 || r.level > 1) return null;
-  if (typeof r.observedAt !== 'string' || !r.observedAt) return null;
-  const ms = new Date(r.observedAt).getTime();
-  if (Number.isNaN(ms)) return null;
-  const age = now.getTime() - ms;
-  if (age > ESTIMATE_MAX_AGE_MS || age < -FUTURE_SKEW_MS) return null;
-  return { ...r, level: r.level, source: 'estimated', observedAt: r.observedAt };
 }
 
 // ── 편의 필터 · 검색 · 음식 칩 ───────────────────────────────────────────
@@ -135,10 +111,6 @@ export interface Convenience {
   pet: boolean;
 }
 export const NO_CONVENIENCE: Convenience = { accessible: false, stroller: false, parking: false, pet: false };
-
-export function hasAnyConvenience(c: Convenience): boolean {
-  return c.accessible || c.stroller || c.parking || c.pet;
-}
 
 type Featured = { barrierFree?: unknown; features?: Record<string, unknown> | null };
 

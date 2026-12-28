@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { buildPhotoReportRow, hidePhoto, loadHiddenPhotos, reportPhoto, unhidePhoto, withoutHidden } from './photoSafety';
+import { buildPhotoReportRow, hidePhoto, loadHiddenPhotos, reportPhoto } from './photoSafety';
 import type { KeyValueStore } from './tripLoop';
 
 function memory(): KeyValueStore {
@@ -15,9 +15,6 @@ async function main() {
   hidePhoto('https://a/1.jpg', s);
   hidePhoto('https://a/2.jpg', s);
   assert.deepEqual(loadHiddenPhotos(s), ['https://a/1.jpg', 'https://a/2.jpg']);
-  assert.deepEqual(withoutHidden(['https://a/1.jpg', 'https://a/3.jpg'], loadHiddenPhotos(s)), ['https://a/3.jpg']);
-  unhidePhoto('https://a/1.jpg', s);
-  assert.deepEqual(loadHiddenPhotos(s), ['https://a/2.jpg']);
   s.setItem('nextspot_hidden_photos', '{bad');
   assert.deepEqual(loadHiddenPhotos(s), []);
 

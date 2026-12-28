@@ -5,7 +5,6 @@
 //
 // 웹과 다른 것:
 //   · 모든 요청에 X-NextSpot-Client: ios|android(httpCore 참고). 지역 헤더는 싣지 않는다 — 앱 v1 은 경주만.
-//   · window CustomEvent('nextspot:llm-debug') → appEvents.emit('llm-debug')(lib/core/events.ts).
 //   · 옮기지 않은 것: 내부 지역(S3) 조회·setApiRegion(개발자 전용 서울), 가정 시각 시뮬레이터(M14 — v1 제외),
 //     prefetchDemoHotPaths(심사 데모용 캐시 데우기). 필요해지면 웹 원본에서 옮긴다.
 import { Platform } from 'react-native';
@@ -15,7 +14,6 @@ import { ttlPromiseCache } from '@/lib/ttlPromiseCache';
 
 import { ensureAnonymousSession } from './anonymousSession';
 import { env } from './env';
-import { appEvents, type LlmDebugDetail } from './events';
 import {
   AuthError,
   CLIENT_HEADER,
@@ -59,10 +57,6 @@ const request = createRequester({
   },
   platform,
 });
-
-function emitLlmDebug(detail: LlmDebugDetail): void {
-  appEvents.emit('llm-debug', detail);
-}
 
 /** 백엔드 캐시 워밍 — 발사 후 망각. 실패는 전부 무시한다. */
 export function warmBackend(): void {
@@ -412,22 +406,6 @@ export async function reportFacilityAvailability(
   return apiClient.post('/api/v1/reports/availability', { facilityId, status });
 }
 
-function emitReasonSourceDebug(items: RecommendationResponse[]): void {
-  let llmCount = 0;
-  let templateCount = 0;
-  let seen = false;
-  for (const item of items) {
-    if (item.reasonSource === 'llm') {
-      llmCount++;
-      seen = true;
-    } else if (item.reasonSource === 'template') {
-      templateCount++;
-      seen = true;
-    }
-  }
-  if (seen) emitLlmDebug({ feature: 'reason', llmCount, templateCount });
-}
-
 export async function getRecommendations(
   originalFacilityId: string,
   userLocation: { lat: number; lng: number },
@@ -471,7 +449,6 @@ export async function getRecommendations(
     }
   }
   const res = result.strollerDropped ? keepStrollerFriendly(result.data) : result.data;
-  emitReasonSourceDebug(res);
   return uniqueSyntheticRecommendationIds(res);
 }
 
@@ -517,73 +494,6 @@ export async function rejectRecommendation(
   return apiClient.post('/api/v1/recommendations/reject', { facilityId });
 }
 
-// --- 거절 실험실 ---
-
-export type LabReasonCode =
-  | 'too_far'
-  | 'too_crowded'
-  | 'not_my_taste'
-  | 'too_expensive'
-  | 'closed'
-  | 'already_visited'
-  | 'bad_timing'
-  | 'inaccurate'
-  | 'other';
-
-/** GET /api/v1/lab/pending 항목 — 서버가 실제로 주는 키만(lab.py _serialize_pending). */
-export interface LabPendingItem {
-  id: string;
-  recommendationId: string;
-  facilityId: string;
-  facilityName: string;
-  facilityType: string;
-  createdAt: string;
-  action?: string;
-  reasonStatus?: string;
-}
-
-export async function fetchLabPending(): Promise<LabPendingItem[]> {
-  return apiClient.get('/api/v1/lab/pending');
-}
-
-export async function fetchLabPendingCount(): Promise<number> {
-  const data: { count: number } = await apiClient.get('/api/v1/lab/pending/count');
-  return data.count;
-}
-
-export async function answerLabReason(
-  feedbackId: string,
-  reasonCode: string,
-  reasonNote?: string,
-): Promise<{ updatedVector: boolean }> {
-  const data: { updatedVector?: boolean } | null = await apiClient.post(`/api/v1/lab/${feedbackId}/reason`, {
-    reasonCode,
-    reasonNote,
-  });
-  return { updatedVector: data?.updatedVector === true };
-}
-
-export async function classifyLabReason(
-  feedbackId: string,
-  text: string,
-): Promise<{ resolved: boolean; updatedVector: boolean }> {
-  const data: {
-    resolved?: boolean;
-    updatedVector?: boolean;
-    llmStatus?: 'llm' | 'llm_failed' | 'disabled';
-  } = await apiClient.post(`/api/v1/lab/${feedbackId}/reason/classify`, { text });
-  if (data.llmStatus) emitLlmDebug({ feature: 'lab', status: data.llmStatus });
-  return { resolved: data.resolved === true, updatedVector: data.updatedVector === true };
-}
-
-export async function skipLabItem(feedbackId: string): Promise<void> {
-  await apiClient.post(`/api/v1/lab/${feedbackId}/skip`);
-}
-
-export async function hideLabItem(feedbackId: string): Promise<void> {
-  await apiClient.post(`/api/v1/lab/${feedbackId}/hide`);
-}
-
 /**
  * 종류별 추천 랭킹(지도 브라우즈 · 대기 보드). 시그니처는 웹과 같다 — assumedAt(가정 시각)은 앱 v1 에서 쓰지 않지만
  * 호출부를 그대로 옮길 수 있게 자리를 남겼다(null 이면 서버 현재 시각).
@@ -616,28 +526,10 @@ export async function recommendByType(
     fillWeakerTiers,
   }, { signal, timeoutMs });
   const res = strollerDropped ? keepStrollerFriendly(data) : data;
-  emitReasonSourceDebug(res);
   return uniqueSyntheticRecommendationIds(res);
 }
 
 // --- 자연어 선호·조건 ---
-
-export interface ParsePreferenceResult {
-  preferredCategories: string[];
-  attributes: string[];
-  summary: string;
-  isFallback: boolean;
-  vectorUpdated: boolean;
-  categoriesSaved: boolean;
-  llmStatus?: 'keyword' | 'llm' | 'llm_failed' | 'disabled';
-  /** 서버가 실제로 반영했는가. undefined(구 서버)는 '모른다' — 종전대로 성공 처리. */
-  applied?: boolean;
-  reason?: 'no_preference_detected' | 'storage_unavailable';
-}
-
-export async function parsePreference(text: string): Promise<ParsePreferenceResult> {
-  return apiClient.post('/api/v1/preferences/parse', { text });
-}
 
 export interface ParseTravelContextResult {
   context: Partial<TravelContext>;
@@ -692,6 +584,5 @@ export async function voiceTurn(
     candidates,
     appContext,
   });
-  if (res.llmStatus) emitLlmDebug({ feature: 'voice', status: res.llmStatus });
   return res;
 }

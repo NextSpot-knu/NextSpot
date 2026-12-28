@@ -35,7 +35,7 @@ import {
   type OriginGrade,
 } from './logic';
 import { candidateTypesFor, currentOriginLevel, handoffOrigin, isNamedOrigin, type RecommendParams } from './origin';
-import { parseCongestionEstimate } from './port/congestionEstimate';
+import { parseCongestionEstimate } from '~/features/recommendation-card/congestionEstimate';
 import { loadTravelContext, markTasteFeedback, recordActiveTrip } from './tripAdapter';
 
 export interface OriginFacility {

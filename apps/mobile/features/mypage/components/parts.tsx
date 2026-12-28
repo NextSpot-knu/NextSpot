@@ -116,21 +116,6 @@ export function SectionCard({
   );
 }
 
-/** 카드 모양 스켈레톤 줄들 — 내 문의 등 불러오는 중. */
-export function CardSkeletons({ count = 2, label }: { count?: number; label: string }) {
-  return (
-    <View className="gap-[16px]" accessibilityLabel={label} accessibilityState={{ busy: true }} accessible>
-      {Array.from({ length: count }, (_, i) => (
-        <Card key={i} className="gap-[10px]">
-          <Skeleton width="40%" height={16} />
-          <Skeleton width="65%" height={20} />
-          <Skeleton width="30%" height={12} />
-        </Card>
-      ))}
-    </View>
-  );
-}
-
 /** 쿠폰 티켓 모양 스켈레톤(웹 coupons 로딩) — 왼쪽 w-80 스텁 + 오른쪽 막대 셋, 둘. */
 export function CouponSkeletons({ label }: { label: string }) {
   return (

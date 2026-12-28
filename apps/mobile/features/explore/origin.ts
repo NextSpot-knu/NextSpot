@@ -3,7 +3,7 @@
 // 주소 만들기(buildRecommendHref)는 호출하는 화면(대기 보드·지도)이 쓰므로 옮기지 않았다.
 import type { CongestionKey } from '@/lib/congestionScale';
 
-import { measurementIsCurrentFallback } from './port/congestionEstimate';
+import { measurementIsCurrentFallback } from '~/features/recommendation-card/congestionEstimate';
 
 export type PlaceKind = 'restaurant' | 'cafe' | 'attraction' | 'culture';
 

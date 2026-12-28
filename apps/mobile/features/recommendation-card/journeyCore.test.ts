@@ -4,7 +4,6 @@ import { classifyReplanOutcome, replanNotice } from '@/lib/replanOutcome';
 
 import {
   EMPTY_TRAVEL_CONTEXT,
-  firstSighting,
   tripKey,
   visibleTrip,
   buildReplanContext,
@@ -71,15 +70,6 @@ assert.equal(classifyReplanOutcome({ timedOut: false, candidateCount: 0 }), 'emp
 assert.equal(replanNotice('empty')?.retryable, false);
 assert.equal(replanNotice('failed')?.retryable, true);
 assert.equal(replanNotice('replaced'), null);
-
-// trip_resumed 는 여정마다 한 번 — 같은 장소라도 다시 수락한 여정은 새 여정이다
-{
-  const seen = new Set<string>();
-  const a = tripKey({ facilityId: 'f1', acceptedAt: 1 });
-  assert.equal(firstSighting(seen, a), true);
-  assert.equal(firstSighting(seen, a), false);
-  assert.equal(firstSighting(seen, tripKey({ facilityId: 'f1', acceptedAt: 2 })), true);
-}
 
 // hidden 에 든 여정은 띄우지 않는다 — 새 여정은 보인다
 {

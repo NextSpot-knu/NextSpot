@@ -396,8 +396,6 @@ export type AppToasterProps = {
    * 없으면 앱 기본 채널 + 혼잡 제보 채널('report')을 그린다(app/_layout.tsx 에 하나).
    */
   id?: string;
-  /** 화면 아래에서 잰 자리(pt, 아래 안전 영역 포함). 기본은 navMetrics 의 toastBottom(탭 화면 = 막대 위 8, 그 밖 = 16 + 안전 영역). */
-  offset?: number;
 };
 
 /**
@@ -405,7 +403,7 @@ export type AppToasterProps = {
  * sonner-native 0.27 은 offset 을 주면 `{ bottom: offset }` 만 쓰고 안전 영역을 더하지 않는다(positioner-utils.getInsetValues) —
  * toastBottom 이 이미 안전 영역을 포함한다.
  */
-export function AppToaster({ id, offset }: AppToasterProps) {
+export function AppToaster({ id }: AppToasterProps) {
   const nav = useNavInsets();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -426,7 +424,7 @@ export function AppToaster({ id, offset }: AppToasterProps) {
       fullWindowOverlay={id ? false : undefined}
       position="bottom-center"
       theme="light"
-      offset={offset ?? nav.toastBottom}
+      offset={nav.toastBottom}
       duration={TOAST_STACK.duration}
       enableStacking
       gap={TOAST_STACK.gap}

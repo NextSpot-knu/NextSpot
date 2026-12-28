@@ -1,10 +1,7 @@
 import { useEffect } from 'react';
-import { AccessibilityInfo, ActivityIndicator } from 'react-native';
-
-import { colors } from '~/lib/theme/tokens';
+import { AccessibilityInfo } from 'react-native';
 
 import { Card } from './Card';
-import { cn } from './cn';
 import { Pressable } from './Pressable';
 import { Text } from './Text';
 
@@ -14,9 +11,6 @@ export type ErrorStateProps = {
   onRetry: () => void;
   /** 다시 시도 버튼 글자 — 웹과 같은 키 t('common.retry') 를 넘긴다(이 컴포넌트는 문구를 갖지 않는다). */
   retryLabel: string;
-  /** 다시 불러오는 중 — 버튼이 돌림표를 보이고 눌리지 않는다. */
-  retrying?: boolean;
-  className?: string;
 };
 
 const ERROR_BORDER = 'rgba(193, 85, 59, 0.25)'; // colors.terracotta(#c1553b) 25%
@@ -38,11 +32,11 @@ export function useAnnounce(message: string | null | undefined): void {
  * 아이콘 없는 알약(px 16·py 8, 12px bold), 바탕은 금 단색 토큰 button-gold(흰 글자 4.5:1 이상 — 결정 D2).
  * 대기 보드 오류는 웹도 화면 전용이라 이 컴포넌트에 variant 를 두지 않는다.
  */
-export function ErrorState({ message, onRetry, retryLabel, retrying = false, className }: ErrorStateProps) {
+export function ErrorState({ message, onRetry, retryLabel }: ErrorStateProps) {
   useAnnounce(message);
   return (
     <Card
-      className={cn('items-center gap-[12px]', className)}
+      className="items-center gap-[12px]"
       padded={false}
       // 테두리 주칠 25%(웹 border-terracotta/25). Card 의 border-line 과 클래스로 겨루지 않게 style 로 준다.
       style={{ padding: 32, borderColor: ERROR_BORDER }}
@@ -57,14 +51,11 @@ export function ErrorState({ message, onRetry, retryLabel, retrying = false, cla
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={retryLabel}
-        accessibilityState={{ busy: retrying, disabled: retrying }}
-        disabled={retrying}
         onPress={onRetry}
         hitSlop={RETRY_HIT_SLOP}
         className="flex-row items-center justify-center gap-[6px] rounded-full bg-button-gold"
         style={{ paddingHorizontal: 16, paddingVertical: 8 }}
       >
-        {retrying ? <ActivityIndicator size="small" color={colors.white} /> : null}
         <Text className="text-[12px] leading-[16px] text-white" weight="bold">
           {retryLabel}
         </Text>

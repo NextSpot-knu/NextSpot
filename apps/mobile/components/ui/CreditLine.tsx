@@ -12,15 +12,13 @@ export type CreditLineProps = {
   credit: PhotoCredit;
   /** 좁은 카드(대기 보드 3열): 작가 한 줄 + 라이선스 한 줄, 최소 24. 기본은 한 줄 24. */
   stacked?: boolean;
-  /** 자리 여백(웹 호출부 음수 여백 대신 부르는 쪽이 정한다). */
-  className?: string;
 };
 
 // 웹 components/PhotoCreditLink.tsx 의 이식 — 10px/14px muk-soft 밑줄, 글자 줄 14 + 위아래 5 누르는 자리 = 24(WCAG 2.5.8).
 // 누르는 자리는 보이는 글자 폭만큼(self-start). 경주시 줄은 이 줄이 유일한 출처라 말줄임하지 않고 접힌다.
 const TEXT = 'text-[10px] leading-[14px] text-muk-soft';
 
-export function CreditLine({ credit, stacked = false, className = '' }: CreditLineProps) {
+export function CreditLine({ credit, stacked = false }: CreditLineProps) {
   const t = useT();
   const linked = credit.sourceUrl.length > 0;
   const underline = linked ? 'underline' : '';
@@ -31,11 +29,11 @@ export function CreditLine({ credit, stacked = false, className = '' }: CreditLi
     const box = stacked ? 'min-h-[24px] self-start' : 'min-h-[24px] self-start justify-center py-[5px]';
     const text = <Text className={`${TEXT} ${underline}`}>{label}</Text>;
     return linked ? (
-      <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={open} noFeedback className={`${box} ${className}`}>
+      <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={open} noFeedback className={box}>
         {text}
       </Pressable>
     ) : (
-      <View className={`${box} ${className}`}>{text}</View>
+      <View className={box}>{text}</View>
     );
   }
 
@@ -60,11 +58,11 @@ export function CreditLine({ credit, stacked = false, className = '' }: CreditLi
     </View>
   );
   return linked ? (
-    <Pressable accessibilityRole="link" accessibilityLabel={full} onPress={open} noFeedback className={`self-start ${className}`}>
+    <Pressable accessibilityRole="link" accessibilityLabel={full} onPress={open} noFeedback className="self-start">
       {body}
     </Pressable>
   ) : (
-    <View accessibilityLabel={full} className={`self-start ${className}`}>
+    <View accessibilityLabel={full} className="self-start">
       {body}
     </View>
   );

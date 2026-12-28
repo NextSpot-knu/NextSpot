@@ -46,6 +46,7 @@ import {
   VisitCheckCard,
   type CardCondition,
   type SheetCandidate,
+  tripEvents,
 } from '~/features/recommendation-card';
 import { formatSpotComparison } from '~/features/explore/port/spotComparison';
 import { displayWalkingMinutes } from '~/features/explore/port/walking';
@@ -311,7 +312,6 @@ export function HomeScreen() {
   const [recalc, setRecalc] = useState<string | null>(null);
   // 카드가 미리보기인가(웹 cardPeek) — 펼친 카드 위에는 예측 띠를 보이지 않는다(G2-24). 카드가 없어지면 true 로 되돌린다.
   const [cardPeek, setCardPeek] = useState(true);
-  const [parkingPanelH, setParkingPanelH] = useState(0);
   const [mapPaddingBottom, setMapPaddingBottom] = useState(0);
   // 키보드가 이 화면 아래를 가린 두께 — 진행 중 여행 카드의 '상황 변경' 입력 칸이 키보드 밑으로 숨지 않게 카드 최대 높이를 줄인다.
   const rootRef = useRef<View>(null);
@@ -357,8 +357,12 @@ export function HomeScreen() {
       return next.size === prev.size && [...next].every((id) => prev.has(id)) ? prev : next;
     });
     const nextStored = loadTravelContext();
-    if (JSON.stringify(nextStored) !== JSON.stringify(storedRef.current)) {
+    const prevStored = storedRef.current;
+    if (JSON.stringify(nextStored) !== JSON.stringify(prevStored)) {
       setStored(nextStored);
+      // 방문 목록만 늘었으면 추천만 다시 묻는다 — 고른 칩·음식·테마는 그대로 둔다.
+      const sameChoices = { ...nextStored, visitedFacilityIds: prevStored.visitedFacilityIds };
+      if (JSON.stringify(sameChoices) === JSON.stringify(prevStored)) return;
       setParkingTab(false);
       setCategory(homeFilterSeed(nextStored).category);
       setCuisineId(null);
@@ -369,6 +373,15 @@ export function HomeScreen() {
       pickedRef.current = false;
     }
   }, []));
+
+  // 방문 확인은 이 화면에서 끝나 포커스가 바뀌지 않는다 — '다녀온 곳 제외'면 방문 목록을 바로 다시 읽는다.
+  useEffect(() => tripEvents.on('trip-cleared', () => {
+    const next = loadTravelContext();
+    if (JSON.stringify(next) === JSON.stringify(storedRef.current)) return;
+    // 방금 다녀온 곳의 카드는 길안내 때 고정됐다(keepAfterAccept) — 다음 추천에 자리를 내준다.
+    if (next.visitedFacilityIds.includes(selectionRef.current?.id ?? '')) pickedRef.current = false;
+    setStored(next);
+  }), []);
 
   const byId = useMemo(() => new Map(facilities.map((f) => [f.id, f])), [facilities]);
   const hasFacilities = facilities.length > 0;
@@ -430,10 +443,13 @@ export function HomeScreen() {
     onFail: () => { abandonRecalc(); showToast(t('map.predictFail')); },
   });
   // 순위 기준(웹 rankBasis) — +N시간·다른 시간·여행 조건. 바뀌면 직접 고른 카드도 놓아준다(웹 1901).
-  const rankBasis = `${strip.basisKey}|${JSON.stringify(travelContext)}`;
+  // 방문 목록은 뺀다 — 방문 확인만으로 보던 카드를 놓아주지 않는다(추천은 아래 효과의 visitedKey 로 다시 묻는다).
+  const contextKey = JSON.stringify({ ...travelContext, visitedFacilityIds: [] });
+  const visitedKey = travelContext.visitedFacilityIds.join(',');
+  const rankBasis = `${strip.basisKey}|${contextKey}`;
   // 추천 요청의 기준 — ✨ 테마 요청은 가정 시각(assumedAt)을 보내지 않으니 띠 기준을 빼고 여행 조건만 본다. 웹은 띠를 바꾸면 같은
   // 테마 요청을 다시 보내고 '다시 계산했어요' 를 띄우지만 결과가 같을 수밖에 없어 앱은 다시 묻지 않는다(의도한 차이 — F2 검토 L1).
-  const requestBasis = activeDiscovery && !parkingTab ? `theme|${JSON.stringify(travelContext)}` : rankBasis;
+  const requestBasis = activeDiscovery && !parkingTab ? `theme|${contextKey}` : rankBasis;
 
   // ── 카메라 ───────────────────────────────────────────────────────────
   const searching = query.trim() !== '';
@@ -506,7 +522,6 @@ export function HomeScreen() {
   useEffect(() => () => { if (bandTimerRef.current) clearTimeout(bandTimerRef.current); }, []);
   const onParkingHeight = useCallback((height: number) => {
     parkingPanelRef.current = height;
-    setParkingPanelH(height);
     if (height > 0) refocusIfRecent();
     schedulePadding();
   }, [refocusIfRecent, schedulePadding]);
@@ -680,7 +695,7 @@ export function HomeScreen() {
     return () => { cancelled = true; controller.abort(); };
     // userPoint 는 userKey 로, facilities 는 ref 로 본다 — 목록이 갱신될 때마다 다시 묻지 않는다. strip.assumedAtIso 는 rankBasis 로.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasFacilities, parkingTab, category, userKey, requestBasis, recsNonce, activeDiscovery]);
+  }, [hasFacilities, parkingTab, category, userKey, requestBasis, visitedKey, recsNonce, activeDiscovery]);
 
   const visibleRecs = useMemo(() => (recs ?? []).filter((r) => !excluded.has(r.facility.id)), [recs, excluded]);
   const rankById = useMemo(() => {

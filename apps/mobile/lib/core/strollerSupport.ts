@@ -35,11 +35,6 @@ export function markServerSkipsStroller(): void {
   try { sessionStore()?.setItem(SESSION_KEY, '1'); } catch { /* 메모리만 */ }
 }
 
-/** 테스트 전용. */
-export function resetStrollerSupportForTest(): void {
-  skipsStroller = false;
-}
-
 function attributesOf(context: unknown): unknown[] | null {
   if (!context || typeof context !== 'object') return null;
   const attributes = (context as { requiredAttributes?: unknown }).requiredAttributes;
@@ -60,10 +55,6 @@ export function withoutStrollerContext<T extends { context?: unknown }>(body: T)
       requiredAttributes: attributes.filter((attribute) => attribute !== 'stroller'),
     },
   };
-}
-
-export function withoutStrollerAttribute(attributes: unknown): unknown {
-  return Array.isArray(attributes) ? attributes.filter((attribute) => attribute !== 'stroller') : attributes;
 }
 
 export function keepStrollerFriendly<T extends { facility?: { features?: Record<string, unknown> | null } | null }>(

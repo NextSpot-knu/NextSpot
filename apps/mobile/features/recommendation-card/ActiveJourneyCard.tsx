@@ -56,8 +56,6 @@ const WEB_BLUR = Platform.OS === 'web' ? ({ backdropFilter: 'blur(8px)' } as unk
 export interface ActiveJourneyCardProps {
   /** 내 위치(없으면 이 카드는 재계획을 못 한다 — 길안내 다시 열기 · 도착은 그대로). 홈이 넘긴다. */
   location: { lat: number; lng: number };
-  /** 위치·크기(홈이 지도 위에 띄운다) — 예: 'absolute left-4 right-4'. */
-  className?: string;
   /** 위치를 계산값으로 줄 때(예: top: insets.top + 96) — 바깥 상자에 붙는다. */
   style?: StyleProp<ViewStyle>;
   /**
@@ -65,14 +63,6 @@ export interface ActiveJourneyCardProps {
    * 없으면 내용 높이 그대로 그린다(부르는 쪽이 스크롤을 맡는다).
    */
   maxHeight?: number;
-  /** 도착을 눌렀다 — 방문 확인(VisitCheckCard)이 바로 이어진다. */
-  onArrived?: () => void;
-  /** 그릴 것이 생기거나 없어질 때(길안내 중 여정 · '아직 가는 중'으로 닫음) — 홈이 카드 자리를 고른다. */
-  onActiveChange?: (active: boolean) => void;
-  /** 이 카드 안 입력 칸에 초점이 갔다 — 홈이 스크롤 안에서 그 칸을 보이게 한다. */
-  onInputFocus?: () => void;
-  /** 그 입력 칸에서 초점이 떠났다. */
-  onInputBlur?: () => void;
 }
 
 
@@ -88,13 +78,8 @@ const LEADING_11 = 'leading-[16.5px]';
  */
 export function ActiveJourneyCard({
   location,
-  className,
   style,
   maxHeight,
-  onArrived,
-  onActiveChange,
-  onInputFocus,
-  onInputBlur,
 }: ActiveJourneyCardProps) {
   const t = useT();
   const reduceMotion = useReduceMotion();
@@ -107,20 +92,6 @@ export function ActiveJourneyCard({
   const [outcome, setOutcome] = useState<ReplanOutcome | null>(null);
   // 재시도는 같은 조건으로 — 실패한 시도가 draft 였는지 현재 여정 조건이었는지 기억한다(웹과 같다).
   const lastContext = useRef<Partial<TravelContext> | undefined>(undefined);
-  // 상황 변경 입력 칸이 초점을 가진 채 사라지면(닫기 · 갈아타기 성공 · 도착 · 아직 가는 중) onBlur 가 오지 않을 수 있다 —
-  // 홈이 '쓰는 중' 으로 남지 않게 직접 알린다.
-  const inputFocused = useRef(false);
-  const onInputBlurRef = useRef(onInputBlur);
-  onInputBlurRef.current = onInputBlur;
-  const releaseInput = useCallback(() => {
-    if (!inputFocused.current) return;
-    inputFocused.current = false;
-    onInputBlurRef.current?.();
-  }, []);
-  useEffect(() => {
-    if (!changeOpen || !trip || trip.status === 'arrived') releaseInput();
-  }, [changeOpen, trip, releaseInput]);
-  useEffect(() => releaseInput, [releaseInput]);
   const { allowed: aiAllowed } = useAiConsent();
 
   // 다시 읽는 때: 앱이 앞으로 올 때 · 화면에 돌아올 때 · 길안내 시작 · 도착 · 방문 확인으로 여정이 끝남(trip-cleared).
@@ -150,12 +121,8 @@ export function ActiveJourneyCard({
   }, [sync]);
   useFocusEffect(useCallback(() => sync(), [sync]));
 
-  const onActiveChangeRef = useRef(onActiveChange);
-  onActiveChangeRef.current = onActiveChange;
+
   const isActive = trip !== null && trip.status !== 'arrived';
-  useEffect(() => {
-    onActiveChangeRef.current?.(isActive);
-  }, [isActive]);
 
   // 등장 — 웹 initial {opacity 0, y −12, scale .98} → sheetSpring. 동작 줄이기면 바로 보인다.
   const enter = useSharedValue(0);
@@ -231,8 +198,7 @@ export function ActiveJourneyCard({
     track('arrival_confirmed', { facility_type: trip.type });
     tripEvents.emit('trip-arrived', undefined);
     setTrip(null);
-    onArrived?.();
-  }, [trip, onArrived, sync]);
+  }, [trip, sync]);
 
   if (!trip || trip.status === 'arrived') return null;
 
@@ -430,8 +396,7 @@ export function ActiveJourneyCard({
                 textAlignVertical="top"
                 value={changeText}
                 onChangeText={setChangeText}
-                onFocus={() => { inputFocused.current = true; onInputFocus?.(); revealInput(); }}
-                onBlur={releaseInput}
+                onFocus={revealInput}
                 placeholder={t('trip.changePlaceholder')}
                 placeholderTextColor="#8a7f78"
                 className={aiAllowed
@@ -527,9 +492,9 @@ export function ActiveJourneyCard({
     </>
   );
 
-  // 틀: 웹 rounded-2xl border-jade/30 bg-white/95 backdrop-blur p-4 toss-surface(G3-28). 바깥(className·style)은 홈이 자리를 정한다.
+  // 틀: 웹 rounded-2xl border-jade/30 bg-white/95 backdrop-blur p-4 toss-surface(G3-28). 바깥(style)은 홈이 자리를 정한다.
   return (
-    <View className={className} style={style}>
+    <View style={style}>
       <Animated.View style={enterStyle}>
         <View
           accessibilityLabel={t('trip.active')}

@@ -5,7 +5,6 @@ export { RecommendationCard, CardSkeleton, type CardCondition, type Recommendati
 export { ActiveJourneyCard, type ActiveJourneyCardProps } from './ActiveJourneyCard';
 export { VisitCheckCard, type VisitCheckCardProps } from './VisitCheckCard';
 export { CongestionReportButton } from './CongestionReportButton';
-export { candidateFromPlace } from './types';
 export type { CardFacility, CompareAnchor, SheetCandidate } from './types';
 export { markTasteFeedback, type NavigationMode, type NotifyFn } from './actions';
 export { recordActiveTrip, getActiveTrip, getDueVisit, getPendingVisit, getVisitHistory, tripEvents, DUE_AFTER_MS } from './tripLoop';

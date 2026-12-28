@@ -128,8 +128,3 @@ export function subscribeAssumedPreset(listener: Listener): () => void {
     listeners.delete(listener);
   };
 }
-
-/** 현재 저장된 프리셋 기준 절대 시각(UTC ISO). 'now' 면 null. */
-export function getAssumedAtIso(nowMs: number = Date.now()): string | null {
-  return assumedAtIsoForPreset(getStoredAssumedPreset(), nowMs);
-}

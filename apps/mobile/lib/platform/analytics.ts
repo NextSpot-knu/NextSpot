@@ -116,11 +116,6 @@ export function trackEvent(event: UsageEvent, props: UsageProps = {}): void {
   recorder.trackEvent(event, props);
 }
 
-/** 남은 기록을 지금 보낸다. */
-export function flushUsageEvents(): Promise<void> {
-  return recorder.flush();
-}
-
 /** 익명 분석 이벤트 1건 → /api/v1/events/track. 웹 track 과 같은 이름·인자. */
 export function track(event: string, props?: Record<string, unknown>): void {
   tracker.track(event, props);

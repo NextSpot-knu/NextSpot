@@ -10,7 +10,6 @@ import { Platform } from 'react-native';
 import { telHref } from '@/lib/phoneLink';
 import {
   kakaoDrivingHandoff,
-  kakaoPlaceHandoff,
   kakaoWalkingHandoff,
   type KakaoDestination,
   type KakaoHandoff,
@@ -59,11 +58,6 @@ export function openWalkingDirections(dest: KakaoDestination, origin?: LatLng | 
 
 export function openDrivingDirections(dest: KakaoDestination, origin?: LatLng | null): Promise<OpenResult> {
   return openKakaoHandoff(kakaoDrivingHandoff(dest, origin));
-}
-
-export async function openKakaoPlace(id: string | number | null | undefined): Promise<OpenResult> {
-  const handoff = kakaoPlaceHandoff(id);
-  return handoff ? openKakaoHandoff(handoff) : 'failed';
 }
 
 export { telHref } from '@/lib/phoneLink';

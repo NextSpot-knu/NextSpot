@@ -24,8 +24,6 @@ export type ConfirmDestructiveInput = {
   duration?: number;
   /** 토스트 id. 같은 id 로 다시 부르면 앞 확인은 false 로 끝나고 토스트가 바뀐다. 기본은 부를 때마다 새 id. */
   id?: string;
-  /** RN Modal 안 채널(예: 'profileEdit')에 띄울 때. 그 채널의 AppToaster 가 없으면 예비 타이머가 false 로 끝낸다. */
-  toasterId?: string;
 };
 
 const DEFAULT_DURATION = 8000;
@@ -78,7 +76,6 @@ export async function confirmDestructive(input: ConfirmDestructiveInput): Promis
         id,
         description: input.message,
         duration: plan.toastDuration,
-        toasterId: input.toasterId,
         // 누르면 답을 먼저 정하고, 그다음 toast 가 닫는다(toast.dismiss(id) → onAutoClose 의 false 는 이미 답해서 버려진다).
         action: { label: input.confirmLabel, onClick: answer(true) },
         cancel: { label: input.cancelLabel, onClick: answer(false) },

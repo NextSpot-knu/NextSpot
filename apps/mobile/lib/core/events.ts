@@ -4,11 +4,6 @@
 // 한곳에 묶은 작은 이미터를 둔다. 리스너 예외는 다른 리스너·보내는 쪽을 막지 않는다(웹의 try/catch 와 같은 원칙 —
 // 알림은 주 기능을 방해하지 않는다).
 
-/** 웹 api-client 의 LlmDebugDetail('nextspot:llm-debug'). */
-export type LlmDebugDetail =
-  | { feature: 'voice' | 'lab'; status: string }
-  | { feature: 'reason'; llmCount: number; templateCount: number };
-
 /** 웹 recommendationOutcomes 의 CrowdAnswerDetail('nextspot:crowd-answer'). */
 export interface CrowdAnswerDetail {
   recommendationId: string;
@@ -16,7 +11,6 @@ export interface CrowdAnswerDetail {
 }
 
 export interface AppEventMap {
-  'llm-debug': LlmDebugDetail;
   'crowd-answer': CrowdAnswerDetail;
 }
 
