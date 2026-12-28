@@ -31,6 +31,14 @@ for (const evil of ['/\\evil.com', '/\t/evil.com', '/\n/evil.com', '/\r/evil.com
   assert.equal(safeNext(evil), '/mypage');
 }
 
+// 점 구간이 지워지면 경로가 `//evil.com` 이 되는 우회 거부.
+for (const evil of ['/.//evil.com', '/..//evil.com', '/main/..//evil.com', '/%2e//evil.com']) {
+  assert.ok(new URL(evil, 'https://nextspot.example').pathname.startsWith('//evil.com'));
+  assert.equal(safeNext(evil), '/mypage');
+}
+// 쿼리·해시 안의 `//` 는 앱 안의 주소다.
+for (const ok of ['/main?u=https://x.example', '/course?s=a#//b', '/explore/recommend?q=황남동 카페']) assert.equal(safeNext(ok), ok);
+
 // 스킴 기반 우회 거부.
 assert.equal(safeNext('javascript:alert(1)'), '/mypage');
 assert.equal(safeNext('mypage'), '/mypage'); // 슬래시 없는 상대경로

@@ -113,7 +113,9 @@ export default function SupportPage() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const replyText = selectedTicket ? drafts[selectedTicket.id] ?? '' : '';
   // 전송 중 이중 클릭 차단 — 같은 티켓에 답변이 두 번 저장되면 뒤엣것이 앞엣것을 덮는다.
-  const [isSending, setIsSending] = useState(false);
+  // 저장 중인 문의 id
+  const [sendingId, setSendingId] = useState<string | null>(null);
+  const isSending = sendingId !== null;
   // 조회 실패를 '문의 없음' 과 같은 값(빈 목록)으로 표현하지 않는다. 예전에는 목록 조회가
   // 실패해도 'Total: 0 · New: 0' 이 떠서, 대기 중인 문의가 쌓여 있는데 관리자가 없다고 믿었다.
   const [loadStatus, setLoadStatus] = useState<LoadStatus>('loading');
@@ -172,7 +174,7 @@ export default function SupportPage() {
     }
     const body = replyText.trim();
 
-    setIsSending(true);
+    setSendingId(selectedTicket.id);
     try {
       // 관리자 API 경유(0행 갱신은 백엔드가 404 로 반환 — 무음 실패가 성공으로 표시되지 않는다).
       // reply_body 는 쓴 글이 있을 때만 보낸다 — 빈 답변을 저장해 '답변함' 으로 만들지 않는다.
@@ -214,7 +216,7 @@ export default function SupportPage() {
       console.warn('Failed to save reply:', err);
       toast.error('잠시 후 다시 시도해 주세요.');
     } finally {
-      setIsSending(false);
+      setSendingId(null);
     }
   };
 
@@ -416,6 +418,7 @@ export default function SupportPage() {
                         className="flex-1 w-full max-lg:flex-none max-lg:h-40 bg-hanok border border-hanok-line text-hanok-ink rounded-xl p-4 resize-none focus:outline-none focus:ring-2 focus:ring-gold mb-4"
                         placeholder={selectedTicket.replyBody ? '답변을 새로 쓰면 기존 답변을 덮어씁니다' : '문의자에게 보낼 답변을 작성하세요'}
                         value={replyText}
+                        readOnly={sendingId === selectedTicket.id} // 저장이 끝나면 입력칸이 사라져, 그 사이 덧붙인 글을 잃는다.
                         onChange={(e) => setDrafts(prev => ({ ...prev, [selectedTicket.id]: e.target.value }))}
                       ></textarea>
                       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 lg:gap-4">

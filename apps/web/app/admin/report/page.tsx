@@ -221,7 +221,10 @@ export default function AdminReportPage() {
 
   // '잠시 후 자동으로 다시 불러옵니다' — 실패한 조각만 60초마다 차례로(서버 동시 처리 2) 다시 부른다.
   usePolling(async () => {
-    for (const piece of [...retryRef.current]) await loadPiece(piece);
+    for (const piece of [...retryRef.current]) {
+      if (piece === 'estimate' && measuredHasSamples) continue; // 실측이 있으면 추정은 그리지 않는다.
+      await loadPiece(piece);
+    }
   }, 60_000);
 
   // ── 30일 KPI 파생값 ──────────────────────────────────────────────────
@@ -588,7 +591,7 @@ export default function AdminReportPage() {
                 위 KPI 표(실측)와 절대 섞지 않으려고 별도 상자·별도 제목·(추정) 표기를 쓴다.
                 인원 수 칸이 없는 이유를 여기서 말한다 — 추정치에는 인원 수가 없고, 0 으로
                 채우면 없는 관측을 만들어 내는 것이다. */}
-            {estimateForChart && estimateSummary && (
+            {!loading && estimateForChart && estimateSummary && (
               <section className="break-inside-avoid border border-dashed border-gray-400 bg-gray-50 rounded-md p-4">
                 <h3 className="text-sm font-bold mb-1 flex items-center gap-2">
                   <Info size={14} />

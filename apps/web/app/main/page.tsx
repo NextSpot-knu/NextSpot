@@ -3589,10 +3589,13 @@ export default function MainPage() {
     try { map.setBounds(bounds, top + 16, (insets.right || 8) + 16, bottom + 16, 24); } catch { /* 투영 실패 — 지도는 그대로 둔다 */ }
   };
   useEffect(() => {
+    if (!mapLoaded) return;
     const pending = pendingPinFitRef.current;
-    if (!mapLoaded || !pending) return;
     pendingPinFitRef.current = null;
-    fitAttributePins(pending.type, pending.attributes);
+    if (pending) { fitAttributePins(pending.type, pending.attributes); return; }
+    // 지도 SDK 가 추천보다 늦게 왔다 — 이미 고른 곳의 핀이 화면 밖에 남지 않게 한다.
+    const picked = selectedFacilityRef.current;
+    if (picked) panToVisible(picked.latitude, picked.longitude);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapLoaded]);
   // 어느 칩에도 카드에 오를 곳이 없다(전부 걸어갈 거리 밖 등) — 조건 핀이 있는 칩(지금 칩에 있으면 지금 칩, 없으면 가장 많은

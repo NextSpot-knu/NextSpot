@@ -125,6 +125,7 @@ test('문의 — 초안은 그 문의에만 남고, 늦게 끝난 저장이 보�
   await row('문의 가').click(); // 같은 문의를 다시 눌러도 초안이 남는다
   await expect(reply).toHaveValue('가 답변');
   await page.getByRole('button', { name: '답변 저장 후 완료' }).click();
+  await expect(reply).toHaveAttribute('readonly'); // 저장 중에 덧붙인 글을 잃지 않게
   await row('문의 나').click();
   await expect(reply).toHaveValue('');
   await reply.fill('나 초안');

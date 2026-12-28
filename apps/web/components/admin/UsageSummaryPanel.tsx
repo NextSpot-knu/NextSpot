@@ -95,7 +95,7 @@ export function UsageSummaryPanel() {
       </div>
 
       {!data ? (
-        <div className="mt-4 h-24 animate-pulse rounded-xl bg-hanok-card" />
+        <div className="mt-4 h-72 animate-pulse sm:h-52 rounded-xl bg-hanok-card" />
       ) : (
         <>
           <ol className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -10,7 +10,7 @@ test('a late Kakao SDK does not block the screen, and the map and place details 
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1536, height: 730 });
   const place = {
-    id: 'late-1', name: '황남 쌈밥', type: 'restaurant', latitude: 35.8347, longitude: 129.219, capacity: 40,
+    id: 'late-1', name: '황남 쌈밥', type: 'restaurant', latitude: 35.8347, longitude: 129.222, capacity: 40, // 첫 지도 화면 밖
     features: {}, congestion: null, operating_hours: { open: '10:00~21:00' }, coupon_rate: 0,
   };
   await stubMain(page, {
@@ -56,4 +56,8 @@ test('a late Kakao SDK does not block the screen, and the map and place details 
   sendSdk();
   await expect(card.locator('a[href^="tel:"]').first()).toHaveAttribute('href', /054-?000-?0000/, { timeout: 15_000 });
   await expect.poll(() => page.evaluate(() => (window as unknown as KakaoFakeWindow).__kakaoFake.markers().length), { timeout: 15_000 }).toBeGreaterThan(0);
+  // 카드가 먼저 떴으니 지도는 뜬 뒤에 고른 곳으로 옮긴다.
+  const pinSrc = await page.evaluate(() => (window as unknown as KakaoFakeWindow).__kakaoFake.pins().find((pin) => pin.title.includes('황남 쌈밥'))?.src);
+  expect(pinSrc).toBeTruthy();
+  await expect(page.locator(`.nextspot-main-map img[src="${pinSrc}"]`).first()).toBeInViewport();
 });

@@ -5,7 +5,7 @@
 // 전체가 보이도록 bounds 를 맞춘다. Kakao Maps SDK 는 app/layout.tsx 전역 <Script> 로 로드되므로
 // 여기서는 lib/map/kakaoSdk.ts 로 기다린 뒤 초기화한다.
 // 정적 export/SSR 안전: 모든 window/kakao 접근은 useEffect 내부에서만 수행.
-// 키 미설정 등으로 SDK 가 끝내 뜨지 않으면 3초 타임아웃 후 null 을 반환(레이아웃은 시트가 자연히 위로).
+// 키 미설정 등으로 SDK 가 끝내 뜨지 않으면 8초 타임아웃 후 null 을 반환(레이아웃은 시트가 자연히 위로).
 
 import { useEffect, useRef, useState } from 'react';
 import { trackMapActions } from '@/lib/actionLog';
@@ -32,7 +32,7 @@ interface CourseMapProps {
   userLocation: { lat: number; lng: number };
 }
 
-const KAKAO_TIMEOUT_MS = 3000;
+const KAKAO_TIMEOUT_MS = 8000; // /main 과 같다 — SDK 내려받는 시간까지 든다.
 
 export default function CourseMap({ stops, userLocation }: CourseMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -199,7 +199,7 @@ export default function CourseMap({ stops, userLocation }: CourseMapProps) {
     };
   }, []);
 
-  // 4) 늦은 SDK 자동 복구 — 느린 네트워크에서 3초 타임아웃 직후 SDK 가 로드되는 경계 케이스를 구제한다.
+  // 4) 늦은 SDK 자동 복구 — 느린 네트워크에서 8초 타임아웃 직후 SDK 가 로드되는 경계 케이스를 구제한다.
   //    unavailable 이 풀리면 폴링 effect([unavailable] 의존)가 다시 돌며 지도를 초기화한다.
   //    복구는 컴포넌트 수명당 3회 상한 — 초기화가 '항상 throw' 하는 병리적 환경에서
   //    복구→재실패 플립플롭이 무한 반복되지 않게(카운터는 ref: effect 재장전 시 리셋 방지).
