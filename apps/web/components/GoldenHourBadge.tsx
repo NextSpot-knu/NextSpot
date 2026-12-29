@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, BellRing } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
+import { ttlPromiseCache } from '@/lib/ttlPromiseCache';
 import { useT } from '@/lib/i18n/I18nProvider';
 
 interface GoldenHourData {
@@ -22,6 +23,19 @@ interface GoldenHourData {
   end?: number | null;
   congestion?: number | null;
   curve?: { hour: number; congestion: number }[];
+}
+
+// 값은 '오늘 남은 시간' 기준이라 화면의 가정 시각과 무관하다 — 카드가 다시 끼워져도 5분은 다시 묻지 않는다.
+// 서버가 '지금 시'부터 고르므로 시가 바뀌면 새로 묻는다. 실패는 담지 않는다(ttlPromiseCache).
+const goldenHourLoaders = new Map<string, () => Promise<GoldenHourData>>();
+function loadGoldenHour(facilityId: string): Promise<GoldenHourData> {
+  const key = `${facilityId}@${new Date().getHours()}`;
+  let load = goldenHourLoaders.get(key);
+  if (!load) {
+    load = ttlPromiseCache(() => apiClient.get(`/predict/golden-hour?facilityId=${encodeURIComponent(facilityId)}`), 5 * 60_000);
+    goldenHourLoaders.set(key, load);
+  }
+  return load();
 }
 
 function notificationSupported(): boolean {
@@ -50,8 +64,7 @@ export function GoldenHourBadge({
     }
     if (!facilityId) return;
     let active = true;
-    apiClient
-      .get(`/predict/golden-hour?facilityId=${encodeURIComponent(facilityId)}`)
+    loadGoldenHour(facilityId)
       .then((res) => {
         if (active) setData(res);
       })

@@ -120,6 +120,26 @@ async function run() {
   assert.deepEqual(await syncSaved(), []);
   assert.equal(store.has(KEY), false);
 
+  remote.clear();
+  store.clear();
+
+  // 동시에 두 번 불러도 원격 조회는 한 번. 다른 사용자는 새로 돌고, 실패한 동기화는 붙들지 않는다.
+  uid = 'a';
+  let selects = 0;
+  onSelect = () => { selects += 1; };
+  await Promise.all([syncSaved(), syncSaved()]);
+  assert.equal(selects, 1, '겹친 동기화가 두 번 돈다');
+  const first = syncSaved();
+  await Promise.resolve();
+  uid = 'b';
+  await Promise.all([first, syncSaved()]);
+  assert.equal(selects, 3, '다른 사용자의 동기화를 함께 기다린다');
+  onSelect = () => { selects += 1; throw new Error('boom'); };
+  await syncSaved();
+  onSelect = () => { selects += 1; };
+  await syncSaved();
+  assert.equal(selects, 5, '실패한 동기화가 남아 있다');
+
   console.log('savedFacilities tests passed');
 }
 

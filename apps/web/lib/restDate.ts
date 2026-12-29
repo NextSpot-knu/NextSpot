@@ -948,24 +948,15 @@ function statusFromIntervals(opens: Interval[], breaks: Interval[], possible: In
 }
 
 function kstParts(at: Date): { weekday: number; minutes: number; year: number; month: number; day: number } {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Seoul",
-    weekday: "short",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(at);
-  const value = (kind: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === kind)?.value ?? "";
-  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(value("weekday"));
+  // 한국은 서머타임이 없어 UTC+9 로 충분하다. Intl 서식기는 만들 때마다 비싼데 장소마다 불린다.
+  if (Number.isNaN(at.getTime())) throw new RangeError("Invalid time value"); // Intl 이 던지던 그대로
+  const kst = new Date(at.getTime() + 9 * 60 * 60 * 1000);
   return {
-    weekday,
-    minutes: Number(value("hour")) * 60 + Number(value("minute")),
-    year: Number(value("year")),
-    month: Number(value("month")),
-    day: Number(value("day")),
+    weekday: kst.getUTCDay(),
+    minutes: kst.getUTCHours() * 60 + kst.getUTCMinutes(),
+    year: kst.getUTCFullYear(),
+    month: kst.getUTCMonth() + 1,
+    day: kst.getUTCDate(),
   };
 }
 

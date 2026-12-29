@@ -127,4 +127,11 @@ assert.equal(
 // 영업시간이 없는 음식점은 여전히 확인이 필요하다(카드는 칩을 그리지 않고 카카오맵 확인으로 보낸다).
 assert.equal(getArrivalOpenStatus({}, twoPmKst), 'needs_confirmation');
 
+// 요일·날짜는 한국 시각(UTC+9)으로 가른다 — 자정·연말 경계. 잘못된 시각은 RangeError.
+assert.equal(closedDayStatus('매주 월요일', new Date('2026-12-28T14:59:59Z')), 'closed'); // 월 23:59
+assert.equal(closedDayStatus('매주 월요일', new Date('2026-12-28T15:00:00Z')), 'open'); // 화 00:00
+assert.equal(closedDayStatus('매주 금요일', new Date('2026-12-31T14:59:59Z')), 'open'); // 2026-12-31 목 23:59
+assert.equal(closedDayStatus('매주 금요일', new Date('2026-12-31T15:00:00Z')), 'closed'); // 2027-01-01 금 00:00
+assert.throws(() => closedDayStatus('매주 월요일', new Date(NaN)), RangeError);
+
 console.log('restDate tests passed');

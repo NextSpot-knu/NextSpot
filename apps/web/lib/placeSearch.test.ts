@@ -55,3 +55,10 @@ for (const q of ['고깃집', '삼겹살', '황남']) {
 }
 
 console.log('placeSearch camelCase tests passed');
+
+// 같은 장소 객체의 검색 글은 한 번만 만든다.
+let reads = 0;
+const counted = { get name() { reads += 1; return '첨성대'; } };
+assert.equal(facilityMatchesSearch(counted, '첨성'), true);
+assert.equal(facilityMatchesSearch(counted, '성대'), true);
+assert.equal(reads, 1, '글자마다 검색 글을 새로 만든다');

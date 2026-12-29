@@ -15,7 +15,12 @@ const PLACE_SEARCH_ALIASES: Record<string, string[]> = {
 
 const EXACT_TOKEN_ALIASES = new Set(['고기', '구이']);
 
+// 글자마다 장소 전부에 불린다. 장소 객체는 만든 뒤 고치지 않고 새로 받는다.
+const searchTexts = new WeakMap<SearchablePlace, string>();
+
 function facilitySearchText(place: SearchablePlace): string {
+  const cached = searchTexts.get(place);
+  if (cached !== undefined) return cached;
   const features = place.features ?? {};
   const facts = [
     place.name,
@@ -37,12 +42,14 @@ function facilitySearchText(place: SearchablePlace): string {
     features.overview,
     features.description,
   ];
-  return facts
+  const text = facts
     .flatMap((value) => Array.isArray(value) ? value : [value])
     .filter((value): value is string => typeof value === 'string')
     .join(' ')
     .toLowerCase()
     .replace(/\s+/g, '');
+  searchTexts.set(place, text);
+  return text;
 }
 
 /** 상호·주소와 저장된 실제 메뉴/업종/소개만 검색한다. 동의어는 매칭용이며 메뉴로 저장하지 않는다. */

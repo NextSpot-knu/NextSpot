@@ -86,26 +86,45 @@ export function mergeSaved(
 // ── 동기화: 로컬 ↔ 원격 병합 ────────────────────────────────────────
 // 앱 로드/저장 페이지 진입 시 호출. 원격을 로컬로 합쳐(원격 우선) 기기 변경 복원을 처리하고,
 // 로컬에만 있던 항목(오프라인 저장분)은 원격으로 올린다. 세션 없으면 로컬 그대로 반환.
+// 여러 화면이 동시에 부른다 — 같은 사용자의 동기화가 진행 중이면 그것을 함께 기다린다.
+let syncing: { uid: string; done: Promise<void> } | null = null;
+
 export async function syncSaved(): Promise<SavedRecord[]> {
+  try {
+    const uid = await currentUserId();
+    if (uid) {
+      if (syncing?.uid !== uid) {
+        const done = syncForUser(uid).finally(() => {
+          if (syncing?.done === done) syncing = null;
+        });
+        syncing = { uid, done };
+      }
+      await syncing.done;
+    }
+  } catch {
+    /* 로컬 유지(무중단) */
+  }
+  // 기다리는 동안 저장·삭제한 것까지 담기게 지금 로컬을 돌려준다.
+  return loadSavedLocal();
+}
+
+async function syncForUser(uid: string): Promise<void> {
   const local = loadSavedLocal();
   const pendingBefore = loadPendingDeletes();
-  let uid: string | null;
   let remote: SavedRecord[] = [];
   try {
-    uid = await currentUserId();
-    if (!uid) return loadSavedLocal();
     const { data, error } = await createPublicClient()
       .from("saved_facilities")
       .select("data")
       .eq("user_id", uid);
-    if (error) return loadSavedLocal(); // 조회 실패 → 로컬 유지(무중단)
+    if (error) return; // 조회 실패 → 로컬 유지(무중단)
     remote = (data ?? [])
       .map((r) => (r as { data: SavedRecord }).data)
       .filter((b): b is SavedRecord => !!b && typeof b.id === "string");
     // 왕복 사이에 계정이 바뀌었으면 앞 사용자의 목록을 쓰지 않는다.
-    if ((await currentUserId()) !== uid) return loadSavedLocal();
+    if ((await currentUserId()) !== uid) return;
   } catch {
-    return loadSavedLocal();
+    return;
   }
 
   // 로컬을 **여기서 다시 읽는다.** 위의 local 은 세션 조회와 원격 select 두 번의 왕복 이전에
@@ -134,7 +153,7 @@ export async function syncSaved(): Promise<SavedRecord[]> {
   const localOnly = loadSavedLocal().filter((b) => !skip.has(b.id));
   if (localOnly.length) {
     try {
-      if ((await currentUserId()) !== uid) return loadSavedLocal();
+      if ((await currentUserId()) !== uid) return;
       await createPublicClient()
         .from("saved_facilities")
         .upsert(
@@ -145,7 +164,6 @@ export async function syncSaved(): Promise<SavedRecord[]> {
       /* 업로드 실패 — 다음 동기화에서 재시도 */
     }
   }
-  return loadSavedLocal();
 }
 
 // ── 개별 변경(로컬 즉시 + 원격 반영) ────────────────────────────────
