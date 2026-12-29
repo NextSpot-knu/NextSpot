@@ -20,6 +20,10 @@ assert.equal(isIndoorEligible({ type: 'culture', features: { indoor_verified: tr
 assert.equal(matchesTravelContext({ ...base, features: { accessible: true } }, context({ requiredAttributes: ['accessible'] }), origin, distance), false);
 assert.equal(matchesTravelContext({ ...base, features: { accessible_verified: true } }, context({ requiredAttributes: ['accessible'] }), origin, distance), true);
 assert.equal(matchesTravelContext({ ...base, barrierFree: true }, context({ requiredAttributes: ['accessible'] }), origin, distance), true);
+// API 를 거친 시설은 키가 camelCase 다 — 사람이 확인한 값을 두 표기 모두 읽는다.
+assert.equal(isIndoorEligible({ type: 'restaurant', features: { indoorVerified: false } }), false);
+assert.equal(isIndoorEligible({ type: 'culture', features: { indoorVerified: true } }), true);
+assert.equal(matchesTravelContext({ ...base, features: { accessibleVerified: true } }, context({ requiredAttributes: ['accessible'] }), origin, distance), true);
 
 // 비 오는 날 '실내만' — 실내 분류(cat3)의 문화시설은 실내다(서버 INDOOR_CULTURE_CAT3 와 같은 목록). 야외일 수 있는 분류는 아니다.
 assert.equal(isIndoorEligible({ type: 'culture', features: { cat3: 'A02060100' } }), true, '박물관');

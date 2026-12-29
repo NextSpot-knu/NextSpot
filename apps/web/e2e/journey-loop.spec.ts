@@ -310,3 +310,22 @@ test('rate-limited condition parse is sent once and leads to manual condition ch
   await expect(page.getByRole('button', { name: '이 조건으로 재추천' }).first()).toBeEnabled();
   expect(parseCalls).toBe(1);
 });
+
+test('finishing the visit rating removes the on-the-way card and keeps the thank-you card', async ({ page }) => {
+  await page.addInitScript(() => {
+    const trip = { version: 1, facilityId: 'fixture-cafe', name: 'Fixture Cafe', type: 'cafe',
+      lat: 35.838, lng: 129.209, acceptedAt: Date.now() - 31 * 60_000, status: 'navigating', navigationMode: 'walk' };
+    localStorage.setItem('nextspot_active_trip', JSON.stringify(trip));
+    localStorage.setItem('nextspot_pending_visit', JSON.stringify(trip));
+  });
+  await page.route('**/api/v1/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.goto('/main');
+  const onTheWay = page.getByRole('button', { name: '상황 변경' });
+  await expect(onTheWay).toBeVisible();
+  await page.getByRole('button', { name: '네, 다녀왔어요' }).click();
+  await page.getByRole('button', { name: /한산/ }).click();
+  await page.getByRole('button', { name: /좋았어요/ }).click();
+  await expect(page.getByTestId('visit-completed')).toBeVisible();
+  await expect(onTheWay).toHaveCount(0);
+  await expect(page.getByTestId('visit-completed')).toBeVisible();
+});

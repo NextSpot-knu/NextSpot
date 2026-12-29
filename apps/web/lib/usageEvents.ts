@@ -3,7 +3,7 @@
 //
 // 운영 주소에서만 보낸다: 로컬·Vercel 미리보기·자동화(navigator.webdriver — Playwright e2e·우리 점검 스크립트)·
 // 추적 거부(Do Not Track)는 세지 않는다. 기록은 화면 흐름을 막지 않는다 — 모았다가 한 번에 보내고, 실패하면
-// 조용히 버리며 그 탭에서는 더 보내지 않는다(표가 아직 없거나 권한이 없을 때 매 동작마다 실패하지 않게).
+// 조용히 버린다. 일시 오류가 아니면 그 탭에서는 더 보내지 않는다(표가 아직 없거나 권한이 없을 때 매 동작마다 실패하지 않게).
 import { createPublicClient } from '@/lib/supabase';
 import { getActiveRegion, isPublicRegion } from '@/lib/regionRuntime';
 
@@ -70,10 +70,11 @@ async function flush(): Promise<void> {
   const rows = queue.splice(0, MAX_BATCH);
   if (rows.length === 0) return;
   try {
-    const { error } = await createPublicClient().from('usage_events').insert(rows);
-    if (error) stopped = true;
+    const { error, status } = await createPublicClient().from('usage_events').insert(rows);
+    // 끊김(0)·만료 토큰(401)·시간 초과(408)·호출 제한(429)·서버 장애(5xx)는 이 묶음만 버린다 — 시각을 서버가 찍고 중복을 못 거르므로 다시 보내지 않는다.
+    if (error && !([0, 401, 408, 429].includes(status) || status >= 500)) stopped = true;
   } catch {
-    stopped = true;
+    // 응답 없이 던진 것은 끊김(0)과 같다 — 이 묶음만 버린다.
   }
 }
 

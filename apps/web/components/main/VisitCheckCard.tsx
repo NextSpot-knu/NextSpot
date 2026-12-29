@@ -123,6 +123,7 @@ export function VisitCheckCard({ showToast }: { showToast?: (msg: string) => voi
   const finishRating = (nextRating: OutcomeRating) => {
     haptic('confirm');
     completeVisit({ facilityId: due.facilityId, name: due.name, type: due.type, rating: nextRating });
+    window.dispatchEvent(new Event('nextspot:trip-navigating')); // 끝난 여정 카드를 내린다(dismiss 와 같은 이유)
     // 혼잡 제보가 꺼진 지역에서는 체감 혼잡을 싣지 않는다(단계를 건너뛰어 값도 없지만, 남은 state 를 믿지 않는다).
     const answer = asksCrowd ? observedCongestion : null;
     awaitingAnswerFor.current = answer && due.recommendationId ? due.recommendationId : null;
