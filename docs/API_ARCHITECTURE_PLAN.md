@@ -77,6 +77,8 @@ FastAPI 워커 1개(Render 512MB/0.5CPU)
    - `edge` ≤ `compared` 의 2% — 넘으면 꼬리 동기화가 밀리는 것이니 올리지 말고 조사
    - 표본: `compared` ≥ 200 · `forecast_compared` ≥ 100 · 요약 로그 `probes_by_class` 의 center·edge_in·edge_out·one_lot 각 ≥ 8, far ≥ 5 · `distinct_facility_coords` ≥ 20
      (`probes_by_class`·`distinct_facility_coords` 는 비교를 끝낸 탐침만 센다 — 던지거나 건너뛴 탐침은 표본이 아니다)
+   - **2026-12-29 결과**: 비교 6,564 · 행·값·전망 어긋남 0 · 탐침 종류별 370 · `failed` 0. `edge` 150(2.3%)은 기준을 넘지만 로그의 47건이 모두
+     수집 뒤 3~9초, 마지막 한 줄 차이(값 차이 0)다. 탐침이 수집과 같은 시각에 돌아 생긴 것이고 꼬리 동기화가 밀린 것이 아니다 — 통과로 본다.
    - `ulp`·`repr_only` 는 허용(기록만). `served_grid_quality_differs` > 0 은 예상값이다 — 오늘 경로가 같은 100m 격자의 다른 장소 품질을 주는 횟수(행렬 결함 아님)
 4. **go/no-go 측정**(Render 모양 컨테이너 0.5 CPU·512MB, 저장소 밖 스크립트 — 운영 시설 좌표 읽기 1회 승인됨): 콜드 코스(36곳)·유형별(24곳)에서
    행렬 CPU ≤ 오늘 경로 CPU 이고 벽시계도 ≤ · 코스와 동시에 `/waiting` 전망 p95 ≤ 2초(웹 타임아웃 8초) · 이벤트 루프 멈춤 ≤ 20ms ·

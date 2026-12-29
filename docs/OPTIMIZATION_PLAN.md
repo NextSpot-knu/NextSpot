@@ -62,7 +62,7 @@ NextSpot 코드를 전반적으로 최적화하는 작업의 **진행 상태 정
 | 다. 통신·공용(5·10·11·12·16, 9 일부) | `httpCore`·`apiClient`·`publicSettings`·`lib/platform`·`useFacilities`·`ToolChips` · 웹 짝 | 진행 중 |
 | 라. 대기·대안·카드·코스(6·7·8, 9·10·13 일부) | `features/{waiting,explore,course,recommendation-card}` · 웹 짝 | 진행 중 |
 | 마. 지도·홈(17~20, 가·나) | `features/map` · `HomeScreen` · 위치 · 웹 `main/page.tsx` | 진행 중 |
-| 바. 글꼴(21·22) | `app/_layout.tsx` · `app.json` · `assets/fonts` | 진행 중 |
+| 바. 글꼴(21·22) | `app/_layout.tsx` · `lib/theme/fontFiles*` · `app.json` · `assets/fonts` | 코드 끝 — 15.2MB → 3.8MB, 안드로이드는 앱 안에 심음. **새 빌드부터 적용된다**(옛 개발 빌드는 기기 글꼴로 보인다). 에뮬레이터 확인 남음 |
 
 ## 정해진 것
 
