@@ -261,7 +261,8 @@ export function useWaitingBoard(): WaitingBoard {
   // 자가 회복: 익명 세션이 나중에 생기면 실패 화면을 스스로 다시 채운다.
   useEffect(() => {
     const { data } = createPublicClient().auth.onAuthStateChange((event, session) => {
-      if (event !== 'SIGNED_IN' || !session || !failedRef.current) return;
+      // 끊겼던 세션을 되찾으면 SIGNED_IN 대신 TOKEN_REFRESHED 가 온다.
+      if ((event !== 'SIGNED_IN' && event !== 'TOKEN_REFRESHED') || !session || !failedRef.current) return;
       retriedRef.current = false;
       later(() => void fetchBoardRef.current(), 0);
     });

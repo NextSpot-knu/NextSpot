@@ -5,7 +5,7 @@ import { reconcileUserData } from "@/lib/userData";
 import { syncSaved } from "@/lib/savedFacilities";
 import { flushRecommendationOutcomes } from "@/lib/recommendationOutcomes";
 import { ensureAnonymousSession } from "@/lib/anonymousSession";
-import { mergeCapturedGuestData } from "@/lib/auth";
+import { discardCapturedGuestData, mergeCapturedGuestData } from "@/lib/auth";
 import { createPublicClient } from "@/lib/supabase";
 
 /**
@@ -75,6 +75,8 @@ export default function SessionBootstrap() {
       const session = await ensureAnonymousSession();
       if (cancelled) return;
       if (!session) armHeal();
+      // 저장된 세션을 되찾은 경우에는 SIGNED_IN 이 오지 않는다 — 여기서 맞춘다.
+      else await syncForSession(session);
     };
     const ensureThenSync = async () => {
       const session = await ensureAnonymousSession();
@@ -97,6 +99,9 @@ export default function SessionBootstrap() {
     // 같은 SPA 실행 중 이메일 계정 전환·로그아웃이 일어나도 최신 uid로 즉시 재동기화한다.
     const { data: authSubscription } = createPublicClient().auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') {
+        discardCapturedGuestData();
+        // 앞 세션의 확인 실패로 걸린 대기 시간이 새 게스트 세션을 늦추지 않게 한다.
+        ensureAnonymousSession.resetBackoff();
         setTimeout(() => { void ensureThenSync(); }, 0);
       } else if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
         setTimeout(() => { void syncForSession(session); }, 0);

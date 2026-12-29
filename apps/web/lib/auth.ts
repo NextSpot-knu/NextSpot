@@ -293,7 +293,7 @@ export async function signUpWithEmail(
       error: userError,
     } = await supabase.auth.getUser();
     // 확인 실패를 '세션 없음'으로 읽고 새로 가입하면 uid 가 바뀌어 게스트의 저장·취향이 이어지지 않는다.
-    if (userError && !isAuthSessionMissingError(userError)) {
+    if (userError && !isAuthSessionMissingError(userError) && userError.code !== "user_not_found") {
       return { error: userError.message, reason: classifySignUpError(userError), needsConfirmation: false };
     }
 

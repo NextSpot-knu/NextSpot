@@ -69,7 +69,7 @@ export function readCaptured(store: KeyValueStore | null, now: number): Captured
 }
 
 export function createGuestMerge(deps: GuestMergeDeps) {
-  let inflight: Promise<boolean> | null = null;
+  let inflight: { token: string; done: Promise<boolean> } | null = null;
 
   function discard(): void {
     try {
@@ -79,7 +79,12 @@ export function createGuestMerge(deps: GuestMergeDeps) {
     }
   }
 
-  /** 로그인(계정 전환) 직전에 부른다 — 지금이 익명 세션이면 그 토큰·uid·시각을 잡아 둔다. */
+  /** 합치는 사이 새로 잡힌 다른 게스트의 것은 지우지 않는다. */
+  function discardIf(token: string): void {
+    if (readCaptured(deps.store(), deps.now())?.token === token) discard();
+  }
+
+  /** 로그인(계정 전환) 직전에 부른다 — 지금이 익명 세션이면 그 토큰·uid·시각을 잡아 둔다. 회원이면 남아 있던 것을 버린다. */
   async function capture(): Promise<void> {
     const session = await deps.getSession().catch(() => null);
     if (session?.user?.is_anonymous && session.access_token && session.user.id) {
@@ -89,12 +94,12 @@ export function createGuestMerge(deps: GuestMergeDeps) {
       } catch {
         /* 저장 실패 — 합치기를 못 할 뿐 로그인은 막지 않는다 */
       }
+    } else if (session?.user && !session.user.is_anonymous) {
+      discard();
     }
   }
 
-  async function run(): Promise<boolean> {
-    const captured = readCaptured(deps.store(), deps.now());
-    if (!captured) return true;
+  async function run(captured: CapturedGuest): Promise<boolean> {
     let session: SessionLike | null;
     try {
       session = await deps.getSession();
@@ -107,17 +112,17 @@ export function createGuestMerge(deps: GuestMergeDeps) {
       const uid = session?.user?.id;
       if (uid && captured.uid !== uid) {
         await deps.merge(captured.token);
-        discard();
+        discardIf(captured.token);
         return true;
       }
       // linkIdentity 승격은 uid 가 그대로다. 아직 익명이면 교환 완료 이벤트에서 다시 판정하도록 남긴다.
       if (captured.uid === uid && session?.user?.is_anonymous) return false;
-      discard();
+      discardIf(captured.token);
       return true;
     } catch (err) {
       if (!deps.shouldRetry(err)) {
         deps.warn?.('[auth] 게스트 데이터 병합 불가 — 캡처 폐기:', err);
-        discard();
+        discardIf(captured.token);
         return true;
       }
       deps.warn?.('[auth] 게스트 데이터 병합 재시도 예정:', err);
@@ -128,15 +133,19 @@ export function createGuestMerge(deps: GuestMergeDeps) {
   /**
    * 잡아 둔 게스트 데이터를 지금 계정으로 합친다. true = 할 일이 끝났다(합쳤거나 필요 없거나 영구 실패로 버렸다),
    * false = 다음 인증 이벤트에서 다시 해야 한다(아직 익명이거나 일시 실패).
-   * 동시에 여러 번 불려도(인증 이벤트 연속 · 콜백 라우트와 SessionBootstrap) 서버 호출은 한 번 — 같은 약속을 돌려준다.
+   * 동시에 여러 번 불려도(인증 이벤트 연속 · 콜백 라우트와 SessionBootstrap) 서버 호출은 한 번 — 같은 게스트면 같은 약속을 돌려준다.
    */
   function mergeCaptured(): Promise<boolean> {
-    if (!inflight) {
-      inflight = run().finally(() => {
-        inflight = null;
-      });
-    }
-    return inflight;
+    const captured = readCaptured(deps.store(), deps.now());
+    if (!captured) return Promise.resolve(true);
+    if (inflight?.token === captured.token) return inflight.done;
+    const entry = { token: captured.token, done: run(captured) };
+    inflight = entry;
+    const clear = () => {
+      if (inflight === entry) inflight = null;
+    };
+    entry.done.then(clear, clear);
+    return entry.done;
   }
 
   return { capture, mergeCaptured, discard };

@@ -83,6 +83,23 @@ async function run() {
   await removeBookmark('x');
   assert.deepEqual(pending(), []);
 
+  // 목록을 받는 사이 지운 장소는 원격 삭제까지 끝났어도 옛 응답으로 되살아나지 않는다.
+  uid = 'a';
+  remote.add('x');
+  remote.add('y');
+  store.set(KEY, JSON.stringify([b('x'), b('y')]));
+  let removing: Promise<void> | null = null;
+  const select = client.from;
+  client.from = () => {
+    const table = (select as () => { select: () => { eq: () => Promise<unknown> } })();
+    return { ...table, select: () => ({ eq: async () => { const rows = await table.select().eq(); removing = removeBookmark('x'); await removing; return rows; } }) };
+  };
+  assert.deepEqual((await syncSaved()).map((x) => x.id), ['y']);
+  assert.deepEqual([...remote], ['y']);
+  client.from = select;
+  remote.clear();
+  store.clear();
+
   // 동기화 왕복 사이에 계정이 바뀌면 앞 사용자의 목록을 쓰지 않는다.
   uid = 'a';
   remote.add('x');

@@ -155,6 +155,35 @@ async function main() {
     assert.notEqual(h.gm.mergeCaptured(), a, '끝난 뒤에는 새로 돈다');
   }
 
+  // 합치는 사이 다른 게스트가 새로 잡혔으면 그것은 지우지 않고 따로 합친다
+  {
+    const h = harness({ session: guest });
+    await h.gm.capture();
+    h.setSession(member);
+    h.hold();
+    const first = h.gm.mergeCaptured();
+    await new Promise((r) => setTimeout(r, 0));
+    h.setSession({ ...guest, access_token: 'guest-2', user: { id: 'guest-2', is_anonymous: true } });
+    await h.gm.capture();
+    h.setSession(member);
+    const second = h.gm.mergeCaptured();
+    assert.notEqual(first, second);
+    await new Promise((r) => setTimeout(r, 0));
+    h.release();
+    assert.deepEqual(await Promise.all([first, second]), [true, true]);
+    assert.deepEqual(h.merges, ['guest-token', 'guest-2']);
+  }
+
+  // 회원 세션에서 다시 로그인하면 남아 있던 게스트 것은 버린다
+  {
+    const h = harness({ session: guest });
+    await h.gm.capture();
+    h.setSession(member);
+    await h.gm.capture();
+    assert.equal(await h.gm.mergeCaptured(), true);
+    assert.deepEqual(h.merges, []);
+  }
+
   // 깨진 값·옛 모양(at 없음)은 지운다
   {
     const s = memoryStore();

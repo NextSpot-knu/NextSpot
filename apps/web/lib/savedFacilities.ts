@@ -113,8 +113,10 @@ export async function syncSaved(): Promise<SavedRecord[]> {
   const fresh = loadSavedLocal();
   // 지우려다 실패했던 항목은 원격에 남아 있어도 목록에서 뺀다(되살아남 방지).
   const pending = loadPendingDeletes();
-  const merged = mergeSaved(fresh, remote, pending);
-  writeLocal(merged);
+  // 그 사이 지운 것은 원격 삭제까지 끝나 보류 목록에 없을 수 있다 — 지우기 전에 받은 원격 행으로 되살리지 않는다.
+  const freshIds = new Set(fresh.map((b) => b.id));
+  const removed = local.map((b) => b.id).filter((id) => !freshIds.has(id));
+  writeLocal(mergeSaved(fresh, remote, [...pending, ...removed]));
 
   // 그리고 원격 삭제를 다시 시도한다. 성공한 것만 보류 목록에서 지운다.
   if (pending.length) {
@@ -126,13 +128,12 @@ export async function syncSaved(): Promise<SavedRecord[]> {
     writePendingDeletes(loadPendingDeletes().filter((id) => !deleted.has(id)));
   }
 
-  // 로컬에만 있던 항목(오프라인 저장분)을 원격으로 업로드. 판단 근거는 위와 같은 fresh 다 —
-  // 낡은 스냅샷을 쓰면 동기화 중에 저장한 항목이 업로드 대상에서 빠진다.
-  const remoteIds = new Set(remote.map((b) => b.id));
-  const deleting = new Set(pending);
-  const localOnly = fresh.filter((b) => !remoteIds.has(b.id) && !deleting.has(b.id));
+  // 로컬에만 있던 항목(오프라인 저장분)을 원격으로 업로드. 삭제 왕복 사이에 지운 장소를 다시 올리지 않게 지금 로컬에서 고른다.
+  const skip = new Set([...remote.map((b) => b.id), ...loadPendingDeletes()]);
+  const localOnly = loadSavedLocal().filter((b) => !skip.has(b.id));
   if (localOnly.length) {
     try {
+      if ((await currentUserId()) !== uid) return loadSavedLocal();
       await createPublicClient()
         .from("saved_facilities")
         .upsert(
@@ -143,7 +144,7 @@ export async function syncSaved(): Promise<SavedRecord[]> {
       /* 업로드 실패 — 다음 동기화에서 재시도 */
     }
   }
-  return merged;
+  return loadSavedLocal();
 }
 
 // ── 개별 변경(로컬 즉시 + 원격 반영) ────────────────────────────────

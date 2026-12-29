@@ -72,6 +72,8 @@ export default function SessionBootstrap(): null {
       if (event === 'SIGNED_OUT') {
         // 앱은 합치기 토큰을 1시간 영속한다(웹은 탭 수명) — 로그아웃 뒤 새 게스트 세션에 이전 게스트 데이터가 합쳐지지 않게 버린다.
         discardCapturedGuestData();
+        // 앞 세션의 확인 실패로 걸린 대기 시간이 새 게스트 세션을 늦추지 않게 한다.
+        ensureAnonymousSession.resetBackoff();
         setTimeout(() => { void ensureThenSync(); }, 0);
       } else if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
         setTimeout(() => { void syncForSession(session); }, 0);
