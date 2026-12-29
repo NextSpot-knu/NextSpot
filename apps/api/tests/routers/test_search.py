@@ -498,6 +498,19 @@ def test_ingest_request_table_missing_returns_503_not_500(client):
     assert "마이그레이션" in res.json()["detail"]
 
 
+@pytest.mark.parametrize("message", [
+    'column admin_ingest_requests.requested_by does not exist',
+    "Could not find the 'requested_by' column of 'admin_ingest_requests' in the schema cache",
+    'function public.touch_ingest_request() does not exist',
+])
+def test_ingest_request_missing_column_or_function_is_not_a_missing_table(client, message):
+    """컬럼·함수 부재는 테이블 마이그레이션 안내(503)로 돌리지 않는다 — 조치가 다르다."""
+    with patch("app.routers.search.supabase_admin", new=RaisingFakeSupabase(Exception(message))):
+        res = client.post("/api/v1/search/ingest-request", json={"contentid": "c1", "name": "x"})
+    assert res.status_code == 500
+    assert "마이그레이션" not in res.json()["detail"]
+
+
 def test_ingest_request_invalid_body_422(client):
     res = client.post("/api/v1/search/ingest-request", json={"name": "이름만"})
     assert res.status_code == 422

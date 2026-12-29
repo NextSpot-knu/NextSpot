@@ -33,6 +33,7 @@ from app.core.rate_limit import rate_limit_or_429 as _rate_limit_or_429
 from app.core.region import PUBLIC_REGION, apply_region, is_missing_region_column, run_region_scoped
 from app.core.supabase import supabase_admin
 from app.services import kakao_place_search_service, llm_client, reference_snapshot, search_rewrite_service
+from app.services.crowd.store import is_missing_table
 from app.services.tourapi import client as tourapi
 from app.services.tourapi.transform import (
     extract_detail_common,
@@ -78,17 +79,9 @@ _rewrite_hits: dict[str, list[float]] = {}
 
 # --- admin_ingest_requests 테이블 부재(마이그레이션 미적용) 안내 폴백 ---------------------------
 
-_TABLE_MISSING_SIGNALS = ("does not exist", "PGRST205", "42P01", "schema cache", "could not find the table")
-
-
-def _is_missing_table_error(e: Exception) -> bool:
-    text = str(e).lower()
-    return any(sig.lower() in text for sig in _TABLE_MISSING_SIGNALS)
-
-
 def _ingest_table_error(e: Exception, action: str) -> HTTPException:
     """admin_ingest_requests DB 오류 → 500 대신 원인 구분된 안내 에러(테이블 부재는 503)."""
-    if _is_missing_table_error(e):
+    if is_missing_table(e, "admin_ingest_requests"):
         logger.warning("ingest_requests_table_missing", action=action, error=str(e))
         return HTTPException(
             status_code=503,

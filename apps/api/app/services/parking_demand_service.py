@@ -2,7 +2,8 @@
 
 주차 점유율은 특정 카페·식당 내부 혼잡이 아니다. 후보 반경 2km의 공영 주차 수요를
 거리·주차면수로 가중해 ``parking_live`` 지역 신호만 만든다. 시설 위치는 하루, 실시간
-가용면은 5분 캐시한다. 키가 필요 없는 경주시 ITS를 우선하고 전국 API를 보조로 사용한다.
+가용면은 5분 캐시하고 15분이 지난 값은 지금 값으로 쓰지 않는다. 키가 필요 없는 경주시 ITS를
+우선하고 전국 API를 보조로 사용한다.
 """
 
 from __future__ import annotations
@@ -31,12 +32,16 @@ _FACILITY_ENDPOINT = "PrkSttusInfo"
 _REALTIME_ENDPOINT = "PrkRealtimeInfo"
 _FACILITY_TTL = 24 * 60 * 60.0
 _REALTIME_TTL = 5 * 60.0
+# 이보다 오래된 실시간 값은 없는 것으로 친다. 10분 수집이 이 캐시도 채우고, 한 번 걸러도 3분 뒤 보충 수집이 있어
+# 평소에는 넘지 않는다(주차 이력의 SERVABLE_MAX_SYNC_AGE_S 와 같은 15분).
+_REALTIME_MAX_AGE = 15 * 60.0
 _FAIL_TTL = 10 * 60.0
 _RADIUS_M = 2_000.0
 _PAGE_SIZE = 1_000
 _MAX_PAGES = 20
 _REQUEST_TIMEOUT_SECONDS = 20.0
 _CITY_REQUEST_TIMEOUT_SECONDS = 8.0
+_LOTS_WAIT_SECONDS = 5.0  # 웹·앱의 주차장 요청 제한(6초) 안에 위치만이라도 답한다
 _MAX_ATTEMPTS = 2
 _GYEONGJU_ITS_INTERMEDIATE_CA = (
     Path(__file__).resolve().parent.parent / "certs" / "sectigo_rsa_organization_validation_secure_server_ca.crt"
@@ -305,10 +310,13 @@ async def fetch_current_gyeongju_parking_snapshot() -> dict[str, Any]:
     """경주시 ITS를 즉시 조회해 저장 가능한 원시 주차 관측치를 반환한다.
 
     추천 요청용 stale-while-revalidate 캐시와 달리 정기 수집기는 호출 시점의 실제 응답을
-    기록해야 하므로 캐시를 읽지 않는다. ITS가 제공하지 않는 값이나 미래 혼잡도는 만들지 않는다.
+    기록해야 하므로 캐시를 읽지 않는다(받은 값은 그 캐시에도 넣는다). ITS가 제공하지 않는 값이나
+    미래 혼잡도는 만들지 않는다.
     ``observed_at``은 공급자 응답에 관측 시각이 없어 조회 완료 서버 시각으로 기록한다.
     """
+    started = time.monotonic()
     facilities, realtime = await _fetch_gyeongju_its()
+    _store_city_sources(started, facilities, realtime)
     lots: list[dict[str, Any]] = []
     for facility in facilities:
         live = realtime.get(facility["id"])
@@ -374,9 +382,6 @@ async def _fetch_pages(endpoint: str) -> list[dict[str, Any]]:
 def _start_refresh(name: str, loader: Any) -> None:
     """외부 API 갱신을 요청 응답과 분리한다. 같은 종류의 갱신은 한 번만 실행한다."""
     global _facility_status, _realtime_status
-    existing = _refresh_tasks.get(name)
-    if existing is not None and not existing.done():
-        return
     checking = {"state": "checking", "checked_at": None, "error_code": None, "source": None}
     # stale cache가 있으면 그 값의 실제 출처/관측 시각도 함께 유효하다. 갱신을 시작한다는
     # 이유로 메타데이터를 None으로 덮으면 응답 숫자와 근거가 잠시 분리되므로, 콜드 캐시일
@@ -385,6 +390,9 @@ def _start_refresh(name: str, loader: Any) -> None:
         _facility_status = dict(checking)
     if name in {"sources", "realtime"} and _realtime_cache is None:
         _realtime_status = dict(checking)
+    existing = _refresh_tasks.get(name)
+    if existing is not None and not existing.done():
+        return
     task = asyncio.create_task(loader(), name=f"parking-{name}-refresh")
     _refresh_tasks[name] = task
 
@@ -402,7 +410,10 @@ def _start_refresh(name: str, loader: Any) -> None:
 
 def _sources_stale_while_revalidate() -> tuple[list[dict[str, Any]], dict[str, dict[str, int]]]:
     """현재 캐시를 즉시 반환하고, 누락/만료 데이터는 백그라운드에서 갱신한다."""
+    global _realtime_cache
     now = time.monotonic()
+    if _realtime_cache is not None and now - _realtime_cache[0] >= _REALTIME_MAX_AGE:
+        _realtime_cache = None  # 콜드 캐시와 같은 길로 보낸다
     facilities = _facility_cache[2] if _facility_cache else []
     realtime = _realtime_cache[2] if _realtime_cache else {}
     facility_stale = _facility_cache is None or now - _facility_cache[0] >= _facility_cache[1]
@@ -412,8 +423,41 @@ def _sources_stale_while_revalidate() -> tuple[list[dict[str, Any]], dict[str, d
     return facilities, realtime
 
 
-async def _facilities_cached() -> list[dict[str, Any]]:
+def _keep_cached(cache: tuple[float, float, Any] | None, started: float, status: dict[str, Any]) -> bool:
+    """갱신과 수집이 엇갈려 끝날 때 이미 든 값을 남길지 — 더 늦게 시작한 조회의 값이면 남기고,
+    이번 조회가 실패했으면 아직 유효한 값도 남긴다."""
+    if cache is None:
+        return False
+    at, ttl, _ = cache
+    return at > started or (status["state"] == "unavailable" and time.monotonic() - at < ttl)
+
+
+def _store_facilities(started: float, ttl: float, facilities: list[dict[str, Any]], status: dict[str, Any]) -> None:
     global _facility_cache, _facility_status
+    if not _keep_cached(_facility_cache, started, status):
+        _facility_cache = (started, ttl, facilities)
+        _facility_status = status
+
+
+def _store_realtime(started: float, ttl: float, realtime: dict[str, dict[str, int]], status: dict[str, Any]) -> None:
+    global _realtime_cache, _realtime_status
+    if not _keep_cached(_realtime_cache, started, status):
+        _realtime_cache = (started, ttl, realtime)
+        _realtime_status = status
+
+
+def _store_city_sources(
+    started: float, facilities: list[dict[str, Any]], realtime: dict[str, dict[str, int]]
+) -> None:
+    """경주시 ITS 조회 성공을 캐시와 상태에 넣는다 — 요청이 띄운 갱신과 10분 수집이 함께 쓴다."""
+    status = {"state": "available", "checked_at": _checked_at(), "error_code": None, "source": "gyeongju_its"}
+    _store_facilities(started, _FACILITY_TTL, facilities, status)
+    _store_realtime(started, _REALTIME_TTL, realtime, {
+        **status, "state": "available" if realtime else "no_realtime_data"
+    })
+
+
+async def _facilities_cached() -> list[dict[str, Any]]:
     now = time.monotonic()
     if _facility_cache and now - _facility_cache[0] < _facility_cache[1]:
         return _facility_cache[2]
@@ -423,30 +467,27 @@ async def _facilities_cached() -> list[dict[str, Any]]:
             return _facility_cache[2]
         try:
             facilities = normalize_facilities(await _fetch_pages(_FACILITY_ENDPOINT))
-            _facility_cache = (now, _FACILITY_TTL, facilities)
-            _facility_status = {
+            _store_facilities(now, _FACILITY_TTL, facilities, {
                 "state": "available" if facilities else "no_gyeongju_data",
                 "checked_at": _checked_at(),
                 "error_code": None,
                 "source": "national_parking_api",
-            }
+            })
             logger.info("parking_facilities_loaded", gyeongju_count=len(facilities))
         except Exception as exc:
             facilities = []
-            _facility_cache = (now, _FAIL_TTL, facilities)
             error_code = exc.code if isinstance(exc, ParkingUpstreamError) else "unexpected_error"
-            _facility_status = {
+            _store_facilities(now, _FAIL_TTL, facilities, {
                 "state": "unavailable",
                 "checked_at": _checked_at(),
                 "error_code": error_code,
                 "source": "national_parking_api",
-            }
+            })
             logger.warning("parking_facilities_unavailable", error_code=error_code)
         return facilities
 
 
 async def _realtime_cached() -> dict[str, dict[str, int]]:
-    global _realtime_cache, _realtime_status
     now = time.monotonic()
     if _realtime_cache and now - _realtime_cache[0] < _realtime_cache[1]:
         return _realtime_cache[2]
@@ -456,73 +497,54 @@ async def _realtime_cached() -> dict[str, dict[str, int]]:
             return _realtime_cache[2]
         try:
             realtime = normalize_realtime(await _fetch_pages(_REALTIME_ENDPOINT))
-            _realtime_cache = (now, _REALTIME_TTL, realtime)
-            _realtime_status = {
+            _store_realtime(now, _REALTIME_TTL, realtime, {
                 "state": "available" if realtime else "no_realtime_data",
                 "checked_at": _checked_at(),
                 "error_code": None,
                 "source": "national_parking_api",
-            }
+            })
             logger.info("parking_realtime_loaded", count=len(realtime))
         except Exception as exc:
             realtime = {}
-            _realtime_cache = (now, _FAIL_TTL, realtime)
             error_code = exc.code if isinstance(exc, ParkingUpstreamError) else "unexpected_error"
-            _realtime_status = {
+            _store_realtime(now, _FAIL_TTL, realtime, {
                 "state": "unavailable",
                 "checked_at": _checked_at(),
                 "error_code": error_code,
                 "source": "national_parking_api",
-            }
+            })
             logger.warning("parking_realtime_unavailable", error_code=error_code)
         return realtime
 
 
 async def _refresh_sources() -> None:
     """경주시 ITS를 우선 적재하고 실패한 경우에만 전국 API를 시도한다."""
-    global _facility_cache, _realtime_cache, _facility_status, _realtime_status
     now = time.monotonic()
     try:
         facilities, realtime = await _fetch_gyeongju_its()
-        checked_at = _checked_at()
-        _facility_cache = (now, _FACILITY_TTL, facilities)
-        _realtime_cache = (now, _REALTIME_TTL, realtime)
-        _facility_status = {
-            "state": "available",
-            "checked_at": checked_at,
-            "error_code": None,
-            "source": "gyeongju_its",
-        }
-        _realtime_status = {
-            "state": "available" if realtime else "no_realtime_data",
-            "checked_at": checked_at,
-            "error_code": None,
-            "source": "gyeongju_its",
-        }
+        _store_city_sources(now, facilities, realtime)
         logger.info(
             "gyeongju_its_parking_loaded",
             facility_count=len(facilities),
             realtime_count=len(realtime),
         )
         return
-    except ParkingUpstreamError as exc:
-        logger.warning("gyeongju_its_parking_unavailable", error_code=exc.code)
-        city_error = exc.code
+    except Exception as exc:  # 뜻밖의 오류도 실패 수명을 남겨야 다음 요청들이 저마다 기다리지 않는다
+        city_error = exc.code if isinstance(exc, ParkingUpstreamError) else "unexpected_error"
+        logger.warning("gyeongju_its_parking_unavailable", error_code=city_error)
 
     if _service_key():
         await asyncio.gather(_facilities_cached(), _realtime_cached())
         return
 
-    checked_at = _checked_at()
-    _facility_cache = (now, _FAIL_TTL, [])
-    _realtime_cache = (now, _FAIL_TTL, {})
-    _facility_status = {
+    status = {
         "state": "unavailable",
-        "checked_at": checked_at,
+        "checked_at": _checked_at(),
         "error_code": city_error,
         "source": "gyeongju_its",
     }
-    _realtime_status = dict(_facility_status)
+    _store_facilities(now, _FAIL_TTL, [], status)
+    _store_realtime(now, _FAIL_TTL, {}, dict(status))
 
 
 def _nearby_totals(
@@ -600,12 +622,15 @@ async def get_nearby_parking_lots(
 ) -> dict[str, Any]:
     """공식 공급자가 제공한 주차장 위치와 실제 잔여면을 가까운 순으로 반환한다.
 
-    콜드 캐시에서는 한 번만 공급자를 기다려 첫 주차장 탭이 빈 화면으로 보이지 않게 한다.
+    콜드 캐시(실시간 값이 15분을 넘긴 때 포함)에서는 한 번만 공급자를 기다려 첫 주차장 탭이 빈 화면이나
+    옛 잔여면으로 보이지 않게 한다. 함께 온 요청은 같은 갱신 하나를 기다린다.
     실시간 값이 없는 주차장은 위치만 반환하며 잔여면을 추정하지 않는다.
     """
-    if _facility_cache is None:
-        await _refresh_sources()
     facilities, realtime = _sources_stale_while_revalidate()
+    refresh = _refresh_tasks.get("sources")
+    if refresh is not None and (_facility_cache is None or _realtime_cache is None):
+        await asyncio.wait({refresh}, timeout=_LOTS_WAIT_SECONDS)
+        facilities, realtime = _sources_stale_while_revalidate()
     observed_at = _realtime_status.get("checked_at")
     source = _realtime_status.get("source") or _facility_status.get("source")
     lots: list[dict[str, Any]] = []

@@ -186,6 +186,17 @@ def test_parking_lots_returns_official_positions_and_nullable_live_counts(monkey
     assert body["lots"][0]["source"] == "gyeongju_its"
 
 
+def test_parking_lots_not_ready_yet_is_503_not_an_empty_list(monkeypatch):
+    async def lots(lat, lng, *, radius_m):
+        return {"available": False, "state": state, "source": None, "radius_m": 3000, "observed_at": None, "lots": []}
+
+    monkeypatch.setattr(area_demand, "get_nearby_parking_lots", lots)
+    state = "checking"
+    assert _client().get("/api/v1/area-demand/parking-lots").status_code == 503
+    state = "available"  # 받아 봤더니 근처에 없는 것 — 빈 목록이 맞다
+    assert _client().get("/api/v1/area-demand/parking-lots").status_code == 200
+
+
 def test_public_forecast_uses_the_interactive_lane(monkeypatch):
     """/waiting 화면의 전망은 사람이 기다리는 호출이다 — matrix 모드에서 추천·코스 채점 차선 뒤에 줄 서지 않게 표시한다."""
     from datetime import datetime, timedelta, timezone

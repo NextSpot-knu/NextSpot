@@ -116,6 +116,9 @@ async def parking_lots(
 ) -> ParkingLotsResponse:
     """현재 위치 주변 공식 주차장과 실제 잔여면을 반환한다."""
     result = await get_nearby_parking_lots(lat, lng, radius_m=float(radius_m))
+    if not result["lots"] and result["state"] == "checking":
+        # 기다렸는데도 아직 모르는 것이지 주차장이 없는 것이 아니다 — 화면이 '없음' 대신 다시 시도를 띄우게 한다.
+        raise HTTPException(status_code=503, detail="parking_sources_not_ready")
     return ParkingLotsResponse(**result)
 
 
