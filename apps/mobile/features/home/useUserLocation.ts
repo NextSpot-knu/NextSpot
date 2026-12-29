@@ -22,6 +22,7 @@ import {
   FIRST_LOCATION_WAIT_MS,
   LAST_KNOWN_MAX_AGE_MS,
   LAST_KNOWN_REQUIRED_ACCURACY_M,
+  hasMoved,
   locationSettled,
   shouldRecheckOnForeground,
   shouldRefreshLastKnown,
@@ -59,8 +60,8 @@ export function useUserLocation(): UserLocationState {
   const readingRef = useRef<Promise<ResolvedLocation | null> | null>(null);
   const lastReadAttemptRef = useRef<number | null>(null);
   // AppState 구독은 한 번만 건다 — 지금 상태는 ref 로 본다.
-  const snapshotRef = useRef({ status, notice, readFailed });
-  snapshotRef.current = { status, notice, readFailed };
+  const snapshotRef = useRef({ status, known, notice, readFailed });
+  snapshotRef.current = { status, known, notice, readFailed };
 
   const [ready, setReady] = useState(false);
   const settled = locationSettled({ status, known, notice, readFailed });
@@ -70,6 +71,9 @@ export function useUserLocation(): UserLocationState {
     const timer = setTimeout(() => setReady(true), FIRST_LOCATION_WAIT_MS);
     return () => clearTimeout(timer);
   }, [ready, settled]);
+
+  const locationRef = useRef(location);
+  locationRef.current = location;
 
   const applyPosition = useCallback((coords: Location.LocationObjectCoords): ResolvedLocation => {
     const resolved = resolveUserLocation(coords);
@@ -119,6 +123,8 @@ export function useUserLocation(): UserLocationState {
     if (!lastKnown || lastReadAttemptRef.current !== lastReadAt) return;
     if (!aliveRef.current || !consentRef.current || snapshotRef.current.status !== 'granted') return;
     lastReadAttemptRef.current = startedAt;
+    const next = resolveUserLocation(lastKnown.coords);
+    if (snapshotRef.current.known && next.known && !hasMoved(locationRef.current, next.location)) return;
     applyPosition(lastKnown.coords);
   }, [applyPosition]);
 

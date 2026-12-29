@@ -1,8 +1,9 @@
 // 홈 주차장 탭의 자료 — 웹 app/main/page.tsx 주차장 탭 effect(1231-1279)의 앱판(G2-25 5번).
 // 탭이 켜져 있을 때만 묻는다(공개 GET, 반경 5km, 6초). 위치가 바뀌거나 '다시 시도'를 누르면 다시 묻는다. 실패는 목록·선택을 비우고
 // error 를 켠다. 선택은 같은 id 를 이어 가고, 없으면 첫 주차장(가장 가까운 곳)을 고른다 — 웹과 같이 탭을 열면 카드가 바로 뜬다.
-// 탭을 켜 둔 동안 PARKING_REFRESH_MS 마다 조용히 다시 받는다(앱이 앞에 있을 때만) — '불러오는 중' 은 띄우지 않고, 실패하거나
+// 탭을 켜 둔 동안 PARKING_REFRESH_MS 마다 조용히 다시 받는다(홈이 보일 때만) — '불러오는 중' 은 띄우지 않고, 실패하거나
 // 빈 목록이 오면 보던 것을 그대로 둔다.
+import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getParkingLots } from '~/lib/core/apiClient';
@@ -64,8 +65,9 @@ export function useParkingLots(active: boolean, location: { lat: number; lng: nu
     };
   }, [active, lat, lng, nonce]);
 
+  const focused = useIsFocused();
   usePolling(async () => {
-    if (!active) return;
+    if (!active || !focused) return;
     const mapped = mapParkingLots(await getParkingLots({ lat, lng }, { radiusM: PARKING_RADIUS_M }));
     // 받는 동안 탭을 끄거나 위치가 바뀌었으면 버린다.
     if (liveKeyRef.current !== key || mapped.length === 0) return;

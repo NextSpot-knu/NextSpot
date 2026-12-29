@@ -8,6 +8,8 @@
 //     마지막 읽기 시도에서 READ_COOLDOWN_MS 안에는 다시 읽지 않는다.
 //   · 허용 상태에서 마지막 읽기가 LAST_KNOWN_REFRESH_MS 보다 오래됐으면 '마지막으로 알려진 위치'만 다시 본다 — 아침에 숙소에서
 //     연 앱을 황리단길에서 다시 열어도 도보 시간·추천이 숙소 기준으로 남지 않게. 이 읽기는 시스템 창을 띄우지 않는다.
+import { haversineMeters } from '@/lib/map/geo';
+
 import type { LocationNotice } from './homeModel';
 
 export type ForegroundStatus = 'checking' | 'needs-primer' | 'granted' | 'denied' | 'no-consent';
@@ -46,6 +48,13 @@ export function shouldRecheckOnForeground(input: ForegroundInput): boolean {
 /** 앱이 다시 앞으로 왔을 때 '마지막으로 알려진 위치'만 다시 볼까(시스템 창이 뜨지 않는 읽기). */
 export function shouldRefreshLastKnown(input: Pick<ForegroundInput, 'status' | 'lastReadAttemptAt' | 'now'>): boolean {
   return input.status === 'granted' && input.lastReadAttemptAt !== null && input.now - input.lastReadAttemptAt > LAST_KNOWN_REFRESH_MS;
+}
+
+/** 이보다 덜 움직였으면 위치를 바꾸지 않는다(m) — GPS 흔들림만으로 추천을 다시 물으면 닫은 카드가 열리고 지도가 움직인다. */
+const MOVED_MIN_M = 50;
+
+export function hasMoved(from: { lat: number; lng: number }, to: { lat: number; lng: number }): boolean {
+  return haversineMeters(from.lat, from.lng, to.lat, to.lng) >= MOVED_MIN_M;
 }
 
 /** 위치 판정이 끝났나 — 'granted' 는 권한만 확인된 상태라 읽기 결과(내 위치 · 안내 · 실패)까지 와야 끝이다. */

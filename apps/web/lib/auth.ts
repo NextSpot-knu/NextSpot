@@ -219,11 +219,11 @@ export async function syncProfileFromProvider(): Promise<void> {
  * 로그아웃. 네트워크가 끊겼거나 토큰을 갱신하지 못하면 auth-js 의 signOut 은 { error } 만 주고 저장된 세션을 남긴다 —
  * 그러면 다음 방문에 같은 계정으로 로그인돼 있으므로 저장된 키를 직접 지운다.
  */
-export async function endSession(): Promise<void> {
+export async function endSession(scope: "global" | "local" = "global"): Promise<void> {
   const client = createPublicClient();
   let error: unknown;
   try {
-    ({ error } = await client.auth.signOut());
+    ({ error } = await client.auth.signOut({ scope }));
   } catch (err) {
     error = err;
   }

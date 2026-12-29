@@ -23,6 +23,7 @@ const USER_SCOPED_KEYS = [
   'nextspot_active_trip',             // 현재 이동 중 여정
   'nextspot_rejected_ids',            // 거절한 추천(개인화)
   'nextspot_onboarding_done',         // 온보딩 완료 표식
+  'nextspot_recommendation_outcome_queue', // 아직 못 보낸 추천 결과 — 다음 사용자의 것으로 보내지 않게
   'nextspot_congestion_alerts_notified', // 혼잡 알림 발송 로그(사용자별 dedup)
   REGION_STORAGE_KEY,                 // 고른 서비스 지역(내부 검증 지역은 계정 권한에 묶인다 — lib/regionState.ts)
 ] as const;

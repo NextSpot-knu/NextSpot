@@ -614,7 +614,8 @@ export function HomeScreen() {
     if (!hasFacilities) { abandonRecalc(); return; }
     if (waitLocation) return;
     lastRequestRef.current = { tab: tabKey, basis: requestBasis };
-    if (basisChanged) pickedRef.current = false;
+    // 첫 요청(prev 없음)은 기준이 바뀐 것이 아니다 — 위치를 기다리는 동안 누른 핀을 1위 카드로 덮지 않는다.
+    if (prev && basisChanged) pickedRef.current = false;
     keepSelectionRef.current = !tabChanged && !basisChanged;
     if (tabChanged) { setRecs(null); setRecsFailed(false); }
     let cancelled = false;

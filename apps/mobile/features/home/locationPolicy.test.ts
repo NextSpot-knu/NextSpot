@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 import {
   LAST_KNOWN_REFRESH_MS,
+  hasMoved,
   locationSettled,
   READ_COOLDOWN_MS,
   shouldRecheckOnForeground,
@@ -59,6 +60,10 @@ assert.equal(shouldRecheckOnForeground({ ...base, status: 'granted', notice: 'ou
   assert.equal(locationSettled({ ...none, status: 'granted', notice: 'outOfRegion' }), true);
   assert.equal(locationSettled({ ...none, status: 'granted', readFailed: true }), true, '위치 꺼짐');
 }
+
+// 흔들림(몇 m)은 이동이 아니다 — 위도 0.0001도 ≈ 11m, 0.001도 ≈ 111m
+assert.equal(hasMoved({ lat: 35.835, lng: 129.21 }, { lat: 35.8351, lng: 129.21 }), false);
+assert.equal(hasMoved({ lat: 35.835, lng: 129.21 }, { lat: 35.836, lng: 129.21 }), true);
 
 // 쿨다운 판정
 assert.equal(withinCooldown(null, 100), false);

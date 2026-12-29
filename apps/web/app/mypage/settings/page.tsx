@@ -9,8 +9,7 @@ import { CongestionAlertToggle } from '@/components/CongestionAlertToggle';
 import { useT } from '@/lib/i18n/I18nProvider';
 import { useAccount, canEnterMerchantConsole } from '@/lib/account';
 import { deleteMyAccount } from '@/lib/api-client';
-import { getAuthState } from '@/lib/auth';
-import { createPublicClient } from '@/lib/supabase';
+import { endSession, getAuthState } from '@/lib/auth';
 import { clearUserScopedData } from '@/lib/userData';
 import { clearSavedAll } from '@/lib/savedFacilities';
 import { useTheme } from '@/components/shell/ThemeProvider';
@@ -71,7 +70,7 @@ export default function SettingsPage() {
           setDeleting(true);
           try {
             await deleteMyAccount();
-            await createPublicClient().auth.signOut({ scope: 'local' });
+            await endSession('local');
             clearUserScopedData();
             toast.success(t('settings.deleteAccountSuccess'));
             router.replace('/');

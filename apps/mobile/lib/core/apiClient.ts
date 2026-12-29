@@ -105,10 +105,6 @@ export function fillsWeakerTiersFor(types: readonly string[]): boolean {
   return types.length > 0 && types.every((type) => type === 'restaurant' || type === 'cafe');
 }
 
-export async function mergeGuestData(guestToken: string): Promise<void> {
-  await apiClient.post('/api/v1/account/merge-guest', { guestToken });
-}
-
 export async function deleteMyAccount(): Promise<void> {
   await apiClient.delete('/api/v1/account/me');
 }

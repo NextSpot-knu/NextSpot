@@ -16,7 +16,7 @@ import { useRouter } from 'next/navigation';
 import { Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { createPublicClient } from '@/lib/supabase';
-import { clearPasswordRecoveryMark, hasPasswordRecoveryMark, updatePassword } from '@/lib/auth';
+import { clearPasswordRecoveryMark, endSession, hasPasswordRecoveryMark, updatePassword } from '@/lib/auth';
 import { isPasswordRecoveryEntry } from '@/lib/oauthFlow';
 import { useT } from '@/lib/i18n/I18nProvider';
 
@@ -109,7 +109,7 @@ export default function ResetPasswordPage() {
       return;
     }
     clearPasswordRecoveryMark();
-    await createPublicClient().auth.signOut({ scope: 'local' });
+    await endSession('local');
     toast.success(t('password.updateSuccess'));
     router.replace('/login');
   };

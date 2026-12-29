@@ -40,6 +40,7 @@ assert.equal(keepParkingSelection(lots[0], []), null);
 const fresher = lots.map((l) => ({ ...l, availableSpaces: 5 }));
 assert.equal(refreshParkingSelection(lots[1], lots, fresher), fresher[1]);
 assert.equal(refreshParkingSelection(null, lots, fresher), null);
+assert.equal(refreshParkingSelection(lots[1], lots, [fresher[0]]), null, '보던 곳이 빠지면 다른 주차장으로 바꾸지 않는다');
 assert.equal(refreshParkingSelection(null, [], fresher), fresher[0]);
 
 // 3) 잔여면 상자 — 실시간이고 두 값이 다 있을 때만.

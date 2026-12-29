@@ -823,10 +823,11 @@ export default function MainPage() {
         //
         // 4초로 올린다. 재방문에는 위 캐시가 이미 그려져 있어 체감 지연은 첫 방문에만 생기고,
         // 대신 시설별 최신 혼잡을 서버가 결정적으로 조인한 정확한 값을 받는다.
+        // 이제 상한이 본문을 다 받는 시간까지 재므로 8초다 — 느린 회선에서 목록을 받다가 끊기지 않게.
         // 내부 검증 지역은 내부 계정 전용 경로(공개 /infrastructures 는 경주 행만 준다). 항목 모양은 같고 zone 이 더 있다.
         const items = isPublic
           ? await apiClient.get("/api/v1/infrastructures", {
-          timeoutMs: 4000,
+          timeoutMs: 8000,
           params: {
             minLat: String(REGION.bounds.minLat),
             maxLat: String(REGION.bounds.maxLat),
