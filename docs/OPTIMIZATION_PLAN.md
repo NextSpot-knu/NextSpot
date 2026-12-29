@@ -83,7 +83,7 @@ NextSpot 코드를 전반적으로 최적화하는 작업의 **진행 상태 정
 
 모바일만의 구조도는 `.claude/archify/architecture-mobile-*`, 그래프는 `.claude/graphify-mobile/`(둘 다 이 PC 에만 있음).
 
-사용자 답 대기: Render `AREA_DEMAND_SOURCE` 를 `shadow` → `matrix` 로 바꿀지(KST 밤). 답이 오기 전에는 바꾸지 않는다.
+Render `AREA_DEMAND_SOURCE` 는 사용자 승인으로 12-29 14:31 KST 에 `shadow` → `matrix` 로 바꿨다(전망 응답 1.9~2.5초 → 0.3초).
 
 ## 정해진 것
 
