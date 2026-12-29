@@ -151,6 +151,10 @@ assert.deepEqual(tw.theme.extend.fontFamily.sans, [fontFamilies.regular]);
 for (const family of Object.values(fontFamilies)) {
   assert.ok(existsSync(join(MOBILE, 'assets/fonts', `${family}.ttf`)), `assets/fonts/${family}.ttf 가 없다`);
 }
+// 안드로이드는 app.json 의 expo-font 플러그인이 넣는다 — 하나라도 빠지면 그 굵기만 기기 글꼴로 보인다.
+const appJson = JSON.parse(readFileSync(join(MOBILE, 'app.json'), 'utf8')) as { expo: { plugins: unknown[] } };
+const fontPlugin = appJson.expo.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-font') as [string, { android: { fonts: string[] } }];
+assert.deepEqual(fontPlugin[1].android.fonts, Object.values(fontFamilies).map((f) => `./assets/fonts/${f}.ttf`));
 assert.ok(existsSync(join(MOBILE, 'assets/fonts/OFL.txt')), 'Freesentation 라이선스(OFL.txt)를 글꼴 옆에 둔다');
 
 // 6) 웹 굵기 클래스 → 앱 글꼴(없는 굵기는 가까운 쪽으로).

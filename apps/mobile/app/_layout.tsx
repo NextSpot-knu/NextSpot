@@ -20,7 +20,8 @@ import { ShellBridge } from '~/lib/appShell';
 import { AppProviders } from '~/lib/core/AppProviders';
 import { I18nProvider, useLocale, useT } from '~/lib/i18n/I18nProvider';
 import { primeGoldenNotifyHandler } from '~/lib/platform/notify';
-import { colors, fontFamilies, type FontWeightName } from '~/lib/theme/tokens';
+import { FONT_FILES } from '~/lib/theme/fontFiles';
+import { colors, type FontWeightName } from '~/lib/theme/tokens';
 import type { Locale } from '@/lib/i18n/config';
 
 // 렌더 오류 화면 — expo-router 기본(영어) 대신 웹과 같은 문구 키(common.error · common.retry).
@@ -36,17 +37,6 @@ SplashScreen.preventAutoHideAsync();
 // 골든타임 알림이 앱이 앞에 있을 때(어느 화면이든) 와도 보이게 — 핸들러만 건다. 권한을 묻지 않고 토큰을 만들지 않는다(F1).
 // 네이티브 모듈이 없는 빌드·웹에서는 아무것도 하지 않는다.
 primeGoldenNotifyHandler();
-
-// Freesentation(OFL, 공식 배포본 2.001 TTF — assets/fonts/OFL.txt). 굵기마다 family 이름이 하나다(안드로이드).
-// 키 = tokens.fontFamilies 의 값 = 파일 이름. 이름을 바꾸면 tokens.test.ts 가 파일이 없다고 깨진다.
-const FONT_FILES = {
-  [fontFamilies.regular]: require('../assets/fonts/Freesentation-4Regular.ttf'),
-  [fontFamilies.medium]: require('../assets/fonts/Freesentation-5Medium.ttf'),
-  [fontFamilies.semibold]: require('../assets/fonts/Freesentation-6SemiBold.ttf'),
-  [fontFamilies.bold]: require('../assets/fonts/Freesentation-7Bold.ttf'),
-  [fontFamilies.extrabold]: require('../assets/fonts/Freesentation-8ExtraBold.ttf'),
-  [fontFamilies.black]: require('../assets/fonts/Freesentation-9Black.ttf'),
-};
 
 const TEXT_PLATFORM = Platform.OS === 'web' ? 'web' : 'native';
 

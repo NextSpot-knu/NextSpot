@@ -69,6 +69,21 @@
           "backgroundColor": "#faf5ec"
         }
       ],
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              "./assets/fonts/Freesentation-4Regular.ttf",
+              "./assets/fonts/Freesentation-5Medium.ttf",
+              "./assets/fonts/Freesentation-6SemiBold.ttf",
+              "./assets/fonts/Freesentation-7Bold.ttf",
+              "./assets/fonts/Freesentation-8ExtraBold.ttf",
+              "./assets/fonts/Freesentation-9Black.ttf"
+            ]
+          }
+        }
+      ],
       "expo-sqlite",
       "expo-image",
       "expo-localization",
