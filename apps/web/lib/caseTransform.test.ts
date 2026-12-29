@@ -60,4 +60,10 @@ assert.equal(
   '왕복이 무손실이 아니다 — 이 동작을 바꾸려면 요청/응답 양쪽을 함께 봐야 한다',
 );
 
+// --- 결과 기억: 두 번째도 같은 값, 상한을 넘긴 키(id 가 키인 응답)도 같은 값 ----
+for (let round = 0; round < 2; round++) {
+  for (let i = 0; i < 1500; i++) assert.equal(snakeToCamel(`zone_id_${i}x`), `zoneId${i}x`);
+}
+assert.deepEqual(keysToCamel({ __proto__x: 1, _lead: 2, a__b: 3 }), { _proto_x: 1, Lead: 2, a_b: 3 });
+
 console.log('caseTransform tests passed');

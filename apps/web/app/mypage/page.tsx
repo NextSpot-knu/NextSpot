@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { createPublicClient } from '@/lib/supabase';
+import { endSession } from '@/lib/auth';
+import { isAuthSessionMissingError } from '@supabase/supabase-js';
 // 소셜 identity 추림 — 이메일 없는 계정의 표시 신원 판정에 쓴다(단일 소스).
 import { deriveAuthState, type OAuthProvider } from '@/lib/oauthFlow';
 // 콘솔 진입점은 역할로 가른다 — 일반 유저에게는 노출하지 않는다(lib/account.tsx).
@@ -413,7 +415,9 @@ export default function MyPage() {
     if (!trimmed) return;
     try {
       const supabase = createPublicClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      // 확인 실패를 '비로그인'으로 읽으면 기기에만 저장하고 성공으로 끝난다.
+      if (userError && !isAuthSessionMissingError(userError)) throw userError;
       if (user) {
         // nickname_source='user' 가 핵심이다 — 이 표식이 없으면 다음 소셜 로그인에서
         // 프로바이더 이름으로 덮여 사용자가 정한 이름이 사라진다(lib/oauthFlow.ts).
@@ -444,8 +448,7 @@ export default function MyPage() {
   // (localStorage 는 기기 단위라 지우지 않으면 다음 사용자에게 데이터가 샌다 — lib/userData.)
   const handleSignOut = async () => {
     try {
-      const supabase = createPublicClient();
-      await supabase.auth.signOut();
+      await endSession();
     } catch (err) {
       console.warn('Sign out failed', err);
     } finally {

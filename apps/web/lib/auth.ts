@@ -5,7 +5,7 @@
 // OAuth 리다이렉트를 유발하며, 성공 시 브라우저가 프로바이더로 이동했다가
 // /auth/callback 으로 복귀한다(PKCE code 교환은 detectSessionInUrl 이 자동 처리).
 
-import type { User } from "@supabase/supabase-js";
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 // OAuth 순수 판정 로직은 lib/oauthFlow.ts 로 분리해 회귀 테스트로 잠갔다(oauthFlow.test.ts).
 import {
   buildRedirectTo as buildRedirectToWithOrigin,
@@ -75,7 +75,9 @@ export async function mergeCapturedGuestData(): Promise<boolean> {
   if (!raw) return true;
   try {
     const captured = JSON.parse(raw) as { token?: string; uid?: string };
-    const { data: { session } } = await createPublicClient().auth.getSession();
+    const { data: { session }, error } = await createPublicClient().auth.getSession();
+    // 세션 확인 실패는 '합칠 것 없음'이 아니다 — 캡처를 남겨 다음 인증 이벤트에서 다시 한다.
+    if (error) return false;
     if (captured.token && captured.uid && session?.user.id && captured.uid !== session.user.id) {
       await mergeGuestData(captured.token);
       discardCapturedGuestData();
@@ -213,6 +215,26 @@ export async function syncProfileFromProvider(): Promise<void> {
   }
 }
 
+/**
+ * 로그아웃. 네트워크가 끊겼거나 토큰을 갱신하지 못하면 auth-js 의 signOut 은 { error } 만 주고 저장된 세션을 남긴다 —
+ * 그러면 다음 방문에 같은 계정으로 로그인돼 있으므로 저장된 키를 직접 지운다.
+ */
+export async function endSession(): Promise<void> {
+  const client = createPublicClient();
+  let error: unknown;
+  try {
+    ({ error } = await client.auth.signOut());
+  } catch (err) {
+    error = err;
+  }
+  // storageKey 는 타입만 protected 다 — supabase-js 가 실제로 쓰는 키를 그대로 읽는다.
+  const { storageKey } = client as unknown as { storageKey: string };
+  if (!error || localStorage.getItem(storageKey) === null) return;
+  localStorage.removeItem(storageKey);
+  // 저장된 세션이 없으면 요청 없이 정리만 한다 — SIGNED_OUT 을 내고, 진행 중이던 토큰 갱신 결과도 버리게 한다.
+  await client.auth.signOut({ scope: "local" });
+}
+
 // ── 앱 자체 회원(이메일/비밀번호) — docs/archive/AUTH_MEMBERSHIP_PLAN.md ──────────
 
 /**
@@ -268,7 +290,12 @@ export async function signUpWithEmail(
 
     const {
       data: { user },
+      error: userError,
     } = await supabase.auth.getUser();
+    // 확인 실패를 '세션 없음'으로 읽고 새로 가입하면 uid 가 바뀌어 게스트의 저장·취향이 이어지지 않는다.
+    if (userError && !isAuthSessionMissingError(userError)) {
+      return { error: userError.message, reason: classifySignUpError(userError), needsConfirmation: false };
+    }
 
     if (user?.is_anonymous) {
       // 게스트 → 정회원 전환(uid 유지). data 로 닉네임 메타도 함께 심는다.

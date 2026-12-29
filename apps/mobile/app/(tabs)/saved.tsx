@@ -11,6 +11,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useNavInsets } from '~/components/navigation/navMetrics';
 import { pushMypageSub, useOpenMypageHome } from '~/components/navigation/useOpenMypage';
 import { Button, Chip, GlowPair, Icon, NowChip, Screen, Skeleton, Text, confirmDestructive, toast } from '~/components/ui';
+import { useFocusedInterval } from '~/components/ui/NowChip';
 import { submitFeedback } from '~/lib/core/apiClient';
 import { clearSavedAll, loadSavedLocal, removeBookmark, syncSaved } from '~/lib/core/savedFacilities';
 import { useT } from '~/lib/i18n/I18nProvider';
@@ -51,17 +52,15 @@ export default function SavedScreen() {
 
   useEffect(() => {
     aliveRef.current = true;
-    const id = setInterval(() => setNow(new Date()), 60_000);
     return () => {
       aliveRef.current = false;
-      clearInterval(id);
     };
   }, []);
+  useFocusedInterval(() => setNow(new Date()), 60_000);
 
   // 화면에 올 때마다: 로컬로 먼저 그리고(오프라인·빠른 표시) 동기화 결과로 갱신. 동기화는 실패해도 로컬을 돌려준다.
   const load = useCallback(async () => {
     const gen = ++genRef.current;
-    setNow(new Date());
     setBookmarks(toBookmarks(loadSavedLocal()));
     try {
       const merged = toBookmarks(await syncSaved());

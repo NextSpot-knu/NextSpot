@@ -30,6 +30,8 @@ import { WaitingCard, WaitingRow } from './WaitingCards';
 export const GRID_MIN_WIDTH = 520;
 const GAP = 8;
 const IS_WEB = Platform.OS === 'web';
+// 렌더마다 새 함수면 칸 사이 여백이 매번 떼었다 다시 붙는다.
+const CardGap = () => <View style={{ width: GAP }} />;
 
 export interface SectorBoardProps {
   sector: Sector;
@@ -81,6 +83,8 @@ export function SectorBoard({ sector, waitOf, estimateLevels, displayOf, committ
   const [active, setActive] = useState(0);
   const listRef = useRef<FlatList<BoardRow>>(null);
   const activeRef = useRef(0);
+  // 읽어 준 위치는 따로 기억한다 — 손가락으로 넘기면 onScroll 이 activeRef 를 먼저 바꿔 멈춘 뒤 안내가 빠졌다.
+  const announcedRef = useRef(0);
 
   const onLayout = useCallback((e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width)), []);
   const carousel = topRows.length >= 3 && width > 0 && width < GRID_MIN_WIDTH;
@@ -89,9 +93,10 @@ export function SectorBoard({ sector, waitOf, estimateLevels, displayOf, committ
 
   const settle = useCallback(
     (index: number) => {
-      if (index === activeRef.current) return;
       activeRef.current = index;
       setActive(index);
+      if (index === announcedRef.current) return;
+      announcedRef.current = index;
       AccessibilityInfo.announceForAccessibility(positionLabel(index, topRows.length));
     },
     [topRows.length],
@@ -175,7 +180,7 @@ export function SectorBoard({ sector, waitOf, estimateLevels, displayOf, committ
             data={topRows}
             keyExtractor={(r) => r.facilityId}
             renderItem={({ item, index }) => card(item, index, cardWidth)}
-            ItemSeparatorComponent={() => <View style={{ width: GAP }} />}
+            ItemSeparatorComponent={CardGap}
             showsHorizontalScrollIndicator={false}
             snapToInterval={step}
             snapToAlignment="start"

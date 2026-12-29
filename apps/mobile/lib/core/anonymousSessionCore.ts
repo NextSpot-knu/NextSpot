@@ -9,7 +9,7 @@
 import type { Session } from '@supabase/supabase-js';
 
 export interface AnonymousAuthClient {
-  getSession(): Promise<{ data: { session: Session | null } }>;
+  getSession(): Promise<{ data: { session: Session | null }; error?: { message: string } | null }>;
   signInAnonymously(): Promise<{
     data: { session: Session | null };
     error: { message: string } | null;
@@ -58,6 +58,12 @@ export function createAnonymousSessionEnsurer(
           nextAttemptAt = 0;
           return current.data.session;
         }
+        // 세션 확인 실패(토큰 갱신이 503·시간 초과)는 '세션 없음'이 아니다 — 저장된 회원 세션이 남아 있으므로 게스트로 덮지 않는다.
+        if (current.error) {
+          if (now() >= nextAttemptAt) recordFailure();
+          console.warn('[auth] 저장된 세션을 확인하지 못했습니다.', current.error.message);
+          return null;
+        }
         if (now() < nextAttemptAt) return null;
 
         const signedIn = await auth.signInAnonymously();
@@ -88,4 +94,31 @@ export function createAnonymousSessionEnsurer(
     nextAttemptAt = 0;
   };
   return ensureSession;
+}
+
+export interface SignOutClient {
+  auth: { signOut(options?: { scope: 'global' | 'local' }): Promise<{ error: unknown }> };
+  /** supabase-js 가 세션을 저장하는 키. */
+  storageKey: string;
+}
+
+/**
+ * 세션을 끝낸다. 토큰이 만료된 채 갱신이 안 되면 auth-js 의 signOut 은 { error } 만 주고 저장된 세션을 남긴다 —
+ * 그러면 네트워크가 돌아왔을 때 같은 계정으로 다시 로그인돼 있으므로 저장된 키를 직접 지운다.
+ */
+export async function endSessionWith(
+  client: SignOutClient,
+  storage: Pick<Storage, 'getItem' | 'removeItem'>,
+  scope: 'global' | 'local' = 'global',
+): Promise<void> {
+  let error: unknown;
+  try {
+    ({ error } = await client.auth.signOut({ scope }));
+  } catch (err) {
+    error = err;
+  }
+  if (!error || storage.getItem(client.storageKey) === null) return;
+  storage.removeItem(client.storageKey);
+  // 저장된 세션이 없으면 요청 없이 정리만 한다 — SIGNED_OUT 을 내고, 진행 중이던 토큰 갱신 결과도 버리게 한다.
+  await client.auth.signOut({ scope: 'local' });
 }

@@ -83,7 +83,7 @@ async function main() {
   // --- 안드로이드: 채널 → 권한 확인 → 묻기 → 지우고 예약(같은 id) ---
   {
     const f = fakeModule(UNDECIDED, GRANTED);
-    const deps = createNativeDeps(f.mod, 'android', { title: '🕐 골든타임이에요' }, () => new Date(2026, 10, 11, 14, 0));
+    const deps = createNativeDeps(f.mod, 'android', { title: '🕐 골든타임이에요' }, () => new Date('2026-11-11T14:00:00+09:00'));
     const out = await scheduleGoldenNotify({ facilityId: 'f1', start: 16, title: '🕐 골든타임이에요', body: 'B' }, deps);
     assert.equal(out, 'scheduled');
     assert.deepEqual(
@@ -97,13 +97,13 @@ async function main() {
     assert.equal(req.identifier, 'nextspot-golden-f1');
     assert.deepEqual(req.content, { title: '🕐 골든타임이에요', body: 'B', sound: true });
     assert.equal(req.trigger.type, DATE);
-    assert.equal(req.trigger.date.getHours(), 16);
+    assert.equal(req.trigger.date.toISOString(), '2026-11-11T07:00:00.000Z');
     assert.equal(req.trigger.channelId, 'golden-hour');
   }
   // --- iOS: 채널 없음, 지난 시각은 바로(trigger null) ---
   {
     const f = fakeModule(GRANTED, GRANTED);
-    const deps = createNativeDeps(f.mod, 'ios', { title: 'T' }, () => new Date(2026, 10, 11, 16, 30));
+    const deps = createNativeDeps(f.mod, 'ios', { title: 'T' }, () => new Date('2026-11-11T16:30:00+09:00'));
     assert.equal(await scheduleGoldenNotify({ facilityId: 'f2', start: 16, title: 'T', body: 'B' }, deps), 'scheduled');
     assert.deepEqual(
       f.calls.map((c) => c[0]),

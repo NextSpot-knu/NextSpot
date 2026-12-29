@@ -77,7 +77,9 @@ export function useAlternatives({ params, coords, locationReady, isUserLocation 
   const origin: OriginFacility | null =
     named && originTypeParam
       ? { id: '', name: originNameParam, type: originTypeParam, congestionLevel: null }
-      : loaded;
+      : loaded?.id === facilityId // 숨은 탭이라 화면이 살아 있다 — 앞 장소의 이름·혼잡을 새 장소에 남기지 않는다.
+        ? loaded
+        : null;
   const loadingOriginal = named ? false : loadingOriginalState;
 
   useEffect(() => {
@@ -99,7 +101,7 @@ export function useAlternatives({ params, coords, locationReady, isUserLocation 
         // '지금' 자격이 있는 관측만 — 로그 0건이면 null(0.0 으로 합성하지 않는다).
         const level = currentOriginLevel(data.congestion_logs);
         originalTypeRef.current = data.type;
-        setLoaded({ id: data.id, name: data.name, type: data.type, congestionLevel: level });
+        setLoaded({ id: facilityId, name: data.name, type: data.type, congestionLevel: level });
       } catch (err) {
         console.warn('Failed to fetch original facility:', err);
       } finally {
@@ -150,24 +152,22 @@ export function useAlternatives({ params, coords, locationReady, isUserLocation 
   coordsRef.current = coords;
   const isUserLocationRef = useRef(isUserLocation);
   isUserLocationRef.current = isUserLocation;
-  // 요청 세대 — 새 조회(주소·좌표 변경, 다시 시도)나 '다른 대안 보기'가 시작되면 늘린다. 늦게 온 이전 응답은 버린다.
-  const genRef = useRef(0);
-  const aliveRef = useRef(true);
-  useEffect(() => {
-    aliveRef.current = true;
-    return () => {
-      aliveRef.current = false;
-    };
-  }, []);
+  // 진행 중인 조회 — 새 조회(주소·좌표 변경, 다시 시도)나 '다른 대안 보기'가 시작되거나 화면이 닫히면 끊는다. 끊긴 조회의 결과·오류는 버린다.
+  const runRef = useRef<AbortController | null>(null);
+  const startRun = () => {
+    runRef.current?.abort();
+    runRef.current = new AbortController();
+    return runRef.current.signal;
+  };
 
   const deps = useCallback(
-    (cancelled: () => boolean) => ({
+    (signal: AbortSignal) => ({
       getRecommendations: (candidateTypes: readonly string[]) =>
         getRecommendations(
           facilityId,
           coordsRef.current,
           loadTravelContext(),
-          candidateTypes.length > 0 ? { candidateTypes: [...candidateTypes] as ('restaurant' | 'cafe' | 'attraction' | 'culture')[] } : undefined,
+          { candidateTypes: [...candidateTypes] as ('restaurant' | 'cafe' | 'attraction' | 'culture')[], signal },
         ),
       // 유형은 호출하는 순간 ref 에서 읽는다(원래 장소가 조회 시작 뒤에 도착한다).
       byType: () =>
@@ -178,12 +178,12 @@ export function useAlternatives({ params, coords, locationReady, isUserLocation 
           5,
           loadTravelContext(),
           undefined,
-          undefined,
+          signal,
           BY_TYPE_FALLBACK_TIMEOUT_MS,
         ),
       isTimeout: isRequestTimeout,
       sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
-      cancelled,
+      cancelled: () => signal.aborted,
       warn: (message: string, err?: unknown) => console.warn(message, err),
     }),
     [facilityId],
@@ -193,12 +193,12 @@ export function useAlternatives({ params, coords, locationReady, isUserLocation 
   useEffect(() => {
     if (!locationReady || !hasOriginNow) return;
     let cancelled = false;
-    const gen = ++genRef.current;
-    const stale = () => cancelled || gen !== genRef.current;
+    const signal = startRun();
+    const stale = () => signal.aborted;
     setLoading(true);
     void (async () => {
       try {
-        const list = await loadAlternativesFlow(deps(stale), params);
+        const list = await loadAlternativesFlow(deps(signal), params);
         if (stale() || list === null) return;
         setRecommendations(list);
         setSetVersion((v) => v + 1);
@@ -210,11 +210,13 @@ export function useAlternatives({ params, coords, locationReady, isUserLocation 
         setSetVersion((v) => v + 1);
         setLoadFailed(true);
       } finally {
-        if (!stale()) setLoading(false);
+        // 새 조회가 이어받은 때만 로딩을 넘긴다 — '다른 대안 보기'가 끊었어도 로딩은 풀려야 한다.
+        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
       cancelled = true;
+      runRef.current?.abort();
     };
     // params 는 문자열 필드만 읽는다 — 객체 정체성이 아니라 값이 deps 다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -365,13 +367,13 @@ export function useAlternatives({ params, coords, locationReady, isUserLocation 
   // ── 다른 대안 보기 ── (보이던 묶음 전체를 dismissed_batch 로 — 개별 장소에 대한 명시 거절이 아니다)
   const refreshingRef = useRef(false);
   const handleRefresh = useCallback(async () => {
-    if (recommendations.length === 0 || refreshingRef.current) return;
+    if (loading || recommendations.length === 0 || refreshingRef.current) return;
     refreshingRef.current = true;
     setRefreshing(true);
     const tt = tRef.current;
     // 이 새로고침도 한 세대다 — 도중에 주소가 바뀌어 새 조회가 시작되거나 화면이 닫히면 결과를 버린다.
-    const gen = ++genRef.current;
-    const stale = () => !aliveRef.current || gen !== genRef.current;
+    const signal = startRun();
+    const stale = () => signal.aborted;
     try {
       await Promise.allSettled(
         recommendations
@@ -379,7 +381,7 @@ export function useAlternatives({ params, coords, locationReady, isUserLocation 
           .map((rec) => submitFeedback(rec.recommendationId, 'dismissed_batch')),
       );
       try {
-        const d = deps(stale);
+        const d = deps(signal);
         const fresh = await fetchAlternatives({ getRecommendations: d.getRecommendations, byType: d.byType }, params);
         if (stale()) return;
         setRecommendations(fresh);
@@ -391,6 +393,8 @@ export function useAlternatives({ params, coords, locationReady, isUserLocation 
         setRecommendations([]);
         setSetVersion((v) => v + 1);
         setLoadFailed(true);
+        toast.error(tt('recommend.refreshError'));
+        return;
       }
       toast.success(tt('recommend.refreshed'));
     } catch (err) {
@@ -399,10 +403,10 @@ export function useAlternatives({ params, coords, locationReady, isUserLocation 
       toast.error(tt('recommend.refreshError'));
     } finally {
       refreshingRef.current = false;
-      if (aliveRef.current) setRefreshing(false);
+      setRefreshing(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recommendations, deps, facilityId, originNameParam, originTypeParam]);
+  }, [loading, recommendations, deps, facilityId, originNameParam, originTypeParam]);
 
   // ── 혼잡 제보 ── 제보 직후에는 서버 재조회 없이 이 카드만 실측 상태로 갱신한다(웹 onReported, G4a-22).
   // congestionIsCurrent 를 함께 덮어써야 한다 — 남기면 방금 본 제보가 '마지막 관측' 으로 밀리고 추정이 '지금' 을 차지한다.

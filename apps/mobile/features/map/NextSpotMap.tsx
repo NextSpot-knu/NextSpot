@@ -13,7 +13,7 @@
 //   이 래퍼가 주고받는 영역을 '상자 전체' 기준으로 바꿔 화면 계산(띠 가운데 맞춤·핀 겹침)은 패딩과 무관하게 둔다(geometry 의 패딩 함수).
 // - 묶음 핀 말풍선(popover)은 지도 위 RN View — pointForCoordinate 로 자리를 잡고 지도가 움직이면 따라간다.
 
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   AccessibilityInfo,
   Platform,
@@ -148,7 +148,8 @@ export const DEFAULT_INITIAL_REGION: Region = regionForKakaoLevel(
  */
 export const MAP_AVAILABLE = isMapAvailable(Platform.OS, Constants.expoConfig?.extra);
 
-export function NextSpotMap({
+/** memo — 부모(홈)의 검색 글자·토스트 같은 상태가 바뀔 때 지도와 핀을 다시 그리지 않는다. 넘기는 값이 매번 새것이면 소용없다. */
+export const NextSpotMap = memo(function NextSpotMap({
   markers = [],
   circles = [],
   polylines = [],
@@ -503,7 +504,7 @@ export function NextSpotMap({
       {popover ? <PopoverView popover={popover} point={popoverPoint} onPick={onPopoverPick} /> : null}
     </View>
   );
-}
+});
 
 export default NextSpotMap;
 

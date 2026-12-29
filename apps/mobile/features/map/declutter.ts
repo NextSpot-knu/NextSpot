@@ -60,16 +60,21 @@ export function markerLimit(level: number, searching = false): number {
 /** 같은 건물 묶기 — 입력 순서를 지키고, 각 묶음의 첫 구성원(anchor)과만 비교한다(웹과 같다). */
 export function groupSameBuilding<T extends DeclutterItem>(items: readonly T[]): PinCluster<T>[] {
   const clusters: T[][] = [];
+  // 같은 주소의 묶음끼리만 비교한다 — 모든 묶음과 비교하면 축소한 지도에서 장소 수의 제곱으로 느려진다.
+  const byAddress = new Map<string, T[][]>();
   for (const item of items) {
     const address = normalizeAddress(item.address);
-    const cluster = clusters.find((members) => {
-      const anchor = members[0];
-      return address.length >= SAME_BUILDING_MIN_ADDRESS_LEN
-        && normalizeAddress(anchor.address) === address
-        && haversineMeters(anchor.latitude, anchor.longitude, item.latitude, item.longitude) <= SAME_BUILDING_MAX_M;
-    });
-    if (cluster) cluster.push(item);
-    else clusters.push([item]);
+    const sameAddress = byAddress.get(address);
+    const cluster = sameAddress?.find(([anchor]) =>
+      haversineMeters(anchor.latitude, anchor.longitude, item.latitude, item.longitude) <= SAME_BUILDING_MAX_M);
+    if (cluster) {
+      cluster.push(item);
+      continue;
+    }
+    const next = [item];
+    clusters.push(next);
+    if (sameAddress) sameAddress.push(next);
+    else if (address.length >= SAME_BUILDING_MIN_ADDRESS_LEN) byAddress.set(address, [next]);
   }
   return clusters.map((members) => ({
     key: members.length === 1 ? String(members[0].id) : `building:${members.map((m) => String(m.id)).sort().join(',')}`,

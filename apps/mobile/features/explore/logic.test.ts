@@ -201,6 +201,20 @@ const run = async () => {
   const cancelling: FetchDeps<string> = { ...m.deps, cancelled: () => ++calls > 0 };
   assert.equal(await loadAlternativesFlow(cancelling, dbOrigin), null);
 
+  // 흐름: 요청이 끊기면(AbortError) 재시도·대체·오류 없이 null
+  const controller = new AbortController();
+  m = makeDeps({ byType: ['z'] });
+  const aborted: FetchDeps<string> = {
+    ...m.deps,
+    cancelled: () => controller.signal.aborted,
+    getRecommendations: async () => {
+      controller.abort();
+      throw new DOMException('Aborted', 'AbortError');
+    },
+  };
+  assert.equal(await loadAlternativesFlow(aborted, dbOrigin), null);
+  assert.deepEqual(m.calls, []);
+
   console.log('logic.test.ts ok');
 };
 void run();

@@ -85,10 +85,8 @@ export default function LoginScreen() {
   // replace — 뒤로 가기가 빈 로그인 폼으로 돌아오지 않게(웹과 같다). 첫 실행 중이면 스택을 비우고 남은 단계로(firstRunExit).
   const afterAuth = async (fallback: string) => {
     try {
-      const {
-        data: { user },
-      } = await createPublicClient().auth.getUser();
-      reconcileUserData(user?.id ?? null);
+      const { data: { session } } = await createPublicClient().auth.getSession();
+      reconcileUserData(session?.user?.id ?? null);
       await syncSaved();
     } catch {
       /* 무시 — 이동은 계속 */

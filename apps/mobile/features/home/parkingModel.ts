@@ -58,6 +58,15 @@ export function keepParkingSelection(current: ParkingLot | null, lots: readonly 
   return lots[0] ?? null;
 }
 
+/** 켜 둔 탭의 조용한 갱신에서 선택을 맞춘다 — 사용자가 닫아 둔 카드(목록은 있는데 선택 없음)는 다시 열지 않는다. */
+export function refreshParkingSelection(
+  current: ParkingLot | null,
+  previous: readonly ParkingLot[],
+  lots: readonly ParkingLot[],
+): ParkingLot | null {
+  return current === null && previous.length > 0 ? null : keepParkingSelection(current, lots);
+}
+
 /** 잔여면 상자를 그릴지 — 실시간이고 잔여·총 면수가 다 있을 때만(없다는 사실은 할 일을 주지 않는다). */
 export function liveSpacesOf(lot: ParkingLot): { available: number; total: number } | null {
   if (!lot.live || lot.availableSpaces === null || lot.totalSpaces === null) return null;

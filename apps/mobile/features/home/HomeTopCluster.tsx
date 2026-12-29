@@ -8,7 +8,8 @@
 // 연결(H3b): HomeScreen 루트(지도 위 층)에 `<HomeTopCluster />` 를 두고, 검색 줄 시작을 `insets.top + 68` 로 내린다(G2-10 5번).
 // 공지 배너가 이 묶음만 덮는지는 G2-R01 에서 확인한다. 이 컴포넌트는 터치를 자기 알약에서만 받는다(pointerEvents box-none).
 import { Clock3, ChevronDown, Globe } from '~/components/ui/icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useIsFocused } from 'expo-router';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -77,9 +78,11 @@ function SourcePill() {
 
 function ClockCard() {
   const { locale } = useI18n();
-  const active = useAppActive();
+  // 가려진 탭은 떼어지지 않는다 — 홈이 앞에 있을 때만 시계를 돌린다.
+  const focused = useIsFocused();
+  const active = useAppActive() && focused;
   const [now, setNow] = useState(() => new Date());
-  // 30초마다, 그리고 앱으로 돌아올 때 바로 갱신한다(웹 setInterval 30s).
+  // 30초마다, 그리고 앱·홈 탭으로 돌아올 때 바로 갱신한다(웹 setInterval 30s).
   useEffect(() => {
     if (!active) return;
     setNow(new Date());
@@ -116,7 +119,8 @@ function ClockCard() {
   );
 }
 
-export function HomeTopCluster() {
+/** memo — 홈의 검색 글자·토스트 같은 상태가 바뀌어도 다시 그리지 않는다(props 없음). */
+export const HomeTopCluster = memo(function HomeTopCluster() {
   const insets = useSafeAreaInsets();
   return (
     <View
@@ -131,4 +135,4 @@ export function HomeTopCluster() {
       <ClockCard />
     </View>
   );
-}
+});

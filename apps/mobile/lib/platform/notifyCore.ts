@@ -3,7 +3,7 @@
 //
 //   1) 권한을 본다. 아직 묻지 않았으면(묻기 가능) 이때 처음 묻는다 — 앱 시작 때는 묻지 않는다(웹도 누를 때만 묻는다).
 //   2) 거절이면 예약하지 않는다. 다시 물을 수 있으면 'denied', 시스템 설정에서만 풀리면 'blocked'.
-//   3) 오늘 start:00(기기 시각 — 웹과 같은 전제)에 한 번 알린다. 이미 지났으면 웹(delay 0)처럼 바로 알린다.
+//   3) 오늘 start:00(KST — 기기 시간대와 무관)에 한 번 알린다. 이미 지났으면 웹(delay 0)처럼 바로 알린다.
 //   4) 예약 id 는 시설마다 하나(`nextspot-golden-<id>` — 웹 Notification tag 와 같은 값)라 다시 예약하면 앞 것을 갈아 끼운다.
 // 서버로 아무것도 보내지 않는다 — 푸시 토큰을 만들지도 않는다(처리방침 '푸시 없음').
 
@@ -85,10 +85,12 @@ export function goldenNotificationId(facilityId: string): string {
   return `nextspot-golden-${facilityId}`;
 }
 
-/** 오늘 start:00. 지금이 그 시각이거나 지났으면 null(바로 알림). */
+const KST_OFFSET_HOURS = 9;
+
+/** KST 오늘 start:00 의 순간(기기 시간대와 무관). 지금이 그 시각이거나 지났으면 null(바로 알림). */
 export function goldenTriggerDate(start: number, now: Date): Date | null {
-  const target = new Date(now.getTime());
-  target.setHours(start, 0, 0, 0);
+  const kst = new Date(now.getTime() + KST_OFFSET_HOURS * 60 * 60 * 1000);
+  const target = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate(), start - KST_OFFSET_HOURS));
   return target.getTime() > now.getTime() ? target : null;
 }
 

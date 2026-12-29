@@ -143,6 +143,16 @@ export function estimateLevelOf(raw: unknown, now: Date = new Date()): number | 
   return hasFreshEstimate(raw, now) ? (raw as { level: number }).level : null;
 }
 
+/** 추정 피드 원본 → {시설 id: 지금 쓸 수 있는 혼잡}. 받은 때가 아니라 계산하는 때(now)의 60분을 본다. */
+export function estimateLevelsOf(estimates: Record<string, unknown>, now: Date): Record<string, number> {
+  const levels: Record<string, number> = {};
+  for (const [id, raw] of Object.entries(estimates)) {
+    const level = estimateLevelOf(raw, now);
+    if (level !== null) levels[id] = level;
+  }
+  return levels;
+}
+
 /** 소개글 — 비-ko 로케일이면 배치 번역(features.overview_i18n)을 먼저. 없으면 주소. */
 export function overviewOf(rec: RecommendationResponse, locale: string): string | null {
   const features = rec.facility.features ?? {};
@@ -231,4 +241,14 @@ export function sortRows(rows: readonly BoardRow[]): BoardRow[] {
 export function buildSector(type: string, recs: readonly RecommendationResponse[], locale: string): Sector | null {
   const rows = sortRows(recs.map((rec) => rowFromRecommendation(rec, locale)));
   return rows.length > 0 ? { type, rows } : null;
+}
+
+/**
+ * 유형별 결과(BOARD_TYPES 순서) → 보드. null = 받았지만 0곳(구역을 뺀다), undefined = 조회 실패(이전 구역을 남긴다).
+ * 이전 보드는 같은 가정 시각일 때만 넘긴다 — 아니면 [].
+ */
+export function mergeSectors(fresh: readonly (Sector | null | undefined)[], previous: readonly Sector[]): Sector[] {
+  return BOARD_TYPES.map((type, i) => (fresh[i] === undefined ? previous.find((s) => s.type === type) : fresh[i])).filter(
+    (s): s is Sector => !!s,
+  );
 }

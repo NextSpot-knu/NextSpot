@@ -2,7 +2,7 @@
 //
 // 웹 원본: apps/web/components/shell/SessionBootstrap.tsx (기준 커밋 e07ea61)
 // 바꾼 것: 화면 보임 이벤트 → AppState(sessionHeal.ts). typeof window 가드 없음(프리렌더가 없다). CAPTCHA 없음(§7.6).
-// 순서는 같다: ensureAnonymousSession → reconcileUserData(uid) → (세션이 있으면) mergeCapturedGuestData → syncSaved ·
+// 순서는 같다: ensureAnonymousSession → reconcileUserData(uid) → (세션이 있으면) finishGuestMerge → syncSaved ·
 // flushRecommendationOutcomes. 로그아웃(SIGNED_OUT)이면 새 게스트 세션을, SIGNED_IN·USER_UPDATED 면 다시 맞춘다.
 //
 // 이 컴포넌트는 OAuth code 를 교환하지 않는다 — 교환은 콜백 라우트 한 곳의 몫이다(계획 §7.2).
@@ -11,7 +11,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { ensureAnonymousSession } from './anonymousSession';
-import { discardCapturedGuestData, mergeCapturedGuestData } from './guestMerge';
+import { discardCapturedGuestData, finishGuestMerge } from './guestMerge';
 import { flushRecommendationOutcomes } from './recommendationOutcomes';
 import { syncSaved } from './savedFacilities';
 import { createHealScheduler } from './sessionHeal';
@@ -26,7 +26,7 @@ export default function SessionBootstrap(): null {
       if (cancelled) return;
       reconcileUserData(session?.user?.id ?? null);
       if (session?.user?.id) {
-        await mergeCapturedGuestData();
+        await finishGuestMerge();
         if (cancelled) return;
         void syncSaved();
         void flushRecommendationOutcomes();
@@ -34,7 +34,12 @@ export default function SessionBootstrap(): null {
     };
 
     const healer = createHealScheduler({
-      ensure: () => ensureAnonymousSession(),
+      // 저장된 세션을 되찾은 경우에는 SIGNED_IN 이 오지 않는다 — 여기서 맞춘다.
+      ensure: async () => {
+        const session = await ensureAnonymousSession();
+        if (session) void syncForSession(session);
+        return session;
+      },
       retryInMs: () => ensureAnonymousSession.retryInMs(),
       isActive: () => AppState.currentState === 'active',
       setTimer: (fn, ms) => setTimeout(fn, ms),
@@ -55,7 +60,11 @@ export default function SessionBootstrap(): null {
     void ensureThenSync();
 
     const appStateSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') healer.onActive();
+      if (state !== 'active') return;
+      healer.onActive();
+      // 앱에서는 인증 이벤트가 거의 다시 오지 않는다 — 실패해 남은 일이 있으면 여기서 다시 한다(없으면 요청이 없다).
+      void finishGuestMerge();
+      void flushRecommendationOutcomes();
     });
 
     const { data: authSubscription } = createPublicClient().auth.onAuthStateChange((event, session) => {

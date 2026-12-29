@@ -1,10 +1,10 @@
 // 마이페이지의 기기·서버 동작 — 로그아웃 · 계정(게스트 포함) 삭제 · 프로필 읽기·저장 · 구글 계속하기 · 저장 데이터 초기화.
 // 웹 원본: apps/web/app/mypage/page.tsx · settings/page.tsx · components/AccountSection.tsx (기준 커밋 0d145a1).
 // 순서 규칙은 accountCore.ts(테스트 대상), 여기는 앱 모듈(supabase·apiClient·localStorage)에 묶는 얇은 층.
-import type { User } from '@supabase/supabase-js';
+import { isAuthSessionMissingError, type User } from '@supabase/supabase-js';
 
 import { deleteMyAccount } from '~/lib/core/apiClient';
-import { ensureAnonymousSession } from '~/lib/core/anonymousSession';
+import { endSession, ensureAnonymousSession } from '~/lib/core/anonymousSession';
 import { runOAuthSession } from '~/features/auth/oauthSession';
 import { discardCapturedGuestData } from '~/lib/core/guestMerge';
 import { clearSavedAll } from '~/lib/core/savedFacilities';
@@ -78,7 +78,9 @@ export async function loadProfile(): Promise<Profile> {
 /** 표시 이름 저장 — 원격(public.users)에 먼저 쓰고 성공한 뒤에 기기 캐시를 갱신한다(웹과 같다). 실패하면 던진다. */
 export async function saveNickname(nickname: string): Promise<void> {
   const supabase = createPublicClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  // 확인 실패를 '비로그인'으로 읽으면 기기에만 저장하고 성공으로 끝난다. 정말 세션이 없을 때만 기기 저장이 전부다.
+  if (userError && !isAuthSessionMissingError(userError)) throw userError;
   if (user) {
     // nickname_source='user' — 없으면 다음 소셜 로그인에서 프로바이더 이름으로 덮인다.
     const { error } = await supabase.from('users').update({ nickname, nickname_source: 'user' }).eq('id', user.id);
@@ -90,7 +92,7 @@ export async function saveNickname(nickname: string): Promise<void> {
 /** 로그아웃 — 세션 종료 + 이 기기의 개인 데이터 삭제. 새 게스트 세션은 SessionBootstrap 이 SIGNED_OUT 에서 만든다. */
 export async function signOutAndClear(): Promise<void> {
   try {
-    await createPublicClient().auth.signOut();
+    await endSession();
   } catch (err) {
     console.warn('[mypage] 로그아웃 실패', err);
   } finally {
@@ -102,7 +104,7 @@ export async function signOutAndClear(): Promise<void> {
 export function deleteAccountOrGuestData(): Promise<'ok' | 'failed'> {
   return runAccountDeletion({
     deleteOnServer: () => deleteMyAccount(),
-    signOutLocal: async () => { await createPublicClient().auth.signOut({ scope: 'local' }); },
+    signOutLocal: () => endSession('local'),
     clearLocalData: () => {
       discardCapturedGuestData();
       clearUserScopedData();

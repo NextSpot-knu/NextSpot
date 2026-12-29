@@ -1,8 +1,8 @@
-// 운영자 공개 설정(점검 모드·공지·혼잡 경계) — 앱을 켤 때 한 번 조회한다.
+// 운영자 공개 설정(점검 모드·공지·혼잡 경계) — 앱을 켤 때, 그리고 1분 넘게 지나 앱으로 돌아올 때 조회한다.
 //
 // 웹 원본: apps/web/components/shell/PublicSettingsProvider.tsx (기준 커밋 e07ea61)
-// 파싱·폴백 판정은 웹 순수 모듈 `@/lib/publicSettings` 를 그대로 쓴다. 조회 실패(404·타임아웃·형식 이상)는 전부 '평소 화면'
-// (FALLBACK_PUBLIC_SETTINGS)이다 — 실패를 점검으로 보이면 멀쩡한 서비스를 우리 손으로 내리는 것이다.
+// 파싱·폴백 판정은 웹 순수 모듈 `@/lib/publicSettings` 를 그대로 쓴다. 첫 조회 실패(404·타임아웃·형식 이상)는 전부 '평소 화면'
+// (FALLBACK_PUBLIC_SETTINGS)이고, 돌아와서 한 조회의 실패는 직전 값을 둔다 — 실패를 점검으로 보이면 멀쩡한 서비스를 우리 손으로 내리는 것이다.
 // 바꾼 것:
 //   · 경로 판정(isTouristPath) 없음 — 앱은 관광객 화면만 있다.
 //   · 점검 화면·공지 배너는 최소 자리 컴포넌트다. 문구는 props(labels)로 받는다 — 앱 i18n 이 붙으면 AppProviders 가
@@ -17,6 +17,7 @@ import {
   type PublicSettings,
 } from '@/lib/publicSettings';
 
+import { appStateEnv, startVisibilityPoller } from '../platform/appState';
 import { apiClient } from './apiClient';
 import { readDismissedNotice, shouldShowNotice, writeDismissedNotice } from './noticeDismissal';
 
@@ -24,6 +25,8 @@ export type { PublicSettings } from '@/lib/publicSettings';
 
 /** 기본 타임아웃보다 짧게 — 없어도 앱이 정상 동작하는 값이다. */
 export const PUBLIC_SETTINGS_TIMEOUT_MS = 4000;
+/** 앱으로 돌아왔을 때 다시 물을 최소 간격 — 앱은 며칠 떠 있어 한 번만 물으면 점검 화면에 갇힌다. */
+const PUBLIC_SETTINGS_RECHECK_MS = 60 * 1000;
 
 const PublicSettingsContext = createContext<PublicSettings>(FALLBACK_PUBLIC_SETTINGS);
 
@@ -64,15 +67,29 @@ export function PublicSettingsProvider({
 
   useEffect(() => {
     let alive = true;
-    (async () => {
+    const load = async () => {
       try {
-        const data = await apiClient.get('/api/v1/system/public-settings', { timeoutMs: PUBLIC_SETTINGS_TIMEOUT_MS });
-        if (alive) setSettings(parsePublicSettings(data));
+        const data = await apiClient.get('/api/v1/system/public-settings', {
+          skipAuth: true,
+          timeoutMs: PUBLIC_SETTINGS_TIMEOUT_MS,
+        });
+        // 'fallback' 은 서버도 설정을 못 읽었다는 뜻 — 실패와 같이 지금 값을 둔다.
+        if (alive && data?.source !== 'fallback') setSettings(parsePublicSettings(data));
       } catch {
-        // 조용히 폴백 — 지금 정상 상태다.
+        // 지금 값을 그대로 둔다(처음이면 평소 화면).
       }
-    })();
-    return () => { alive = false; };
+    };
+    void load();
+    // 틱을 뺀 폴러 — 보이는 동안 주기로 묻지 않고, 돌아왔을 때 간격이 지났으면 한 번만 묻는다.
+    const stop = startVisibilityPoller(load, PUBLIC_SETTINGS_RECHECK_MS, {}, {
+      ...appStateEnv(),
+      setInterval: () => null,
+      clearInterval: () => {},
+    });
+    return () => {
+      alive = false;
+      stop();
+    };
   }, []);
 
   const value = useMemo(() => settings, [settings]);

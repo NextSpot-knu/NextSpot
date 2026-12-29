@@ -323,11 +323,11 @@ export default function RecommendScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={data.refreshing ? t('recommend.loadingMore') : t('recommend.seeOther')}
-                accessibilityState={{ disabled: data.refreshing, busy: data.refreshing }}
-                disabled={data.refreshing}
+                accessibilityState={{ disabled: loading || data.refreshing, busy: data.refreshing }}
+                disabled={loading || data.refreshing}
                 onPress={() => void data.handleRefresh()}
                 className={`min-h-[44px] w-full flex-row items-center justify-center gap-[8px] rounded-xl border border-line bg-white py-[12px] ${
-                  data.refreshing ? 'opacity-50' : ''
+                  loading || data.refreshing ? 'opacity-50' : ''
                 }`}
                 style={{ boxShadow: shadows.surface }}
               >

@@ -16,7 +16,6 @@ import { ensureAnonymousSession } from './anonymousSession';
 import { env } from './env';
 import {
   AuthError,
-  CLIENT_HEADER,
   clientPlatformFrom,
   createRequester,
   httpStatus,
@@ -46,8 +45,6 @@ export {
 } from './httpCore';
 export type { PlaceCategory, TravelContext, VoiceAppCommand } from './travelContextTypes';
 
-const platform = clientPlatformFrom(Platform.OS);
-
 const request = createRequester({
   baseUrl: env.apiUrl,
   fetch: (input, init) => fetch(input, init),
@@ -55,16 +52,8 @@ const request = createRequester({
     const { data: { session } } = await createPublicClient().auth.getSession();
     return session?.access_token ?? null;
   },
-  platform,
+  platform: clientPlatformFrom(Platform.OS),
 });
-
-/** 백엔드 캐시 워밍 — 발사 후 망각. 실패는 전부 무시한다. */
-export function warmBackend(): void {
-  try {
-    const headers: Record<string, string> = platform ? { [CLIENT_HEADER]: platform } : {};
-    void fetch(`${env.apiUrl}/api/v1/warmup`, { method: 'GET', headers }).catch(() => {});
-  } catch { /* 무시 */ }
-}
 
 // D5: TourAPI 마지막 동기화 신선도 — GET /api/v1/freshness.
 export interface FreshnessResponse {
@@ -153,6 +142,7 @@ export async function getCongestionEstimates(
   options?: { timeoutMs?: number; signal?: AbortSignal },
 ): Promise<CongestionEstimatesResponse> {
   return apiClient.get('/api/v1/congestion/estimates', {
+    skipAuth: true,
     timeoutMs: options?.timeoutMs ?? 8000,
     signal: options?.signal,
   });
@@ -275,6 +265,7 @@ export async function getParkingLots(
   options?: { radiusM?: number; signal?: AbortSignal },
 ): Promise<ParkingLotsResponse> {
   return apiClient.get('/api/v1/area-demand/parking-lots', {
+    skipAuth: true,
     params: { lat: String(point.lat), lng: String(point.lng), radiusM: String(options?.radiusM ?? 5000) },
     timeoutMs: 6000,
     signal: options?.signal,

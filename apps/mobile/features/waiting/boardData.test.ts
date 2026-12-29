@@ -7,7 +7,9 @@ import {
   buildSector,
   displayWalkingMinutes,
   estimateLevelOf,
+  estimateLevelsOf,
   menusOf,
+  mergeSectors,
   photoUrlsOf,
   sortRows,
   type BoardRow,
@@ -111,5 +113,18 @@ assert.equal(estimateLevelOf({ ...est, observedAt: hourAgo }, new Date(NOW.getTi
 assert.equal(estimateLevelOf({ ...est, level: 1.5 }, NOW), null);
 assert.equal(estimateLevelOf({ ...est, source: 'measured' }, NOW), null);
 assert.equal(estimateLevelOf(null, NOW), null);
+
+// 60분 판정은 받은 때가 아니라 계산하는 때 — 같은 원본이 한 시간 뒤에는 사라진다
+assert.deepEqual(estimateLevelsOf({ a: est, b: null }, NOW), { a: 0.3 });
+assert.deepEqual(estimateLevelsOf({ a: est }, new Date(NOW.getTime() + 56 * 60_000)), {});
+
+// 일부 실패(undefined)는 이전 구역을 제자리에 남기고, 받았지만 0곳(null)은 뺀다
+{
+  const s = (type: string, id: string) => ({ type, rows: [{ ...base, facilityId: id }] });
+  const prev = [s('restaurant', 'r0'), s('cafe', 'c0'), s('culture', 'u0')];
+  const merged = mergeSectors([s('restaurant', 'r1'), undefined, undefined, null], prev);
+  assert.deepEqual(merged.map((x) => x.rows[0].facilityId), ['r1', 'c0']);
+  assert.deepEqual(mergeSectors([undefined, s('cafe', 'c1'), null, null], []).map((x) => x.type), ['cafe']);
+}
 
 console.log('boardData.test.ts ok');

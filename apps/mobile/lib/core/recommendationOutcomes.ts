@@ -86,45 +86,53 @@ export function queueRecommendationOutcome(
 export function flushRecommendationOutcomes(): Promise<void> {
   if (flushing) return flushing;
   flushing = (async () => {
-    const cutoff = Date.now() - MAX_QUEUE_AGE_MS;
-    const queue = readQueue()
-      .filter((item) => item.queuedAt >= cutoff)
-      .sort((a, b) => a.queuedAt - b.queuedAt);
-    const remaining: QueuedOutcome[] = [];
-    for (let index = 0; index < queue.length; index++) {
-      const item = queue[index];
-      try {
-        const response = await apiClient.patch(`/api/v1/recommendations/${item.recommendationId}/outcome`, {
-          stage: item.stage,
-          rating: item.rating,
-          observedCongestion: item.observedCongestion,
-        });
-        if (item.stage === 'rated' && item.observedCongestion) {
-          appEvents.emit('crowd-answer', {
-            recommendationId: item.recommendationId,
-            crowdAnswer: readCrowdAnswer(response),
-          });
-        }
-      } catch (err) {
-        if (isPermanentFailure(err)) {
-          console.warn('recommendation_outcome_dropped', {
-            recommendationId: item.recommendationId,
-            stage: item.stage,
-            status: httpStatus(err),
-          });
-          continue;
-        }
-        remaining.push(...queue.slice(index));
-        break;
-      }
-    }
-
-    // 루프 동안 새로 쌓인 항목을 합친다(만료 필터를 다시 걸어서 — 웹 주석 참고).
-    const handled = new Set(queue.map(operationKey));
-    const arrivedDuringFlush = readQueue().filter(
-      (item) => !handled.has(operationKey(item)) && item.queuedAt >= cutoff,
-    );
-    writeQueue([...remaining, ...arrivedDuringFlush]);
+    // 전송을 기다리는 사이 쌓였거나 고쳐진 기록까지 이어서 보낸다. 일시 실패면 멈춘다(다음 계기에 다시).
+    while (await flushOnce());
   })().finally(() => { flushing = null; });
   return flushing;
+}
+
+/** 지금 큐를 한 번 보낸다. true = 끝까지 보냈고 그 사이 새 기록이 있다. */
+async function flushOnce(): Promise<boolean> {
+  if (!readQueue().length) return false;
+  const cutoff = Date.now() - MAX_QUEUE_AGE_MS;
+  const queue = readQueue()
+    .filter((item) => item.queuedAt >= cutoff)
+    .sort((a, b) => a.queuedAt - b.queuedAt);
+  // 이번에 보냈거나 버린 항목 — 키가 아니라 내용으로 센다(보내는 사이 고친 항목은 새 기록이다).
+  const done = new Set<string>();
+  let failed = false;
+  for (const item of queue) {
+    try {
+      const response = await apiClient.patch(`/api/v1/recommendations/${item.recommendationId}/outcome`, {
+        stage: item.stage,
+        rating: item.rating,
+        observedCongestion: item.observedCongestion,
+      });
+      if (item.stage === 'rated' && item.observedCongestion) {
+        appEvents.emit('crowd-answer', {
+          recommendationId: item.recommendationId,
+          crowdAnswer: readCrowdAnswer(response),
+        });
+      }
+    } catch (err) {
+      if (isPermanentFailure(err)) {
+        console.warn('recommendation_outcome_dropped', {
+          recommendationId: item.recommendationId,
+          stage: item.stage,
+          status: httpStatus(err),
+        });
+        done.add(JSON.stringify(item));
+        continue;
+      }
+      failed = true;
+      break;
+    }
+    done.add(JSON.stringify(item));
+  }
+
+  // 되쓰기 직전에 다시 읽어 끝난 것과 만료된 것만 뺀다 — 그 사이 쌓인 기록은 남고, 계정이 바뀌어 비워진 큐는 되살리지 않는다.
+  const left = readQueue().filter((item) => item.queuedAt >= cutoff && !done.has(JSON.stringify(item)));
+  writeQueue(left);
+  return !failed && left.length > 0;
 }

@@ -29,13 +29,11 @@ function writeLocal(list: SavedRecord[]): void {
   } catch { /* 무시 */ }
 }
 
+/** 지금 세션의 uid(없으면 null). 확인하지 못했으면 던진다 — '비로그인'과 섞으면 보류 삭제가 사라져 지운 장소가 되살아난다. */
 async function currentUserId(): Promise<string | null> {
-  try {
-    const { data: { user } } = await createPublicClient().auth.getUser();
-    return user?.id ?? null;
-  } catch {
-    return null;
-  }
+  const { data: { session }, error } = await createPublicClient().auth.getSession();
+  if (error) throw error;
+  return session?.user?.id ?? null;
 }
 
 function loadPendingDeletes(): string[] {
@@ -82,31 +80,46 @@ async function deleteRemote(uid: string, id: string): Promise<boolean> {
   }
 }
 
-/** 로컬 ↔ 원격 병합. 세션이 없으면 로컬 그대로. */
+let syncing: { uid: string; done: Promise<void> } | null = null;
+
+/** 로컬 ↔ 원격 병합. 세션이 없거나 실패하면 로컬 그대로. 같은 사용자의 동기화가 진행 중이면 그것을 함께 기다린다. */
 export async function syncSaved(): Promise<SavedRecord[]> {
-  const local = loadSavedLocal();
-  const uid = await currentUserId();
-  if (!uid) return local;
-
-  let remote: SavedRecord[] = [];
   try {
-    const { data, error } = await createPublicClient()
-      .from('saved_facilities')
-      .select('data')
-      .eq('user_id', uid);
-    if (error) return local;
-    remote = (data ?? [])
-      .map((r) => (r as { data: SavedRecord }).data)
-      .filter((b): b is SavedRecord => !!b && typeof b.id === 'string');
-  } catch {
-    return local;
-  }
+    const uid = await currentUserId();
+    if (uid) {
+      if (syncing?.uid !== uid) {
+        const done = syncForUser(uid).finally(() => {
+          if (syncing?.done === done) syncing = null;
+        });
+        syncing = { uid, done };
+      }
+      await syncing.done;
+    }
+  } catch { /* 로컬 유지 */ }
+  // 기다리는 동안 저장·삭제한 것까지 담기게 병합 결과가 아니라 지금 로컬을 돌려준다.
+  return loadSavedLocal();
+}
 
+async function syncForUser(uid: string): Promise<void> {
+  const before = loadSavedLocal();
+  const { data, error } = await createPublicClient()
+    .from('saved_facilities')
+    .select('data')
+    .eq('user_id', uid);
+  if (error) return;
+  const remote = (data ?? [])
+    .map((r) => (r as { data: SavedRecord }).data)
+    .filter((b): b is SavedRecord => !!b && typeof b.id === 'string');
+
+  // 왕복 사이에 계정이 바뀌었으면 앞 사용자의 목록을 쓰지 않는다. 여기부터 writeLocal 까지는 끊기지 않는다(await 없음).
+  if ((await currentUserId()) !== uid) return;
   // 왕복 사이에 사용자가 저장·삭제했을 수 있다 — 로컬을 다시 읽는다.
   const fresh = loadSavedLocal();
   const pending = loadPendingDeletes();
-  const merged = mergeSaved(fresh, remote, pending);
-  writeLocal(merged);
+  // 그 사이 지운 것은 원격 삭제까지 끝나 보류 목록에 없을 수 있다 — 지우기 전에 받은 원격 행으로 되살리지 않는다.
+  const freshIds = new Set(fresh.map((b) => b.id));
+  const removed = before.map((b) => b.id).filter((id) => !freshIds.has(id));
+  writeLocal(mergeSaved(fresh, remote, [...pending, ...removed]));
 
   if (pending.length) {
     const deleted = new Set<string>();
@@ -117,20 +130,17 @@ export async function syncSaved(): Promise<SavedRecord[]> {
     writePendingDeletes(loadPendingDeletes().filter((id) => !deleted.has(id)));
   }
 
-  const remoteIds = new Set(remote.map((b) => b.id));
-  const deleting = new Set(pending);
-  const localOnly = fresh.filter((b) => !remoteIds.has(b.id) && !deleting.has(b.id));
-  if (localOnly.length) {
-    try {
-      await createPublicClient()
-        .from('saved_facilities')
-        .upsert(
-          localOnly.map((b) => ({ user_id: uid, facility_id: b.id, data: b })),
-          { onConflict: 'user_id,facility_id' },
-        );
-    } catch { /* 다음 동기화에서 재시도 */ }
+  // 삭제 왕복 사이에 지운 장소를 다시 올리지 않게 지금 로컬에서 고른다. 실패하면 다음 동기화에서 재시도한다.
+  const skip = new Set([...remote.map((b) => b.id), ...loadPendingDeletes()]);
+  const localOnly = loadSavedLocal().filter((b) => !skip.has(b.id));
+  if (localOnly.length && (await currentUserId()) === uid) {
+    await createPublicClient()
+      .from('saved_facilities')
+      .upsert(
+        localOnly.map((b) => ({ user_id: uid, facility_id: b.id, data: b })),
+        { onConflict: 'user_id,facility_id' },
+      );
   }
-  return merged;
 }
 
 export async function saveBookmark(bookmark: SavedRecord): Promise<void> {
@@ -142,9 +152,9 @@ export async function saveBookmark(bookmark: SavedRecord): Promise<void> {
   const pending = loadPendingDeletes();
   if (pending.includes(bookmark.id)) writePendingDeletes(pending.filter((v) => v !== bookmark.id));
 
-  const uid = await currentUserId();
-  if (!uid) return;
   try {
+    const uid = await currentUserId();
+    if (!uid) return;
     await createPublicClient()
       .from('saved_facilities')
       .upsert({ user_id: uid, facility_id: bookmark.id, data: bookmark }, { onConflict: 'user_id,facility_id' });
@@ -159,7 +169,7 @@ export async function removeBookmark(id: string): Promise<void> {
     loadPending: loadPendingDeletes,
     writePending: writePendingDeletes,
     deleteRemote: async (target) => {
-      const uid = await currentUserId();
+      const uid = await currentUserId(); // 확인 실패는 던져 보류로 남긴다
       if (!uid) return true; // 비로그인 — 지울 원격이 없으니 보류에서 뺀다
       return deleteRemote(uid, target);
     },
@@ -173,12 +183,12 @@ export async function clearSavedAll(): Promise<void> {
   writePendingDeletes([...new Set([...loadPendingDeletes(), ...ids])]);
   const cleared = new Set(ids);
   const dropPending = () => writePendingDeletes(loadPendingDeletes().filter((id) => !cleared.has(id)));
-  const uid = await currentUserId();
-  if (!uid) {
-    dropPending(); // 비로그인 — 지울 원격이 없다
-    return;
-  }
   try {
+    const uid = await currentUserId();
+    if (!uid) {
+      dropPending(); // 비로그인 — 지울 원격이 없다
+      return;
+    }
     const { error } = await createPublicClient()
       .from('saved_facilities')
       .delete()

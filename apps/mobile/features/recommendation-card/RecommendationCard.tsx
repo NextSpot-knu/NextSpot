@@ -58,6 +58,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useNavInsets } from '~/components/navigation/navMetrics';
 import { ErrorState, Gradient, Icon, Pressable, Skeleton, Text, cn, toast, useReduceMotion } from '~/components/ui';
+import { useFocusedInterval } from '~/components/ui/NowChip';
 import { RingSpinner } from '~/components/ui/RingSpinner';
 import { apiClient, reportFacilityAvailability, type TravelContext } from '~/lib/core/apiClient';
 import { useBusyThreshold } from '~/lib/core/publicSettings';
@@ -291,11 +292,10 @@ function CardBody(props: CardBodyProps) {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const scrollRef = useRef<ScrollView>(null);
 
-  useEffect(() => {
-    setNow(new Date());
-    const timer = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
+  // 장소 세대 — 요청이 날아가는 동안 다른 장소로 넘어갔으면 늦은 응답을 새 카드에 붙이지 않는다.
+  const placeGen = useRef(0);
+
+  useFocusedInterval(() => setNow(new Date()), 60_000);
 
   const rank = useMemo(() => {
     if (c.userPicked) return null;
@@ -310,10 +310,12 @@ function CardBody(props: CardBodyProps) {
 
   // 다른 장소로 바뀌면 이전 장소의 로컬 상태를 비우고 맨 위부터(웹 title 효과).
   useEffect(() => {
+    placeGen.current += 1;
     scrollRef.current?.scrollTo({ y: 0, animated: false });
     setConfirmed(null);
     setLocalReport(null);
     setHoursPrompt(false);
+    setHoursBusy(false);
     setHoursError(false);
     setLocalAvailability(null);
     setLocalHours(null);
@@ -569,12 +571,16 @@ function CardBody(props: CardBodyProps) {
       if (answer === 'closed') doReject();
       else doAccept('walk');
     };
+    const gen = placeGen.current;
     setHoursBusy(true);
     setHoursError(false);
     try {
-      setLocalAvailability(await reportFacilityAvailability(f.id, answer));
+      const evidence = await reportFacilityAvailability(f.id, answer);
+      if (gen !== placeGen.current) return;
+      setLocalAvailability(evidence);
       finish();
     } catch (err) {
+      if (gen !== placeGen.current) return;
       if (hoursAnswerNotRecorded(err)) {
         // 게스트(403)·같은 네트워크의 다른 계정이 이미 알린 곳(429) — 판단은 잇되 '확인' 칩은 만들지 않는다.
         setLocalHours(answer);
@@ -584,16 +590,18 @@ function CardBody(props: CardBodyProps) {
         setHoursError(true);
       }
     } finally {
-      setHoursBusy(false);
+      if (gen === placeGen.current) setHoursBusy(false);
     }
   };
   const refreshLive = async () => {
     if (!model.canLiveRefresh || liveLoading || cooldown) return;
+    const gen = placeGen.current;
     setLiveLoading(true);
     try {
       const res = (await apiClient.get(
         `/api/v1/infrastructures/live-detail/${encodeURIComponent(model.liveContentId as string)}?contentTypeId=${model.liveContentTypeId}`,
       )) as (LiveDetail & { source?: string }) | null;
+      if (gen !== placeGen.current) return;
       if (res?.source === 'tourapi-live') {
         const next: LiveDetail = {
           operatingHours: res.operatingHours ?? null,
@@ -616,7 +624,7 @@ function CardBody(props: CardBodyProps) {
     } catch {
       /* 무해 폴백 — 캐시된 값을 그대로 둔다(에러 알림 없음) */
     } finally {
-      setLiveLoading(false);
+      if (gen === placeGen.current) setLiveLoading(false);
     }
   };
 

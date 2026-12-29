@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 
+import { createClient } from '@supabase/supabase-js';
+
 import {
   EVENT_PROPS,
   FLUSH_DELAY_MS,
@@ -21,11 +23,12 @@ function recorderHarness(overrides: Partial<UsageRecorderDeps> = {}) {
   const sent: UsageRow[][] = [];
   const timers: { fn: () => void; ms: number; cancelled: boolean }[] = [];
   let error: unknown = null;
+  let status: number | undefined;
   const deps: UsageRecorderDeps = {
     enabled: () => true,
     insert: () => async (rows) => {
       sent.push(rows);
-      return { error };
+      return { error, status };
     },
     anonId: () => 'anon-1234',
     sessionId: () => 'sess-1234',
@@ -44,8 +47,9 @@ function recorderHarness(overrides: Partial<UsageRecorderDeps> = {}) {
     recorder: createUsageRecorder(deps),
     sent,
     timers,
-    fail(e: unknown) {
+    fail(e: unknown, s?: number) {
       error = e;
+      status = s;
     },
     fire() {
       for (const t of timers.splice(0)) if (!t.cancelled) t.fn();
@@ -122,10 +126,34 @@ async function main() {
     h.recorder.trackEvent('nope' as never);
     assert.equal(h.recorder.pending, 0);
   }
-  // 첫 실패 뒤에는 그만 보낸다(웹과 같다)
-  {
+  // 끊김·서버 장애는 그 묶음만 버리고 계속 기록한다
+  for (const status of [0, 503]) {
     const h = recorderHarness();
-    h.fail({ message: 'relation does not exist' });
+    h.fail({ message: 'TypeError: Network request failed', code: '' }, status);
+    h.recorder.trackEvent('page_view');
+    await h.recorder.flush();
+    assert.equal(h.recorder.stopped, false);
+    assert.equal(h.recorder.pending, 0, '큐는 쌓이지 않는다');
+    h.fail(null, 201);
+    h.recorder.trackEvent('rec_next');
+    await h.recorder.flush();
+    assert.deepEqual(h.sent[1].map((r) => r.event), ['rec_next']);
+  }
+  // 설치된 supabase-js 가 네트워크 실패를 정말 status 0 으로 주는지
+  {
+    const client = createClient('https://x.test', 'anon', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: async () => { throw new TypeError('Network request failed'); } },
+    });
+    const h = recorderHarness({ insert: () => (rows) => client.from('usage_events').insert(rows) });
+    h.recorder.trackEvent('page_view');
+    await h.recorder.flush();
+    assert.equal(h.recorder.stopped, false);
+  }
+  // 표·권한 오류 뒤에는 그만 보낸다(웹과 같다)
+  for (const status of [404, 403, undefined]) {
+    const h = recorderHarness();
+    h.fail({ message: 'relation does not exist' }, status);
     h.recorder.trackEvent('page_view');
     await h.recorder.flush();
     assert.ok(h.recorder.stopped);

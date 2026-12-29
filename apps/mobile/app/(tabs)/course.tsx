@@ -85,9 +85,9 @@ export default function CourseScreen() {
   const { s } = useLocalSearchParams<{ s?: string | string[] }>();
   const shareParam = (Array.isArray(s) ? s[0] : s) ?? null;
 
-  const coords = useCourseLocation();
+  const { coords, ready: locationReady } = useCourseLocation();
   const shared = useSharedCourse(shareParam);
-  const plan = useCoursePlan(coords, !shared.isShareMode);
+  const plan = useCoursePlan(coords, !shared.isShareMode, locationReady);
   const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [builderOpen, setBuilderOpen] = useState(false);
   const [mapState, setMapState] = useState<MapState>('loading');

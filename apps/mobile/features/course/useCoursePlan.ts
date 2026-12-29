@@ -28,7 +28,7 @@ import {
   slotKeysOf,
   slotKeysStale,
 } from './model';
-import { decideCourseFocusRefresh, shouldRecoverOnAuthEvent } from './refreshPolicy';
+import { courseRequestDelay, decideCourseFocusRefresh, shouldRecoverOnAuthEvent } from './refreshPolicy';
 import type { CourseCoords } from './useCourseLocation';
 import { loadTravelContext, saveTravelContext, widenTimeBudget } from './travelContext';
 import type { CourseStop, SequenceItem, SlotOutcome } from './types';
@@ -80,7 +80,8 @@ export interface CoursePlanState {
 /** 세션이 아직 없을 때 로그인 안내를 내기 전에 기다리는 시간(웹 page.tsx:323 — 익명 세션이 늦게 올 수 있다). */
 export const NO_SESSION_GRACE_MS = 2500;
 
-export function useCoursePlan(coords: CourseCoords, enabled: boolean): CoursePlanState {
+/** locationReady — 기준 위치가 정해졌다(useCourseLocation). 그 전에는 첫 계획을 묻지 않는다. */
+export function useCoursePlan(coords: CourseCoords, enabled: boolean, locationReady: boolean): CoursePlanState {
   const t = useT();
   const assumedPreset = useAssumedPreset();
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
@@ -96,6 +97,8 @@ export function useCoursePlan(coords: CourseCoords, enabled: boolean): CoursePla
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
   const fetchGenRef = useRef(0);
+  // 새 요청이 이전 요청을 끊는다 — 버린 계획을 서버가 끝까지 계산하지 않게(60초짜리).
+  const abortRef = useRef<AbortController | null>(null);
   const dispatchedRef = useRef(false);
   const prevPlanRef = useRef<{ planId: string; ids: string[] } | null>(null);
   const userReplanRef = useRef(false);
@@ -156,6 +159,9 @@ export function useCoursePlan(coords: CourseCoords, enabled: boolean): CoursePla
     if (!enabled) return;
     dispatchedRef.current = true;
     const gen = ++fetchGenRef.current;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     const pinList = buildPinList(pins, slotKeys);
     const context = loadTravelContext();
     requestedContextKeyRef.current = JSON.stringify(context);
@@ -180,7 +186,7 @@ export function useCoursePlan(coords: CourseCoords, enabled: boolean): CoursePla
         ...(sequence.length > 0 ? { sequence: sequenceTypesOf(sequence) } : selectedTypes.length > 0 ? { types: selectedTypes } : {}),
         ...(pinList.length > 0 ? { pins: pinList } : {}),
         ...(assumedAt ? { assumedAt } : {}),
-      });
+      }, controller.signal);
       if (gen !== fetchGenRef.current) return; // 구세대 응답 폐기
       graceUsedRef.current = false;
       announceReplan(plan.planId, plan.stops);
@@ -242,9 +248,11 @@ export function useCoursePlan(coords: CourseCoords, enabled: boolean): CoursePla
   const fetchCourseRef = useRef(fetchCourse);
   fetchCourseRef.current = fetchCourse;
 
-  // 화면이 닫힐 때 유예 타이머를 치운다.
+  // 화면이 닫힐 때 유예 타이머와 진행 중인 요청을 치운다(세대를 올려 끊긴 요청이 오류로 보이지 않게).
   useEffect(
     () => () => {
+      fetchGenRef.current += 1;
+      abortRef.current?.abort();
       if (graceTimerRef.current) clearTimeout(graceTimerRef.current);
     },
     [],
@@ -281,15 +289,16 @@ export function useCoursePlan(coords: CourseCoords, enabled: boolean): CoursePla
     }, [enabled]),
   );
 
-  // 재조회 디바운스 — 칩 연타·순서 이동마다 즉시 보내지 않고 마지막 변경 500ms 뒤 한 번. 첫 요청은 지연 없이.
+  // 재조회 디바운스 — 칩 연타·순서 이동마다 즉시 보내지 않고 마지막 변경 500ms 뒤 한 번. 첫 요청은 위치가 정해지는 대로.
   useEffect(() => {
     // 가려진 탭은 보내지 않는다 — 대기 탭에서 가정 시각을 바꾸거나 떠날 때 입력을 비워도 POST 가 나가지 않는다(웹은 언마운트라 없다).
-    if (!focusedRef.current && dispatchedRef.current) return undefined;
+    const delay = courseRequestDelay({ dispatched: dispatchedRef.current, focused: focusedRef.current, locationReady });
+    if (delay === null) return undefined;
     const timer = setTimeout(() => {
       void fetchCourse();
-    }, dispatchedRef.current ? 500 : 0);
+    }, delay);
     return () => clearTimeout(timer);
-  }, [fetchCourse]);
+  }, [fetchCourse, locationReady]);
 
   const widenTimeAndReplan = useCallback(() => {
     const next = widenTimeBudget(loadTravelContext());

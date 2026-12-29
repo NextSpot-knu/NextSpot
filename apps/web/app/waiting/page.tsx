@@ -665,6 +665,8 @@ export default function WaitingBoardPage() {
   const BOARD_CACHE_KEY = regionCacheKey(BOARD_CACHE_BASE_KEY, pack.id);
 
   const [sectors, setSectors] = useState<Sector[] | null>(null);
+  const sectorsRef = useRef(sectors);
+  useEffect(() => { sectorsRef.current = sectors; }, [sectors]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   // 보드가 다 차기 전에 먼저 도착한 섹션들(I36) — 로딩 중에만 그린다. 어느 프리셋의 조각인지 함께 둔다:
@@ -973,7 +975,12 @@ export default function WaitingBoardPage() {
     let anySucceeded = false;
 
     results.forEach((r, i) => {
-      if (r.status !== "fulfilled") return;
+      if (r.status !== "fulfilled") {
+        // 조용한 새로고침(같은 가정 시각)에서 실패한 유형은 이전 섹터를 남긴다 — 일부 실패가 멀쩡하던 섹터를 지우지 않게.
+        const kept = silentRefresh ? sectorsRef.current?.find((s) => s.type === BOARD_TYPES[i]) : undefined;
+        if (kept) nextSectors.push(kept);
+        return;
+      }
       anySucceeded = true;
       const sector = buildSector(BOARD_TYPES[i], r.value, localeRef.current);
       if (sector) nextSectors.push(sector);

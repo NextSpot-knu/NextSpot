@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { curveForBase, forecastArrivalTimes, levelFromForecast, mergeAreaCurve, usableCurve } from './areaCurve';
+import { curveBaseKey, curveForBase, forecastArrivalTimes, levelFromForecast, mergeAreaCurve, usableCurve } from './areaCurve';
 import { BOARD_CACHE_MAX_AGE_MS, parseBoardCache } from './boardCache';
 
 const HOUR = 3600_000;
@@ -65,5 +65,10 @@ assert.equal(curveForBase({}, 'now'), null);
   assert.deepEqual(mergeAreaCurve(prev, 'now', { 14: 0.5 }), { now: { 14: 0.5 } });
 }
 assert.equal(parseBoardCache(null, now), null);
+
+// '지금' 곡선은 KST 날짜로 가른다 — 어제 곡선이 오늘 같은 시각에 쓰이지 않는다(23:59 → 00:00 KST)
+assert.equal(curveBaseKey(null, kst('2026-11-02T14:59:00Z')), 'now:2026-11-02');
+assert.equal(curveBaseKey(null, kst('2026-11-02T15:00:00Z')), 'now:2026-11-03');
+assert.equal(curveBaseKey(5, now), '5');
 
 console.log('areaCurve.test.ts ok');

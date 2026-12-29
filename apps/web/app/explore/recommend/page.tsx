@@ -1112,6 +1112,8 @@ function RecommendContent() {
         console.warn("refresh fetch failed, showing empty recommendations:", e);
         setRecommendations([]);
         setLoadFailed(true);
+        toast.error(t("recommend.refreshError"));
+        return;
       }
       toast.success(t("recommend.refreshed"));
     } catch (err) {

@@ -73,6 +73,22 @@ async function main() {
     f.advance(400); // 방금 돌았으니 절반 안쪽 틱은 건너뛴다
     assert.equal(runs, 1);
   }
+  // 틱을 뺀 환경(공개 설정) — 돌아왔을 때 간격이 지났으면 한 번, 안 지났으면 안 묻는다.
+  {
+    const f = fakeEnv();
+    let runs = 0;
+    startVisibilityPoller(() => { runs += 1; }, 1000, {}, { ...f.env, setInterval: () => null, clearInterval: () => {} });
+    f.advance(5000);
+    assert.equal(runs, 0, '보이는 동안은 묻지 않는다');
+    f.setHidden(true);
+    f.setHidden(false);
+    assert.equal(runs, 1);
+    await flush();
+    f.advance(900);
+    f.setHidden(true);
+    f.setHidden(false);
+    assert.equal(runs, 1);
+  }
   // keepWhileHidden 이면 숨어도 돈다.
   {
     const f = fakeEnv();

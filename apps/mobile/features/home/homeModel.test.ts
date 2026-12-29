@@ -6,6 +6,7 @@ import {
   buildInsteadHref,
   buildPinMarkers,
   canSeeInstead,
+  distanceM,
   estimatesFromFeed,
   festivalFocus,
   isAreaLevelAddress,
@@ -13,6 +14,7 @@ import {
   mapInfrastructures,
   matchesCuisineChip,
   NO_CONVENIENCE,
+  nearestTo,
   journeyCardMaxHeight,
   JOURNEY_MIN_HEIGHT,
   keyboardCoverFor,
@@ -91,6 +93,18 @@ assert.equal(walkingMinutes(500), Math.ceil((500 * 1.18) / 66.67));
 assert.equal(walkingMinutes(Number.NaN), 1);
 
 const far = fac({ id: 'far', latitude: 35.845, longitude: 129.23 });
+
+// 가장 가까운 곳 — 거리순 정렬의 첫째와 같다(같은 거리면 앞선 것).
+{
+  const origin = { latitude: 35.835, longitude: 129.21 };
+  const near1 = fac({ id: 'n1', latitude: 35.836, longitude: 129.211 });
+  const near2 = fac({ id: 'n2', latitude: 35.836, longitude: 129.211 });
+  const list = [far, near1, near2];
+  const sorted = [...list].sort((a, b) => distanceM(origin, a) - distanceM(origin, b));
+  assert.equal(nearestTo(origin, list), sorted[0]);
+  assert.equal(nearestTo(origin, list)?.id, 'n1');
+  assert.equal(nearestTo(origin, []), null);
+}
 
 // 핀 — 묶음은 가장 붐비는 24시간 안 실측 + 최소 순위, 선택은 묶음 키로.
 const a = fac({ id: 'a', address: '경북 경주시 황남동 123-4', congestionLevel: 0.2, lastUpdated: iso(10), source: 'user_report' });

@@ -25,6 +25,7 @@ export interface SessionLike {
 export interface GuestMergeDeps {
   store(): KeyValueStore | null;
   now(): number;
+  /** 지금 세션. 없으면 null, 확인하지 못했으면 던진다. */
   getSession(): Promise<SessionLike | null>;
   /** 서버에 게스트 토큰으로 데이터를 옮겨 달라고 한다(POST /account/merge-guest). */
   merge(guestToken: string): Promise<unknown>;
@@ -80,7 +81,7 @@ export function createGuestMerge(deps: GuestMergeDeps) {
 
   /** 로그인(계정 전환) 직전에 부른다 — 지금이 익명 세션이면 그 토큰·uid·시각을 잡아 둔다. */
   async function capture(): Promise<void> {
-    const session = await deps.getSession();
+    const session = await deps.getSession().catch(() => null);
     if (session?.user?.is_anonymous && session.access_token && session.user.id) {
       const value: CapturedGuest = { token: session.access_token, uid: session.user.id, at: deps.now() };
       try {
@@ -94,8 +95,15 @@ export function createGuestMerge(deps: GuestMergeDeps) {
   async function run(): Promise<boolean> {
     const captured = readCaptured(deps.store(), deps.now());
     if (!captured) return true;
+    let session: SessionLike | null;
     try {
-      const session = await deps.getSession();
+      session = await deps.getSession();
+    } catch (err) {
+      // 세션 확인 실패는 '합칠 것 없음'이 아니다 — 잡아 둔 것을 남긴다.
+      deps.warn?.('[auth] 세션을 확인하지 못해 게스트 데이터 병합을 미룬다:', err);
+      return false;
+    }
+    try {
       const uid = session?.user?.id;
       if (uid && captured.uid !== uid) {
         await deps.merge(captured.token);

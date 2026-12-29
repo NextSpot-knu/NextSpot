@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 
+import { haversineMeters } from '@/lib/map/geo';
+
 import { declutterPins, groupSameBuilding, markerLimit, normalizeAddress, PIN_GAP_PX } from './declutter';
 import { regionForKakaoLevel } from './geometry';
 
@@ -33,6 +35,35 @@ assert.equal(normalizeAddress(' 경북 경주시  포석로 1080 '), '경북경�
   assert.deepEqual(clusters.map((c) => c.key), ['building:a,b', 'c', 'd', 'e', 'f']);
   assert.equal(clusters[0].anchor.id, 'b'); // 대표는 첫 구성원(실제 좌표)
   assert.equal(clusters[0].members.length, 2);
+}
+
+// ── 주소 표로 묶어도 모든 묶음과 비교하던 옛 방식과 구성원·순서가 같다 ──
+{
+  type Item = ReturnType<typeof place>;
+  const oldGrouping = (items: Item[]) => {
+    const clusters: Item[][] = [];
+    for (const item of items) {
+      const address = normalizeAddress(item.address);
+      const cluster = clusters.find(([anchor]) => address.length >= 8
+        && normalizeAddress(anchor.address) === address
+        && haversineMeters(anchor.latitude, anchor.longitude, item.latitude, item.longitude) <= 30);
+      if (cluster) cluster.push(item);
+      else clusters.push([item]);
+    }
+    return clusters;
+  };
+  const addresses = ['경상북도 경주시 포석로 1', ' 경상북도 경주시  포석로 1', '경상북도 경주시 첨성로 22', '경주시 황남동', '', null];
+  let seed = 7;
+  const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  let grouped = 0;
+  for (let round = 0; round < 100; round++) {
+    const items = Array.from({ length: 50 }, (_, i) =>
+      place(String(i), random() * 120, random() * 120, addresses[Math.floor(random() * addresses.length)]));
+    const expected = oldGrouping(items);
+    grouped += expected.filter((members) => members.length > 1).length;
+    assert.deepEqual(groupSameBuilding(items).map((c) => c.members), expected);
+  }
+  assert.ok(grouped > 100, '묶이는 경우가 충분히 들어 있어야 비교가 뜻이 있다');
 }
 
 // ── 지도 없음(영역 모름) → 앞에서 자른다 ──

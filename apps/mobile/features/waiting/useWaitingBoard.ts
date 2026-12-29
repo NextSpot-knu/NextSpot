@@ -8,9 +8,11 @@
 // 화면에 돌아올 때(D16 ⓑ, G5a-24): 웹은 라우트가 다시 마운트되며 캐시를 먼저 그린 뒤 로더 없이 다시 받는다 — 앱은 포커스마다 같게.
 // '다시 시도'(D16 ⓓ, G5a-23): 웹처럼 백오프만 풀고 다시 받는다. 자동 재시도 표식은 되돌리지 않는다.
 import { useFocusEffect, useIsFocused } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAssumedPreset } from '~/components/AssumedTimeSelect';
+import { useFocusedInterval } from '~/components/ui/NowChip';
+import { estimatesFromFeed } from '~/features/home/homeModel';
 import { ensureAnonymousSession } from '~/lib/core/anonymousSession';
 import { isServiceUnavailable, loadSharedCongestionEstimates, recommendByType } from '~/lib/core/apiClient';
 import { assumedAtIsoForPreset } from '~/lib/core/assumedTime';
@@ -20,18 +22,21 @@ import { REGION } from '@/lib/region';
 import { arrivalHourOf, boardWaitBaseMs, estimateWait, type WaitEstimate } from '@/lib/waitEstimate';
 
 import { fetchAreaDemandCurve, sessionAreaDemandCurve } from './api';
-import { curveForBase, mergeAreaCurve, usableCurve, type AreaDemandCurve } from './areaCurve';
+import { curveBaseKey, curveForBase, mergeAreaCurve, usableCurve, type AreaDemandCurve } from './areaCurve';
 import {
   BOARD_FILLS_WEAKER_TIERS,
   BOARD_TYPES,
   PER_TYPE_LIMIT,
   buildSector,
-  estimateLevelOf,
+  estimateLevelsOf,
+  mergeSectors,
   type BoardRow,
   type Sector,
 } from './boardData';
 import { loadBoardCache, saveBoardCache } from './boardCache';
 
+/** 추정 피드·'지금' 곡선을 다시 받는 박자. 피드는 4분 공유 캐시, 곡선은 10분 칸(api.ts)이 요청 수를 막는다. */
+const AUX_REFRESH_MS = 5 * 60 * 1000;
 const USER_LOCATION = { lat: REGION.center.lat, lng: REGION.center.lng };
 
 interface Run {
@@ -71,6 +76,8 @@ export function useWaitingBoard(): WaitingBoard {
   // 캐시는 첫 렌더에서 한 번 읽는다(화면이 빈 로더를 거치지 않게). 다른 가정 시각의 캐시는 안 쓴다.
   const [initial] = useState(() => loadBoardCache(preset));
   const [sectors, setSectors] = useState<Sector[] | null>(initial?.sectors ?? null);
+  const sectorsRef = useRef(sectors);
+  sectorsRef.current = sectors;
   const [partialBoard, setPartialBoard] = useState<{ preset: string; sectors: Sector[] } | null>(null);
   const [loading, setLoading] = useState(initial === null);
   const [failed, setFailed] = useState(false);
@@ -182,16 +189,7 @@ export function useWaitingBoard(): WaitingBoard {
       }
 
       if (stale()) return; // 다른 프리셋으로 바뀌었다 — 이 결과는 그리지도 캐시하지도 않는다
-      const next: Sector[] = [];
-      let anyOk = false;
-      results.forEach((r, i) => {
-        if (r.status !== 'fulfilled') return;
-        anyOk = true;
-        const sector = buildSector(BOARD_TYPES[i], r.value, localeRef.current);
-        if (sector) next.push(sector);
-      });
-
-      if (!anyOk) {
+      if (results.every((r) => r.status === 'rejected')) {
         const allUnavailable = results.every((r) => r.status === 'rejected' && isServiceUnavailable(r.reason));
         if (allUnavailable && !unavailableRetriedRef.current) {
           unavailableRetriedRef.current = true;
@@ -208,6 +206,10 @@ export function useWaitingBoard(): WaitingBoard {
         return showFailed();
       }
 
+      const next = mergeSectors(
+        results.map((r, i) => (r.status === 'fulfilled' ? buildSector(BOARD_TYPES[i], r.value, localeRef.current) : undefined)),
+        silent ? (sectorsRef.current ?? []) : [],
+      );
       thisRun.done = true;
       setSectors(next);
       setPartialBoard(null);
@@ -271,64 +273,55 @@ export function useWaitingBoard(): WaitingBoard {
     void fetchBoardRef.current();
   }, []);
 
+  // 'now' 기준 시각은 상태로 고정한다 — 렌더 중 new Date() 는 숫자를 흔든다. 30초마다 갱신(도착 시각은 분까지 말한다),
+  // 대기·순서·한산 시각은 5분 박자(boardWaitBaseMs)로만 다시 센다. 가정 시각이면 그 시각이 기준이다.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useFocusedInterval(() => setNowMs(Date.now()), 30 * 1000);
+
   // ── 보조 피드: 시설별 혼잡 추정 · 권역 수요 곡선. 둘 다 실패해도 내장 시간대 곡선으로 계속한다. ──
-  const [estimateLevels, setEstimateLevels] = useState<Record<string, number>>({});
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      try {
-        const feed = await loadSharedCongestionEstimates();
-        if (!alive || !feed?.available) return;
-        const next: Record<string, number> = {};
-        for (const [id, raw] of Object.entries(feed.estimates ?? {})) {
-          const level = estimateLevelOf(raw);
-          if (level !== null) next[id] = level;
-        }
-        setEstimateLevels(next);
-      } catch {
-        /* 추정 피드 없음 */
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
+  // 추정은 관측 시각이 든 원본을 두고 계산할 때 60분을 본다(홈 useFacilities 와 같다).
+  const [estimateById, setEstimateById] = useState<Record<string, unknown>>({});
+  const estimateLevels = useMemo(() => estimateLevelsOf(estimateById, new Date(nowMs)), [estimateById, nowMs]);
+  const loadEstimates = async () => {
+    try {
+      setEstimateById(estimatesFromFeed(await loadSharedCongestionEstimates()));
+    } catch {
+      /* 추정 피드 없음 — 직전 원본은 60분 판정에 맡긴다 */
+    }
+  };
 
   // 가정 시각이 가리키는 절대 시각 — 대기·한산 시각 계산의 기준점. 'now' 면 null.
   const assumedIso = assumedAtIsoForPreset(preset);
   const baseAtMs = assumedIso ? new Date(assumedIso).getTime() : null;
-  const baseKey = baseAtMs === null ? 'now' : String(baseAtMs);
+  const baseKey = curveBaseKey(baseAtMs, nowMs);
 
   // 권역 수요 곡선은 기준 시각별로 따로 둔다 — 프리셋을 바꿔도 오늘 곡선이 토요일 카드에 남지 않는다. 받은 기준으로 돌아가면 다시 받지 않는다.
   const [areaCurves, setAreaCurves] = useState<Record<string, AreaDemandCurve>>({});
-  useEffect(() => {
-    let alive = true;
-    const controller = new AbortController();
-    void (async () => {
+  const loadCurve = useCallback(
+    async (signal?: AbortSignal) => {
       try {
         const curve =
           baseAtMs !== null
-            ? await fetchAreaDemandCurve(controller.signal, Date.now(), new Date(baseAtMs))
+            ? await fetchAreaDemandCurve(signal, Date.now(), new Date(baseAtMs))
             : await sessionAreaDemandCurve();
-        if (alive) setAreaCurves((prev) => mergeAreaCurve(prev, baseKey, usableCurve(curve) ?? {}));
+        if (!signal?.aborted) setAreaCurves((prev) => mergeAreaCurve(prev, baseKey, usableCurve(curve) ?? {}));
       } catch {
         /* 곡선 없음 */
       }
-    })();
-    return () => {
-      alive = false;
-      controller.abort();
-    };
-  }, [baseAtMs, baseKey]);
+    },
+    [baseAtMs, baseKey],
+  );
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadCurve(controller.signal);
+    return () => controller.abort();
+  }, [loadCurve]);
+  useFocusedInterval(() => {
+    void loadEstimates();
+    if (baseAtMs === null) void loadCurve();
+  }, AUX_REFRESH_MS);
   const areaCurve = curveForBase(areaCurves, baseKey);
 
-  // 'now' 기준 시각은 상태로 고정한다 — 렌더 중 new Date() 는 숫자를 흔든다. 30초마다 갱신(도착 시각은 분까지 말한다),
-  // 대기·순서·한산 시각은 5분 박자(boardWaitBaseMs)로만 다시 센다. 가정 시각이면 그 시각이 기준이다.
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 30 * 1000);
-    return () => clearInterval(id);
-  }, []);
   const effectiveBaseMs = baseAtMs ?? nowMs;
   const waitBaseMs = baseAtMs ?? boardWaitBaseMs(nowMs);
 

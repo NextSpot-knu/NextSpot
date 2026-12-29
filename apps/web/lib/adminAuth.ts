@@ -12,9 +12,9 @@
 // (app/core/authz.py `require_role("admin")`).
 //
 // 이 파일에 남은 것은 관리자 화면의 **로그아웃** 하나뿐이다 — 관광객 세션과 같은 세션이므로
-// Supabase signOut 을 그대로 부른다(예전처럼 localStorage 키만 지우면 서버 세션이 남는다).
+// 같은 로그아웃(lib/auth endSession)을 그대로 부른다(예전처럼 localStorage 키만 지우면 서버 세션이 남는다).
 
-import { createPublicClient } from "@/lib/supabase";
+import { endSession } from "@/lib/auth";
 
 // 구 비밀번호 세션 키. 남아 있으면 지우기만 한다(권한으로 쓰지 않는다).
 const LEGACY_SESSION_KEY = "nextspot_admin_session";
@@ -29,7 +29,7 @@ export async function signOutAdmin(): Promise<void> {
     }
   }
   try {
-    await createPublicClient().auth.signOut();
+    await endSession();
   } catch {
     // 네트워크 실패로 서버 세션 폐기가 안 되더라도 화면은 로그인으로 보낸다(호출부 책임).
   }

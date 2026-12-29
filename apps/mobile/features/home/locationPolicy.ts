@@ -6,6 +6,8 @@
 //   · 허용 상태는 돌아올 때마다 다시 읽지 않는다 — 동의 문구대로 '화면을 열 때' 한 번 읽는다.
 //     예외는 대략적 위치(coarse)뿐이다(설정에서 정확한 위치를 켜고 왔을 수 있다). 그래도 읽기 실패 뒤나
 //     마지막 읽기 시도에서 READ_COOLDOWN_MS 안에는 다시 읽지 않는다.
+//   · 허용 상태에서 마지막 읽기가 LAST_KNOWN_REFRESH_MS 보다 오래됐으면 '마지막으로 알려진 위치'만 다시 본다 — 아침에 숙소에서
+//     연 앱을 황리단길에서 다시 열어도 도보 시간·추천이 숙소 기준으로 남지 않게. 이 읽기는 시스템 창을 띄우지 않는다.
 import type { LocationNotice } from './homeModel';
 
 export type ForegroundStatus = 'checking' | 'needs-primer' | 'granted' | 'denied' | 'no-consent';
@@ -16,6 +18,11 @@ export const READ_COOLDOWN_MS = 60_000;
 export const LAST_KNOWN_MAX_AGE_MS = 2 * 60_000;
 /** 마지막으로 알려진 위치의 정확도 요구(m) — 이보다 거칠면 새로 읽는다. */
 export const LAST_KNOWN_REQUIRED_ACCURACY_M = 200;
+
+/** 마지막 읽기에서 이만큼 지난 뒤 앱이 돌아오면 마지막으로 알려진 위치를 다시 본다. */
+export const LAST_KNOWN_REFRESH_MS = 10 * 60_000;
+/** 첫 추천이 위치를 기다리는 상한 — 넘으면 지금 위치(황리단길 중심)로 묻는다. */
+export const FIRST_LOCATION_WAIT_MS = 1000;
 
 export interface ForegroundInput {
   status: ForegroundStatus;
@@ -34,6 +41,17 @@ export function shouldRecheckOnForeground(input: ForegroundInput): boolean {
   if (input.readFailed) return false;
   if (input.notice !== 'coarse') return false;
   return !withinCooldown(input.lastReadAttemptAt, input.now);
+}
+
+/** 앱이 다시 앞으로 왔을 때 '마지막으로 알려진 위치'만 다시 볼까(시스템 창이 뜨지 않는 읽기). */
+export function shouldRefreshLastKnown(input: Pick<ForegroundInput, 'status' | 'lastReadAttemptAt' | 'now'>): boolean {
+  return input.status === 'granted' && input.lastReadAttemptAt !== null && input.now - input.lastReadAttemptAt > LAST_KNOWN_REFRESH_MS;
+}
+
+/** 위치 판정이 끝났나 — 'granted' 는 권한만 확인된 상태라 읽기 결과(내 위치 · 안내 · 실패)까지 와야 끝이다. */
+export function locationSettled(input: MyLocationInput): boolean {
+  if (input.status === 'granted') return input.known || input.notice !== null || input.readFailed;
+  return input.status !== 'checking';
 }
 
 /** 마지막 읽기 시도에서 아직 쿨다운 안인가. */

@@ -1709,21 +1709,23 @@ export default function MainPage() {
       // 같은 건물/필지의 점포를 서로 다른 정밀 위치인 것처럼 겹쳐 찍지 않는다. Kakao가 같은
       // 주소·거의 같은 좌표를 주는 멀티테넌트 점포는 한 핀으로 묶고 클릭 목록에서 선택한다.
       const buildingClusters: typeof visible[] = [];
-      const normalizedAddress = (value: unknown) => String(value ?? '').replace(/\s+/g, '').trim();
+      // 같은 주소의 묶음끼리만 비교한다 — 모든 묶음과 비교하면 축소한 지도에서 장소 수의 제곱으로 느려진다.
+      const clustersByAddress = new Map<string, typeof buildingClusters>();
       for (const facility of visible) {
-        const address = normalizedAddress(facility.address);
-        const cluster = buildingClusters.find((members) => {
-          const anchor = members[0];
-          const distanceM = haversineMeters(
-            anchor.latitude, anchor.longitude, facility.latitude, facility.longitude,
-          );
-          // 행정동처럼 뭉뚱그린 주소가 같은 먼 관광지나 8m 이내의 옆 건물을 오묶지 않는다.
-          return address.length >= 8
-            && normalizedAddress(anchor.address) === address
-            && distanceM <= 30;
-        });
-        if (cluster) cluster.push(facility);
-        else buildingClusters.push([facility]);
+        const address = String(facility.address ?? '').replace(/\s+/g, '');
+        const sameAddress = clustersByAddress.get(address);
+        const cluster = sameAddress?.find(([anchor]) => haversineMeters(
+          anchor.latitude, anchor.longitude, facility.latitude, facility.longitude,
+        ) <= 30);
+        if (cluster) {
+          cluster.push(facility);
+          continue;
+        }
+        const next = [facility];
+        buildingClusters.push(next);
+        // 행정동처럼 뭉뚱그린 짧은 주소(8자 미만)는 표에 넣지 않는다 — 주소가 같아도 묶이지 않는다.
+        if (sameAddress) sameAddress.push(next);
+        else if (address.length >= 8) clustersByAddress.set(address, [next]);
       }
       const pinCandidates = buildingClusters.map((members) => {
         if (members.length === 1) return members[0];

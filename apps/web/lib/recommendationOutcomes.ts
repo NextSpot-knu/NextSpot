@@ -140,60 +140,61 @@ export function queueRecommendationOutcome(
 export function flushRecommendationOutcomes(): Promise<void> {
   if (flushing) return flushing;
   flushing = (async () => {
-    const cutoff = Date.now() - MAX_QUEUE_AGE_MS;
-    const queue = readQueue()
-      .filter((item) => item.queuedAt >= cutoff)
-      .sort((a, b) => a.queuedAt - b.queuedAt);
-    const remaining: QueuedOutcome[] = [];
-    for (let index = 0; index < queue.length; index++) {
-      const item = queue[index];
-      try {
-        const response = await apiClient.patch(`/api/v1/recommendations/${item.recommendationId}/outcome`, {
-          stage: item.stage,
-          rating: item.rating,
-          observedCongestion: item.observedCongestion,
-        }, { region: itemRegion(item) });
-        if (item.stage === 'rated' && item.observedCongestion) {
-          announceCrowdAnswer({ recommendationId: item.recommendationId, crowdAnswer: readCrowdAnswer(response) });
-        }
-      } catch (err) {
-        if (isPermanentFailure(err)) {
-          // 몇 번을 보내도 같은 결과다. 이 항목만 버리고 계속 진행한다 — 여기서 멈추면
-          // 큐 전체가 영영 막힌다(단계 순서도 지킬 앞 단계가 이미 없으니 의미가 없다).
-          // 버린 기록은 조용히 사라지지 않게 남긴다 — 409 가 잦으면 어느 화면이 앞 단계를 빠뜨리는지 찾는 단서다.
-          console.warn('recommendation_outcome_dropped', {
-            recommendationId: item.recommendationId,
-            stage: item.stage,
-            status: httpStatus(err),
-          });
-          continue;
-        }
-        // 일시적 실패에서만 순서를 보존한다. 앞 단계 실패 뒤의 arrival/rated를 먼저 보내지 않는다.
-        remaining.push(...queue.slice(index));
-        break;
-      }
-    }
-
-    // 스냅샷으로 계산한 값을 그대로 되쓰면 안 된다. 이 루프는 항목마다 네트워크를 기다리는데,
-    // 그 사이 사용자가 도착 확인이나 평가를 하면 queueRecommendationOutcome 이 localStorage 에
-    // 새 항목을 넣는다. 여기서 remaining 만 쓰면 그 항목이 조용히 사라진다 —
-    // 하필 가장 늦게 쌓이는 'rated' 가 가장 잘 지워진다.
-    //
-    // 그래서 되쓰기 직전에 다시 읽어, 이번 회차가 다루지 않은 항목을 합쳐 넣는다.
-    //
-    // 그 합칠 때 **만료 필터를 다시 걸어야 한다.** handled 는 컷오프를 통과한 항목의 키만
-    // 담으므로, 만료돼 이번 회차에서 빠진 항목은 handled 에 없어 '그 사이 새로 들어온 것'
-    // 으로 오인돼 그대로 되쓰였다 — 즉 7일 컷오프가 **아무것도 버리지 않았다.**
-    //
-    // 잔류가 무해하지도 않았다. queueRecommendationOutcome 은 같은 (recommendationId, stage)
-    // 키를 덮어쓸 때 옛 queuedAt 을 유지한다. 만료 항목이 남아 있으면 같은 키의 새 기록이
-    // 그 낡은 시각을 물려받아 다음 회차 필터에 즉시 걸려 **한 번도 전송되지 않고 묻힌다.**
-    // '길안내 다시 열기'(같은 recommendationId + navigation_started)가 정확히 그 경로다.
-    const handled = new Set(queue.map(operationKey));
-    const arrivedDuringFlush = readQueue().filter(
-      (item) => !handled.has(operationKey(item)) && item.queuedAt >= cutoff,
-    );
-    writeQueue([...remaining, ...arrivedDuringFlush]);
+    // 전송을 기다리는 사이 쌓였거나 고쳐진 기록까지 이어서 보낸다. 일시 실패면 멈춘다(다음 계기에 다시).
+    while (await flushOnce());
   })().finally(() => { flushing = null; });
   return flushing;
+}
+
+/** 지금 큐를 한 번 보낸다. true = 끝까지 보냈고 그 사이 새 기록이 있다. */
+async function flushOnce(): Promise<boolean> {
+  if (!readQueue().length) return false;
+  const cutoff = Date.now() - MAX_QUEUE_AGE_MS;
+  const queue = readQueue()
+    .filter((item) => item.queuedAt >= cutoff)
+    .sort((a, b) => a.queuedAt - b.queuedAt);
+  // 이번에 보냈거나 버린 항목 — 키가 아니라 내용으로 센다(보내는 사이 고친 항목은 새 기록이다).
+  const done = new Set<string>();
+  let failed = false;
+  for (const item of queue) {
+    try {
+      const response = await apiClient.patch(`/api/v1/recommendations/${item.recommendationId}/outcome`, {
+        stage: item.stage,
+        rating: item.rating,
+        observedCongestion: item.observedCongestion,
+      }, { region: itemRegion(item) });
+      if (item.stage === 'rated' && item.observedCongestion) {
+        announceCrowdAnswer({ recommendationId: item.recommendationId, crowdAnswer: readCrowdAnswer(response) });
+      }
+    } catch (err) {
+      if (isPermanentFailure(err)) {
+        // 몇 번을 보내도 같은 결과다. 이 항목만 버리고 계속 진행한다 — 여기서 멈추면
+        // 큐 전체가 영영 막힌다(단계 순서도 지킬 앞 단계가 이미 없으니 의미가 없다).
+        // 버린 기록은 조용히 사라지지 않게 남긴다 — 409 가 잦으면 어느 화면이 앞 단계를 빠뜨리는지 찾는 단서다.
+        console.warn('recommendation_outcome_dropped', {
+          recommendationId: item.recommendationId,
+          stage: item.stage,
+          status: httpStatus(err),
+        });
+        done.add(JSON.stringify(item));
+        continue;
+      }
+      // 일시적 실패에서만 순서를 보존한다. 앞 단계 실패 뒤의 arrival/rated를 먼저 보내지 않는다.
+      failed = true;
+      break;
+    }
+    done.add(JSON.stringify(item));
+  }
+
+  // 스냅샷으로 계산한 값을 그대로 되쓰면 안 된다. 이 루프는 항목마다 네트워크를 기다리는데,
+  // 그 사이 사용자가 도착 확인이나 평가를 하면 queueRecommendationOutcome 이 localStorage 에
+  // 새 항목을 넣는다. 그래서 되쓰기 직전에 다시 읽어 **끝난 것과 만료된 것만** 뺀다 — 계정이 바뀌어
+  // 비워진 큐도 되살리지 않는다.
+  //
+  // **만료 필터를 여기서도 걸어야 한다.** 만료된 항목은 이번 회차가 다루지 않아 done 에 없다. 남기면
+  // 7일 컷오프가 아무것도 버리지 않고, 같은 키의 새 기록이 그 낡은 queuedAt 을 물려받아(queueRecommendationOutcome)
+  // 다음 회차 필터에 즉시 걸려 **한 번도 전송되지 않고 묻힌다.** '길안내 다시 열기'가 정확히 그 경로다.
+  const left = readQueue().filter((item) => item.queuedAt >= cutoff && !done.has(JSON.stringify(item)));
+  writeQueue(left);
+  return !failed && left.length > 0;
 }

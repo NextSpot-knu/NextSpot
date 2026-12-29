@@ -116,11 +116,34 @@ void (async () => {
   seed([{ recommendationId: REC_NEW, stage: 'navigation_started', queuedAt: Date.now() - 60_000 }]);
   await flushRecommendationOutcomes();
 
-  assert.deepEqual(
-    queued().map((i) => i.stage),
-    ['rated'],
-    '전송 도중 들어온 기록이 되쓰기에서 사라졌다',
-  );
+  // 들어온 기록은 사라지지 않고 같은 전송이 이어서 보낸다.
+  assert.equal(sent.length, 2, '전송 도중 들어온 기록이 사라졌거나 보내지지 않았다');
+  assert.deepEqual(queued(), []);
+
+  // (2-1) 일시 실패면 이어서 돌지 않는다. 보내는 사이 고친 항목은 고친 내용 하나로 남는다.
+  sent.length = 0;
+  (apiClient as unknown as { patch: (p: string, b?: unknown) => Promise<unknown> }).patch =
+    async (path: string) => {
+      sent.push(path);
+      seed(queued().map((item) => ({ ...item, rating: 'down' })));
+      throw new Error('Failed to fetch');
+    };
+  seed([{ recommendationId: REC_NEW, stage: 'rated', rating: 'up', queuedAt: Date.now() - 60_000 }]);
+  await flushRecommendationOutcomes();
+  assert.equal(sent.length, 1);
+  assert.deepEqual((queued() as Array<{ rating?: string }>).map((i) => i.rating), ['down']);
+
+  // (2-2) 보내는 사이 고친 항목은 고친 내용으로 한 번 더 나간다.
+  const ratings: unknown[] = [];
+  (apiClient as unknown as { patch: (p: string, b?: unknown) => Promise<unknown> }).patch =
+    async (_path: string, body?: unknown) => {
+      ratings.push((body as { rating?: string }).rating);
+      seed(queued().map((item) => ({ ...item, rating: 'up' })));
+      return {};
+    };
+  await flushRecommendationOutcomes();
+  assert.deepEqual(ratings, ['down', 'up']);
+  assert.deepEqual(queued(), []);
 
   // (3) 409(단계 순서 거절)는 그 항목만 버리고 뒤 기록은 그대로 보낸다 — 큐를 막지 않는다.
   //     길안내 시작을 기록하지 않던 화면에서 수락한 추천의 '도착 확인' 이 맨 앞에 선 상황이다.
@@ -154,5 +177,8 @@ void (async () => {
   assert.equal(warned.length, 1, '버린 항목을 로그로 남기지 않았다');
 
   console.log('recommendationOutcomes flush tests passed');
-})();
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
 

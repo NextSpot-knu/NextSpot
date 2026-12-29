@@ -20,13 +20,17 @@ function harness(opts: { session?: SessionLike | null; mergeError?: unknown; ret
   const store = memoryStore();
   let now = 1_000_000;
   let session: SessionLike | null = opts.session ?? null;
+  let lookupFails = false;
   const merges: string[] = [];
   let release: (() => void) | null = null;
   let gate: Promise<void> | null = null;
   const gm = createGuestMerge({
     store: () => store,
     now: () => now,
-    getSession: async () => session,
+    getSession: async () => {
+      if (lookupFails) throw new Error('503');
+      return session;
+    },
     merge: async (token) => {
       merges.push(token);
       if (gate) await gate;
@@ -40,6 +44,9 @@ function harness(opts: { session?: SessionLike | null; mergeError?: unknown; ret
     merges,
     setSession(s: SessionLike | null) {
       session = s;
+    },
+    failLookup(v: boolean) {
+      lookupFails = v;
     },
     advance(ms: number) {
       now += ms;
@@ -116,6 +123,20 @@ async function main() {
     p.setSession(member);
     assert.equal(await p.gm.mergeCaptured(), true);
     assert.equal(p.store.getItem(GUEST_MERGE_KEY), null);
+  }
+
+  // 세션을 확인하지 못하면 잡아 둔 것을 버리지 않고 다음에 다시 한다. 잡는 쪽은 로그인을 막지 않는다.
+  {
+    const h = harness({ session: guest });
+    await h.gm.capture();
+    h.setSession(member);
+    h.failLookup(true);
+    await h.gm.capture();
+    assert.equal(await h.gm.mergeCaptured(), false);
+    assert.ok(h.store.getItem(GUEST_MERGE_KEY));
+    h.failLookup(false);
+    assert.equal(await h.gm.mergeCaptured(), true);
+    assert.deepEqual(h.merges, ['guest-token']);
   }
 
   // 동시 호출은 한 번만 보낸다(single-flight), 끝나면 다시 부를 수 있다

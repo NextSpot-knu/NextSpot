@@ -1,11 +1,16 @@
 // 홈 주차장 탭의 자료 — 웹 app/main/page.tsx 주차장 탭 effect(1231-1279)의 앱판(G2-25 5번).
 // 탭이 켜져 있을 때만 묻는다(공개 GET, 반경 5km, 6초). 위치가 바뀌거나 '다시 시도'를 누르면 다시 묻는다. 실패는 목록·선택을 비우고
 // error 를 켠다. 선택은 같은 id 를 이어 가고, 없으면 첫 주차장(가장 가까운 곳)을 고른다 — 웹과 같이 탭을 열면 카드가 바로 뜬다.
-import { useCallback, useEffect, useState } from 'react';
+// 탭을 켜 둔 동안 PARKING_REFRESH_MS 마다 조용히 다시 받는다(앱이 앞에 있을 때만) — '불러오는 중' 은 띄우지 않고, 실패하거나
+// 빈 목록이 오면 보던 것을 그대로 둔다.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getParkingLots } from '~/lib/core/apiClient';
+import { usePolling } from '~/lib/platform/appState';
 
-import { keepParkingSelection, mapParkingLots, PARKING_RADIUS_M, type ParkingLot } from './parkingModel';
+import { keepParkingSelection, mapParkingLots, PARKING_RADIUS_M, refreshParkingSelection, type ParkingLot } from './parkingModel';
+
+const PARKING_REFRESH_MS = 5 * 60_000;
 
 export interface ParkingLotsState {
   lots: ParkingLot[];
@@ -28,6 +33,8 @@ export function useParkingLots(active: boolean, location: { lat: number; lng: nu
   const [doneKey, setDoneKey] = useState<string | null>(null);
   const { lat, lng } = location;
   const key = `${lat},${lng},${nonce}`;
+  const liveKeyRef = useRef<string | null>(null);
+  liveKeyRef.current = active ? key : null;
 
   useEffect(() => {
     if (!active) return;
@@ -57,7 +64,19 @@ export function useParkingLots(active: boolean, location: { lat: number; lng: nu
     };
   }, [active, lat, lng, nonce]);
 
+  usePolling(async () => {
+    if (!active) return;
+    const mapped = mapParkingLots(await getParkingLots({ lat, lng }, { radiusM: PARKING_RADIUS_M }));
+    // 받는 동안 탭을 끄거나 위치가 바뀌었으면 버린다.
+    if (liveKeyRef.current !== key || mapped.length === 0) return;
+    setLots(mapped);
+    setSelected((current) => refreshParkingSelection(current, lots, mapped));
+    setError(false);
+  }, PARKING_REFRESH_MS);
+
   const select = useCallback((lot: ParkingLot | null) => setSelected(lot), []);
   const reload = useCallback(() => setNonce((n) => n + 1), []);
-  return { lots, loading: active && (loading || doneKey !== key), error, selected, select, reload };
+  const pending = active && (loading || doneKey !== key);
+  // 홈의 콜백이 이 객체를 의존으로 쥔다 — 내용이 같으면 같은 객체여야 지도의 memo 가 듣는다.
+  return useMemo(() => ({ lots, loading: pending, error, selected, select, reload }), [lots, pending, error, selected, select, reload]);
 }

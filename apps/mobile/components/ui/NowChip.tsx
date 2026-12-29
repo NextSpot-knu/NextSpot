@@ -1,6 +1,7 @@
 // 현재 시각 칩 — "현재 14:32 기준"(웹 components/NowChip.tsx). 시계 11 + 맥동하는 6px 비취 점 + 10px 글자. 30초마다 갱신.
 // 맥동 = Tailwind animate-ping 2s: 1.5초 동안 scale 1→2 · opacity .6→0 (cubic-bezier(0,0,.2,1)), 0.5초 쉼. 동작 줄이기에서는 고리를 그리지 않는다.
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated, {
   Easing,
@@ -14,6 +15,7 @@ import Animated, {
 import { Clock } from '~/components/ui/icons';
 
 import { useT } from '~/lib/i18n/I18nProvider';
+import { appStateEnv, startVisibilityPoller } from '~/lib/platform/appState';
 import { colors } from '~/lib/theme/tokens';
 
 import { cn } from './cn';
@@ -23,6 +25,18 @@ import { useReduceMotion } from './useReduceMotion';
 
 export function formatClock(d: Date): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** 화면이 보이는 동안만 `run` 을 돈다 — 화면에 올 때 바로 한 번, 그 뒤 ms 마다. 가려진 탭은 계속 떠 있어 타이머를 직접 멈춰야 한다. */
+export function useFocusedInterval(run: () => unknown, ms: number): void {
+  const runRef = useRef(run);
+  runRef.current = run;
+  useFocusEffect(
+    useCallback(() => {
+      runRef.current();
+      return startVisibilityPoller(() => runRef.current(), ms, {}, appStateEnv());
+    }, [ms]),
+  );
 }
 
 function PingRing() {
@@ -46,11 +60,9 @@ function PingRing() {
 export function NowChip({ className }: { className?: string }) {
   const t = useT();
   const reduceMotion = useReduceMotion();
+  const focused = useIsFocused();
   const [now, setNow] = useState(() => formatClock(new Date()));
-  useEffect(() => {
-    const id = setInterval(() => setNow(formatClock(new Date())), 30_000);
-    return () => clearInterval(id);
-  }, []);
+  useFocusedInterval(() => setNow(formatClock(new Date())), 30_000);
   return (
     <View
       className={cn(
@@ -62,7 +74,7 @@ export function NowChip({ className }: { className?: string }) {
     >
       <Icon icon={Clock} size={11} color="muk-soft" />
       <View className="h-[6px] w-[6px] items-center justify-center" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {reduceMotion ? null : <PingRing />}
+        {reduceMotion || !focused ? null : <PingRing />}
         <View className="h-[6px] w-[6px] rounded-full bg-jade" />
       </View>
       <Text className="text-[10px] leading-[15px] text-muk-soft" weight="medium">

@@ -21,7 +21,7 @@ NextSpot 코드를 전반적으로 최적화하는 작업의 **진행 상태 정
 사용자가 "모바일도 웹앱과 같은 방식으로" 지시했다. 위 1차에서 앱은 죽은 코드 삭제까지만 했고(묶음 마), 이번에는 속도·버그·규모·구조까지 본다.
 순서·검토·커밋 규칙은 1차와 같다. 진단 원본은 `.claude/optimize/mobile/audit-{start,render,data}.md`(이 PC 에만 있음).
 
-- 단계: 0 준비 끝(태그 `pre-optimize-mobile-20261229`) → 1 진단 끝 → **지금: 묶음 수정 중**. 사용자가 12-29 에 묶음 A~F 전부와 아래 가·나를 권장대로 정했다.
+- 단계: 0 준비 끝(태그 `pre-optimize-mobile-20261229`) → 1 진단 끝 → **지금: 코드는 다 썼고 검토 반영 전에 멈춤(아래 '멈춘 지점')**. 사용자가 12-29 에 묶음 A~F 전부와 아래 가·나를 권장대로 정했다.
 - 이어받는 법: 아래 목록에서 사용자가 고른 묶음을 순서대로 한다. 근거·재현·고치는 법은 `audit-*.md` 의 해당 번호(D·R·S)에 있다. 사라졌으면 그 영역만 다시 진단한다.
 - 기준값(12-29, 이 PC): typecheck 13초 · check:shared 2초 · 테스트 파일 100개 통과 45초 · `expo export` 안드로이드 JS 7,580KB, 글꼴 6개 15.95MB. 기기에서 잰 시간은 아직 없다.
 
@@ -58,11 +58,32 @@ NextSpot 코드를 전반적으로 최적화하는 작업의 **진행 상태 정
 | 진행 | 담당 파일 | 상태 |
 |---|---|---|
 | 가. 아이콘·구글 글꼴(14·15) | `components/ui/icons.ts` · `metro.config.js` | 끝 — 앱 코드 7.6MB → 5.8MB |
-| 나. 계정·데이터(1~4, 13 일부) | `lib/core`(세션·저장·결과·합치기) · `features/{auth,mypage}` · 웹 짝 | 진행 중 |
-| 다. 통신·공용(5·10·11·12·16, 9 일부) | `httpCore`·`apiClient`·`publicSettings`·`lib/platform`·`useFacilities`·`ToolChips` · 웹 짝 | 진행 중 |
-| 라. 대기·대안·카드·코스(6·7·8, 9·10·13 일부) | `features/{waiting,explore,course,recommendation-card}` · 웹 짝 | 진행 중 |
-| 마. 지도·홈(17~20, 가·나) | `features/map` · `HomeScreen` · 위치 · 웹 `main/page.tsx` | 진행 중 |
+| 나. 계정·데이터(1~4, 13 일부) | `lib/core`(세션·저장·결과·합치기) · `features/{auth,mypage}` · 웹 짝 | 코드 끝, **검토 안 됨** |
+| 다. 통신·공용(5·10·11·12·16, 9 일부) | `httpCore`·`apiClient`·`publicSettings`·`lib/platform`·`useFacilities`·`ToolChips` · 웹 짝 | 코드 끝, **검토 안 됨** |
+| 라. 대기·대안·카드·코스(6·7·8, 9·10·13 일부) | `features/{waiting,explore,course,recommendation-card}` · 웹 짝 | 코드 끝, **검토 안 됨** |
+| 마. 지도·홈(17~20, 가·나) | `features/map` · `HomeScreen` · 위치 · 웹 `main/page.tsx` | 코드 끝, 검토 끝, **지적 4건 반영 전** |
 | 바. 글꼴(21·22) | `app/_layout.tsx` · `lib/theme/fontFiles*` · `app.json` · `assets/fonts` | 코드 끝 — 15.2MB → 3.8MB, 안드로이드는 앱 안에 심음. **새 빌드부터 적용된다**(옛 개발 빌드는 기기 글꼴로 보인다). 에뮬레이터 확인 남음 |
+
+### 멈춘 지점 (2026-12-29, 사용량 때문에 중지)
+
+나~마의 코드는 `yunseong` 에 올려 두었다. **검토를 마치지 않은 중간 상태라 main 에 올리지 않는다.** 앱·웹 타입 검사와 앱 테스트 103개 파일은 통과, 기기·에뮬레이터·웹 build·e2e 는 돌리지 않았다.
+웹 테스트는 `engineValidation.test.ts` 하나가 이 PC 에서 실패한다 — 그 화면 파일이 작업 폴더에서만 CRLF 라 `\n` 을 찾는 단언이 어긋난다(저장소 안은 LF, 이번 수정과 무관).
+
+이어서 할 일(순서대로):
+
+1. 지도·홈 검토 지적 반영(`apps/mobile/features/home/`)
+   - `useUserLocation.ts` `refreshLastKnown`: 이미 위치를 알고 새 위치가 50m 안쪽이면 시각만 갱신한다. 지금은 몇 m 차이로 닫은 카드가 다시 열리고 지도가 움직인다(주차 목록도 다시 받는다).
+   - `HomeScreen.tsx` 추천 효과: `if (prev && basisChanged) pickedRef.current = false;` — 첫 추천을 기다리는 동안 누른 핀이 1위 카드로 덮인다.
+   - `useParkingLots.ts`: 5분 갱신 조건에 `useIsFocused()` 를 더한다(다른 하단 탭에서도 묻는다). 갱신에서 고른 주차장이 빠지면 첫 주차장이 아니라 `null`(이 건은 의심 단계).
+2. 웹 `app/main/page.tsx` 시설 요청 `timeoutMs: 4000` → 8000. 이제 상한에 본문을 받는 시간이 들어가 느린 회선에서 폴백이 잦아질 수 있다.
+3. 나·다·라 검토를 처음부터 다시 맡긴다(지은 쪽이 아닌 에이전트, 도중에 멈춰 결과 없음). 볼 것: 나 = 자료 유실·계정 섞임·e2e 목이 `/auth/v1/user` 에 기대는지 / 다 = 본문까지 포함한 제한 시간·재시도 / 라 = 늦은 응답·숨은 탭 타이머·`action_logs` 기록 변화.
+4. 나의 작업자가 범위 밖이라 남긴 것: 웹 `mypage/settings`·`auth/reset-password` 의 로그아웃도 `endSession` 으로, 웹 `USER_SCOPED_KEYS` 에 결과 큐 키 추가(앱에는 있다), 앱 `apiClient.ts` 의 안 쓰는 `mergeGuestData` 삭제.
+5. 게이트: 앱 typecheck·check:shared·test·expo-doctor·export:android, 웹 lint·typecheck·test·build.
+6. 새 빌드를 에뮬레이터 `nextspot_phone` 에서 고치기 전 앱과 비교(시작 시간, 4로케일 글꼴, 아이콘·지도·대기·코스). 비교용 옛 앱은 `C:\nsb` 에 빌드돼 있다 — 끝나면 `C:\nsb` 를 지운다.
+7. HANDOVER 세션 항목(398줄이라 가장 오래된 항목을 `HANDOVER_LOG` 로 옮긴다)과 Z Fold7 확인 목록.
+8. 모바일만의 구조도(archify, `.claude/archify/` 새 폴더)와 그래프(graphify, `graphify-out/` 를 덮지 않는 따로 둔 폴더).
+
+사용자 답 대기: Render `AREA_DEMAND_SOURCE` 를 `shadow` → `matrix` 로 바꿀지(KST 밤). 답이 오기 전에는 바꾸지 않는다.
 
 ## 정해진 것
 

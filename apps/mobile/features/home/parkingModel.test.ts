@@ -7,6 +7,7 @@ import {
   mapParkingLots,
   parkingDistanceText,
   parkingPinMarkers,
+  refreshParkingSelection,
   type ParkingLot,
 } from './parkingModel';
 
@@ -34,6 +35,12 @@ assert.equal(keepParkingSelection(null, lots)?.id, 'p1');
 assert.equal(keepParkingSelection(lots[1], lots)?.id, 'p2');
 assert.equal(keepParkingSelection({ ...lots[1], id: 'gone' }, lots)?.id, 'p1');
 assert.equal(keepParkingSelection(lots[0], []), null);
+
+// 2-1) 조용한 갱신 — 고른 곳은 새 값으로, 닫아 둔 카드는 닫힌 채로, 앞 목록이 없었으면 처음처럼 첫 주차장.
+const fresher = lots.map((l) => ({ ...l, availableSpaces: 5 }));
+assert.equal(refreshParkingSelection(lots[1], lots, fresher), fresher[1]);
+assert.equal(refreshParkingSelection(null, lots, fresher), null);
+assert.equal(refreshParkingSelection(null, [], fresher), fresher[0]);
 
 // 3) 잔여면 상자 — 실시간이고 두 값이 다 있을 때만.
 assert.deepEqual(liveSpacesOf(lots[0]), { available: 30, total: 120 });

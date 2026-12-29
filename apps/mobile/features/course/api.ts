@@ -31,13 +31,14 @@ export type CoursePlanBody = Omit<CoursePlanRequest, 'userId'>;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export async function fetchCoursePlan(body: CoursePlanBody): Promise<CoursePlan> {
+export async function fetchCoursePlan(body: CoursePlanBody, signal?: AbortSignal): Promise<CoursePlan> {
   const userId = await currentUserId();
   const full: CoursePlanRequest = { userId, ...body };
   let strollerDropped = false;
   const post = async <T>(path: string): Promise<T> => {
     const result = await postWithTravelContext<T>(path, full as unknown as Record<string, unknown> & { context?: unknown }, {
       timeoutMs: COURSE_TIMEOUT_MS,
+      signal,
     });
     strollerDropped = strollerDropped || result.strollerDropped;
     return result.data;

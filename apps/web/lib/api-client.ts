@@ -207,6 +207,7 @@ async function request(path: string, options: RequestOptions = {}) {
   const maxAttempts = canRetry ? RETRY_BACKOFF_MS.length + 1 : 1;
 
   let response: Response | undefined;
+  let data: unknown;
   let lastNetworkErr: unknown;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const controller = new AbortController();
@@ -228,12 +229,19 @@ async function request(path: string, options: RequestOptions = {}) {
         body,
         signal: controller.signal,
       });
+      // 본문을 다 읽을 때까지 제한 시간·취소를 풀지 않는다 — 헤더만 오고 본문이 멈추면 화면이 끝없이 기다린다.
+      data = await response.json().catch((err) => {
+        // 못 읽은 오류 본문은 상태 코드만으로 알린다(호출자 취소는 그대로).
+        if (response?.ok || externalSignal?.aborted) throw err;
+        return {};
+      });
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
         // 타임아웃/외부 취소는 의도된 중단 — 재시도하지 않고 즉시 알린다.
         if (!timedOut && externalSignal?.aborted) throw err;
         throw new RequestTimeoutError();
       }
+      if (response) throw err; // 응답이 온 뒤의 본문 실패 — 서버가 이미 처리했으므로 다시 보내지 않는다.
       networkErr = err; // 네트워크/CORS 실패(엣지 챌린지 포함) — 서버 미도달.
     } finally {
       clearTimeout(timer);
@@ -262,12 +270,11 @@ async function request(path: string, options: RequestOptions = {}) {
   }
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
     // detail 이 문자열일 때만 그대로 쓴다. FastAPI 의 요청 검증 실패(422)는 detail 을
     // **객체 배열**로 준다({loc, msg, type}...). 그걸 Error 메시지에 넣으면 화면에
     // "[object Object]" 가 뜬다 — 사용자에게는 아무 의미도 없고, 우리도 무엇이 틀렸는지
     // 알 수 없다. 배열이면 첫 항목의 msg 만 꺼내고, 그것도 없으면 상태 코드로 떨어진다.
-    const message = errorMessageFrom(errorData, response.status);
+    const message = errorMessageFrom(data, response.status);
     // 401 은 서버 장애가 아니라 '인증 필요' 신호 → 호출부가 구분할 수 있게 전용 타입으로 던진다.
     if (response.status === 401) {
       throw new AuthError(message);
@@ -278,8 +285,7 @@ async function request(path: string, options: RequestOptions = {}) {
     throw new HttpError(message, response.status);
   }
 
-  // 응답 데이터 json 파싱 및 snake_case -> camelCase 변환
-  const data = await response.json();
+  // 응답 데이터 snake_case -> camelCase 변환
   return keysToCamel(data);
 }
 

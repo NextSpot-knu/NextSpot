@@ -4,6 +4,7 @@
 //   ④ 대략적 위치(정확도 > 1km)면 황리단길 중심 + 같은 알약. ⑤ 경주 밖이면 중심 + 한 번 안내.
 //   ⑥ 위치는 홈을 열 때 한 번 읽는다(계속 추적하지 않는다). 앱이 다시 앞으로 올 때 다시 볼지는 locationPolicy 가 정한다 —
 //      안드로이드 '위치 정확도' 창이 닫힐 때마다 다시 읽어 창이 끝없이 뜨던 고리를 막는다. 최근 위치가 있으면 그것을 먼저 쓴다.
+//      마지막 읽기가 10분을 넘었으면 돌아올 때 '마지막으로 알려진 위치'만 다시 본다(시스템 창이 뜨지 않는다).
 //   ① 위치정보 이용 동의(features/auth/consent)가 없으면 OS 권한을 보지도 묻지도 않는다 — 거부와 똑같이 황리단길 중심,
 //      사전 안내 없음. 설정에서 동의를 바꾸면 구독으로 바로 따라간다.
 // 웹 원본(0d145a1): apps/web/app/main/page.tsx 의 navigator.geolocation 블록. 판정은 homeModel.resolveUserLocation.
@@ -18,9 +19,12 @@ import { REGION } from '@/lib/region';
 
 import { resolveUserLocation, type LocationNotice, type ResolvedLocation } from './homeModel';
 import {
+  FIRST_LOCATION_WAIT_MS,
   LAST_KNOWN_MAX_AGE_MS,
   LAST_KNOWN_REQUIRED_ACCURACY_M,
+  locationSettled,
   shouldRecheckOnForeground,
+  shouldRefreshLastKnown,
 } from './locationPolicy';
 
 /** 'no-consent' — 위치정보 이용 동의가 없다. 화면은 'denied' 와 같이 다룬다. */
@@ -34,6 +38,8 @@ export interface UserLocationState {
   notice: LocationNotice;
   /** 허용했지만 위치를 못 읽었다(웹 map.locationFallback). */
   readFailed: boolean;
+  /** 첫 추천을 물어도 되는가 — 위치 판정이 끝났거나 FIRST_LOCATION_WAIT_MS 가 지났다. 한 번 참이면 계속 참. */
+  ready: boolean;
   /** 안내 화면의 '계속' — 시스템 권한 창을 연다. */
   continueFromPrimer: () => void;
 }
@@ -56,6 +62,24 @@ export function useUserLocation(): UserLocationState {
   const snapshotRef = useRef({ status, notice, readFailed });
   snapshotRef.current = { status, notice, readFailed };
 
+  const [ready, setReady] = useState(false);
+  const settled = locationSettled({ status, known, notice, readFailed });
+  useEffect(() => {
+    if (ready) return undefined;
+    if (settled) { setReady(true); return undefined; }
+    const timer = setTimeout(() => setReady(true), FIRST_LOCATION_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [ready, settled]);
+
+  const applyPosition = useCallback((coords: Location.LocationObjectCoords): ResolvedLocation => {
+    const resolved = resolveUserLocation(coords);
+    setLocation(resolved.location);
+    setKnown(resolved.known);
+    setNotice(resolved.notice);
+    setReadFailed(false);
+    return resolved;
+  }, []);
+
   /** 한 번 읽는다. 이미 읽는 중이면 그 읽기를 함께 기다린다. 읽어서 반영했으면 그 결과, 실패·버렸으면 null. */
   const readPosition = useCallback((): Promise<ResolvedLocation | null> => {
     if (readingRef.current) return readingRef.current;
@@ -70,12 +94,7 @@ export function useUserLocation(): UserLocationState {
         const position = lastKnown ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
         // 읽는 동안 동의가 철회됐으면 버린다.
         if (!aliveRef.current || !consentRef.current) return null;
-        const resolved = resolveUserLocation(position.coords);
-        setLocation(resolved.location);
-        setKnown(resolved.known);
-        setNotice(resolved.notice);
-        setReadFailed(false);
-        return resolved;
+        return applyPosition(position.coords);
       } catch {
         if (aliveRef.current) setReadFailed(true);
         return null;
@@ -85,7 +104,23 @@ export function useUserLocation(): UserLocationState {
     })();
     readingRef.current = run;
     return run;
-  }, []);
+  }, [applyPosition]);
+
+  /** 지난 읽기보다 새로운 '마지막으로 알려진 위치'가 있으면 그것으로 바꾼다. 없거나 실패면 지금 값 그대로. */
+  const refreshLastKnown = useCallback(async () => {
+    const lastReadAt = lastReadAttemptRef.current;
+    if (readingRef.current || lastReadAt === null) return;
+    const startedAt = Date.now();
+    const lastKnown = await Location.getLastKnownPositionAsync({
+      maxAge: startedAt - lastReadAt,
+      requiredAccuracy: LAST_KNOWN_REQUIRED_ACCURACY_M,
+    }).catch(() => null);
+    // 기다리는 동안 새로 읽었거나 동의·권한이 바뀌었으면 버린다.
+    if (!lastKnown || lastReadAttemptRef.current !== lastReadAt) return;
+    if (!aliveRef.current || !consentRef.current || snapshotRef.current.status !== 'granted') return;
+    lastReadAttemptRef.current = startedAt;
+    applyPosition(lastKnown.coords);
+  }, [applyPosition]);
 
   const toCenter = useCallback((next: 'denied' | 'no-consent') => {
     setStatus(next);
@@ -130,13 +165,15 @@ export function useUserLocation(): UserLocationState {
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
       const snap = snapshotRef.current;
-      if (shouldRecheckOnForeground({ ...snap, lastReadAttemptAt: lastReadAttemptRef.current, now: Date.now() })) void check();
+      const input = { ...snap, lastReadAttemptAt: lastReadAttemptRef.current, now: Date.now() };
+      if (shouldRecheckOnForeground(input)) void check();
+      else if (shouldRefreshLastKnown(input)) void refreshLastKnown();
     });
     return () => {
       aliveRef.current = false;
       sub.remove();
     };
-  }, [check]);
+  }, [check, refreshLastKnown]);
 
   // 설정에서 동의를 철회·부여하면 다시 판정한다(첫 렌더는 위 효과가 이미 본다).
   const firstConsentRef = useRef(true);
@@ -163,5 +200,5 @@ export function useUserLocation(): UserLocationState {
     })();
   }, [applyPermission, toCenter]);
 
-  return { location, known, status, notice, readFailed, continueFromPrimer };
+  return { location, known, status, notice, readFailed, ready, continueFromPrimer };
 }

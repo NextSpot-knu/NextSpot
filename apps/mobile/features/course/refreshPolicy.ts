@@ -20,6 +20,15 @@ export function decideCourseFocusRefresh(input: CourseFocusInput): CourseFocusDe
   return input.inFlight ? 'skip' : 'replan';
 }
 
+/**
+ * 입력·위치가 바뀐 뒤 요청까지 기다릴 ms. null = 보내지 않는다.
+ * 첫 요청은 위치가 정해질 때까지 참았다가 바로, 그 뒤로는 500ms 디바운스. 가려진 탭은 다시 보내지 않는다(돌아올 때 포커스 재조회가 맡는다).
+ */
+export function courseRequestDelay(input: { dispatched: boolean; focused: boolean; locationReady: boolean }): number | null {
+  if (!input.dispatched) return input.locationReady ? 0 : null;
+  return input.focused ? 500 : null;
+}
+
 /** 인증 이벤트 뒤 다시 짤지 — 로그인이 필요해 멈춘 화면만, 세션이 생긴 SIGNED_IN·TOKEN_REFRESHED 에서 되살린다. */
 export function shouldRecoverOnAuthEvent(event: string, hasSession: boolean, needsAuth: boolean): boolean {
   return needsAuth && hasSession && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED');

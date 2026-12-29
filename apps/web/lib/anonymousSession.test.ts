@@ -144,10 +144,32 @@ async function captchaTokenIsPassedAndFailureFallsBack() {
   assert.deepEqual(plainSeen, [0]);
 }
 
+// 저장된 세션을 확인하지 못하면(토큰 갱신 실패) 새 게스트를 만들지 않고 기다린다. 되찾으면 그 세션을 돌려준다.
+async function lookupErrorWaitsForStoredSession() {
+  let lookupError: { message: string } | null = { message: '503' };
+  let calls = 0;
+  const waiting = createAnonymousSessionEnsurer(() => ({
+    async getSession() {
+      return { data: { session: lookupError ? null : member }, error: lookupError };
+    },
+    async signInAnonymously() {
+      calls += 1;
+      return { data: { session: guest }, error: null };
+    },
+  }), () => 1_000_000);
+  assert.equal(await waiting(), null);
+  assert.equal(await waiting(), null);
+  assert.equal(waiting.retryInMs(), 5000, 'a re-check inside the window does not widen it');
+  lookupError = null;
+  assert.equal((await waiting())?.user.id, 'member');
+  assert.equal(calls, 0);
+}
+
 async function run() {
   await sharedPromiseAndNoPermanentCache();
   await backoffAfterRefusal();
   await captchaTokenIsPassedAndFailureFallsBack();
+  await lookupErrorWaitsForStoredSession();
   console.log('anonymous session tests passed');
 }
 

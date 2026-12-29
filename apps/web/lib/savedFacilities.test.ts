@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mergeSaved, type SavedRecord } from './savedFacilities';
+import { createPublicClient } from './supabase';
+import { clearSavedAll, mergeSaved, removeBookmark, syncSaved, type SavedRecord } from './savedFacilities';
 
 // 저장 목록 병합 규칙. 실제로 났던 버그는 '지운 북마크가 되살아난다' 였다:
 // 병합이 union 이라, 원격 삭제가 실패해 행이 남아 있으면 다음 동기화가 그대로 되돌려 놓는다.
@@ -38,4 +39,61 @@ assert.equal(mergeSaved([b('a')], [b('a')], []).length, 1);
 assert.deepEqual(mergeSaved([], []), []);
 assert.deepEqual(mergeSaved([], [], ['a']), []);
 
-console.log('savedFacilities tests passed');
+// ── 세션 확인 실패 · 계정 전환 — 실제 모듈에 가짜 클라이언트 메서드를 끼운다 ──────────
+const store = new Map<string, string>();
+(globalThis as Record<string, unknown>).localStorage = {
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => { store.set(k, v); },
+  removeItem: (k: string) => { store.delete(k); },
+};
+const KEY = 'nextspot_saved_facilities';
+const pending = () => JSON.parse(store.get('nextspot_saved_pending_deletes') ?? '[]') as string[];
+
+let uid: string | null = 'a';
+let lookupFails = false;
+let onSelect = () => {};
+const remote = new Set<string>();
+const client = createPublicClient() as unknown as { auth: { getSession: unknown }; from: unknown };
+client.auth.getSession = async () => lookupFails
+  ? { data: { session: null }, error: new Error('503') }
+  : { data: { session: uid ? { user: { id: uid } } : null }, error: null };
+client.from = () => ({
+  select: () => ({ eq: async () => { onSelect(); return { data: [...remote].map((id) => ({ data: { id } })), error: null }; } }),
+  upsert: async () => ({ error: null }),
+  delete: () => ({ eq: () => ({ eq: async (_c: string, id: string) => { remote.delete(id); return { error: null }; } }) }),
+});
+
+async function run() {
+  // 세션을 확인하지 못한 채 지우면 보류로 남고, 확인되면 다음 동기화가 원격에서도 지운다.
+  for (const remove of [() => removeBookmark('x'), () => clearSavedAll()]) {
+    remote.add('x');
+    store.set(KEY, JSON.stringify([b('x')]));
+    lookupFails = true;
+    await remove();
+    assert.deepEqual(pending(), ['x']);
+    lookupFails = false;
+    assert.deepEqual(await syncSaved(), []);
+    assert.deepEqual([...remote], []);
+    assert.deepEqual(pending(), []);
+  }
+
+  // 세션이 정말 없으면 보류를 남기지 않는다.
+  uid = null;
+  store.set(KEY, JSON.stringify([b('x')]));
+  await removeBookmark('x');
+  assert.deepEqual(pending(), []);
+
+  // 동기화 왕복 사이에 계정이 바뀌면 앞 사용자의 목록을 쓰지 않는다.
+  uid = 'a';
+  remote.add('x');
+  onSelect = () => { uid = 'b'; store.delete(KEY); };
+  assert.deepEqual(await syncSaved(), []);
+  assert.equal(store.has(KEY), false);
+
+  console.log('savedFacilities tests passed');
+}
+
+run().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

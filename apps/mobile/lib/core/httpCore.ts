@@ -159,6 +159,8 @@ export interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
   /** true 면 네트워크 실패에도 재시도하지 않는다. */
   noRetry?: boolean;
+  /** true 면 토큰을 읽지도 싣지도 않는다 — 서버가 인증을 보지 않는 공개 GET 전용(만료 토큰 갱신을 기다리지 않는다). */
+  skipAuth?: boolean;
 }
 
 /** 기본 타임아웃(웹과 같다). */
@@ -188,7 +190,7 @@ export function createRequester(deps: RequesterDeps): Requester {
   const jittered = (ms: number) => ms + Math.floor(random() * 250);
 
   return async function request(path, options = {}) {
-    const token = await deps.getAccessToken();
+    const token = options.skipAuth ? null : await deps.getAccessToken();
     const headers = buildRequestHeaders(options.headers, token, deps.platform);
     const url = buildUrl(deps.baseUrl, path, options.params);
     const raw = isRawBody(options.body);
@@ -199,6 +201,7 @@ export function createRequester(deps: RequesterDeps): Requester {
     const maxAttempts = canRetry ? RETRY_BACKOFF_MS.length + 1 : 1;
 
     let response: Response | undefined;
+    let data: unknown;
     let lastNetworkErr: unknown;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const controller = new AbortController();
@@ -210,6 +213,12 @@ export function createRequester(deps: RequesterDeps): Requester {
         timedOut = true;
         controller.abort();
       }, options.timeoutMs ?? REQUEST_TIMEOUT_MS);
+      // 중단을 직접 경주시킨다 — expo/fetch 는 취소 오류에 AbortError 이름을 붙이지 않고, 안드로이드는 취소해도 본문 읽기가 끝나지 않는다.
+      const aborted = new Promise<never>((_resolve, reject) => {
+        const fail = () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+        if (controller.signal.aborted) fail();
+        else controller.signal.addEventListener('abort', fail, { once: true });
+      });
 
       let networkErr: unknown;
       try {
@@ -218,17 +227,28 @@ export function createRequester(deps: RequesterDeps): Requester {
           timeoutMs: _timeoutMs,
           signal: _signal,
           noRetry: _noRetry,
+          skipAuth: _skipAuth,
           body: _body,
           headers: _headers,
           ...fetchOptions
         } = options;
-        response = await deps.fetch(url, { ...fetchOptions, headers, body, signal: controller.signal });
+        response = await Promise.race([
+          deps.fetch(url, { ...fetchOptions, headers, body, signal: controller.signal }),
+          aborted,
+        ]);
+        // 본문을 다 읽을 때까지 제한 시간·취소를 풀지 않는다.
+        data = await Promise.race([response.json(), aborted]).catch((err) => {
+          // 못 읽은 오류 본문은 상태 코드만으로 알린다(호출자 취소는 그대로).
+          if (response?.ok || externalSignal?.aborted) throw err;
+          return {};
+        });
       } catch (err) {
         if (isAbortError(err)) {
           // 타임아웃·호출자 취소는 의도된 중단 — 재시도하지 않는다. 호출자 취소는 원래 오류 그대로.
           if (!timedOut && externalSignal?.aborted) throw err;
           throw new RequestTimeoutError();
         }
+        if (response) throw err; // 응답이 온 뒤의 본문 실패 — 서버가 이미 처리했으므로 다시 보내지 않는다.
         networkErr = err;
       } finally {
         clearTimeout(timer);
@@ -252,14 +272,12 @@ export function createRequester(deps: RequesterDeps): Requester {
     }
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      const message = errorMessageFrom(errorData, response.status);
+      const message = errorMessageFrom(data, response.status);
       if (response.status === 401) throw new AuthError(message);
       if (response.status === 503) throw new ServiceUnavailableError(message);
       throw new HttpError(message, response.status);
     }
 
-    const data = await response.json();
     return keysToCamel(data);
   };
 }

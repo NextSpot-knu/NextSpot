@@ -218,6 +218,17 @@ export function distanceM(a: LatLng, b: LatLng): number {
   return haversineMeters(a.latitude, a.longitude, b.latitude, b.longitude);
 }
 
+/** 가장 가까운 곳 — 같은 거리면 목록에서 앞선 것(거리순 정렬의 첫째와 같다). 빈 목록이면 null. */
+export function nearestTo<T extends LatLng>(origin: LatLng, list: readonly T[]): T | null {
+  let nearest: T | null = null;
+  let best = Infinity;
+  for (const item of list) {
+    const d = distanceM(origin, item);
+    if (d < best) { best = d; nearest = item; }
+  }
+  return nearest;
+}
+
 /** 웹 recommender.displayWalkingMinutes — 직선거리에 우회 1.18, 66.67m/분, 올림 1분 이상. */
 export function walkingMinutes(distM: number): number {
   const d = Number.isFinite(distM) ? Math.max(0, distM) : 0;

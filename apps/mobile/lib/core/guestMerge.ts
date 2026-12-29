@@ -8,18 +8,27 @@
 //     토큰 수명)이 지나면 버린다. 합쳤거나 영구 실패면 바로 지운다.
 //   · 동시 호출은 하나로 모은다(single-flight) — 인증 이벤트가 연달아 오면 같은 병합을 두 번 보내지 않게.
 //   · `typeof window` 가드를 뺐다(앱에는 프리렌더가 없다).
-// 로그인 화면(다음 단계)이 로그인 직전에 captureGuestSession() 을, 콜백 라우트·SessionBootstrap 이 mergeCapturedGuestData() 를 부른다.
+// 로그인 화면(다음 단계)이 로그인 직전에 captureGuestSession() 을, 콜백 라우트가 mergeCapturedGuestData() 를, SessionBootstrap 이 finishGuestMerge() 를 부른다.
 import { shouldRetryGuestMerge } from '@/lib/authErrors';
 
-import { mergeGuestData } from './apiClient';
+import { apiClient } from './apiClient';
 import { createGuestMerge } from './guestMergeCore';
 import { createPublicClient } from './supabase';
+
+// 잠든 서버가 깨어나는 시간까지 준다 — 한 시간 안에 못 합치면 게스트의 저장·취향·쿠폰을 잃는다.
+const MERGE_TIMEOUT_MS = 45_000;
+// 로그인 화면이 합치기를 기다리는 한도 — 요청은 그 뒤에도 이어진다.
+const LOGIN_WAIT_MS = 10_000;
 
 const guestMerge = createGuestMerge({
   store: () => (globalThis as { localStorage?: Storage }).localStorage ?? null,
   now: () => Date.now(),
-  getSession: async () => (await createPublicClient().auth.getSession()).data.session,
-  merge: (token) => mergeGuestData(token),
+  getSession: async () => {
+    const { data, error } = await createPublicClient().auth.getSession();
+    if (error) throw error;
+    return data.session;
+  },
+  merge: (token) => apiClient.post('/api/v1/account/merge-guest', { guestToken: token }, { timeoutMs: MERGE_TIMEOUT_MS }),
   shouldRetry: shouldRetryGuestMerge,
   warn: (message, err) => console.warn(message, err),
 });
@@ -35,8 +44,16 @@ export function captureGuestSession(): Promise<void> {
 
 /**
  * 잡아 둔 게스트 데이터를 지금 계정으로 합친다. true = 할 일이 끝났다(합쳤거나 필요 없거나 영구 실패로 버렸다),
- * false = 다음 인증 이벤트에서 다시 해야 한다(아직 익명이거나 일시 실패). 동시에 불리면 한 번만 보낸다.
+ * false = 다음 인증 이벤트나 앱이 앞으로 올 때 다시 해야 한다(아직 익명이거나 일시 실패). 동시에 불리면 한 번만 보낸다.
  */
-export function mergeCapturedGuestData(): Promise<boolean> {
+export function finishGuestMerge(): Promise<boolean> {
   return guestMerge.mergeCaptured();
+}
+
+/** 로그인 흐름용 — 같은 합치기를 LOGIN_WAIT_MS 까지만 기다린다(넘으면 false). 끝난 뒤의 동기화는 SessionBootstrap 이 한다. */
+export function mergeCapturedGuestData(): Promise<boolean> {
+  return Promise.race([
+    finishGuestMerge(),
+    new Promise<boolean>((resolve) => { setTimeout(() => resolve(false), LOGIN_WAIT_MS); }),
+  ]);
 }

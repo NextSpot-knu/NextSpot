@@ -7,12 +7,13 @@
 // 홈 연결: 첫 칩 줄 = `useWeather()` 자료로 `<WeatherPill … />`(+ ✨ 는 F2) 한 줄(가로 스크롤 아님). 팝오버는 HomeScreen 루트의
 // 여정 판·아래 스택·시트보다 위 층에 `<WeatherPopover … />`(스크롤·클리핑 회피). 축제·화장실 칩은 ToolsSheet(HomeOverlays) 안에 있다.
 import { ChevronDown, ChevronUp, MapPin, Toilet, Umbrella } from '~/components/ui/icons';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable as RNPressable, View, useWindowDimensions } from 'react-native';
 
 import { Glass, Icon, MODAL_SHEET_CLOSE_BOX, ModalSheet, Pressable, SheetScrollView, Text } from '~/components/ui';
 import { apiClient } from '~/lib/core/apiClient';
 import { useI18n } from '~/lib/i18n/I18nProvider';
+import { usePolling } from '~/lib/platform/appState';
 import { openKakaoHandoff } from '~/lib/platform/links';
 
 import type { FestivalEvent } from './festival';
@@ -52,15 +53,20 @@ function weatherIcon(now: WeatherNow): string {
   return '☀️';
 }
 
-/** 날씨 자료 — 받지 못했거나 KMA 가 아니면 null(칩을 그리지 않는다). */
+const WEATHER_POLL_MS = 10 * 60 * 1000;
+
+/** 날씨 자료(보이는 동안 10분마다) — 한 번도 못 받았으면 null(칩을 그리지 않는다). 못 받은 차례는 직전 값을 둔다. */
 export function useWeather(): WeatherData | null {
   const [data, setData] = useState<WeatherData | null>(null);
-  useEffect(() => {
-    let active = true;
-    apiClient.get('/api/v1/weather').then((value: WeatherData) => { if (active) setData(value); }).catch(() => undefined);
-    return () => { active = false; };
+  const load = useCallback(async () => {
+    try {
+      const value: WeatherData = await apiClient.get('/api/v1/weather', { skipAuth: true });
+      if (value?.current && value.source === 'kma') setData(value);
+    } catch { /* 다음 차례에 다시 묻는다 */ }
   }, []);
-  return data?.current && data.source === 'kma' ? data : null;
+  useEffect(() => { void load(); }, [load]);
+  usePolling(load, WEATHER_POLL_MS);
+  return data;
 }
 
 function useHourOf() {
@@ -255,7 +261,7 @@ export function RestroomChip({ location }: { location: Point }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     let active = true;
-    apiClient.get('/api/v1/restrooms', { params: { lat: String(location.lat), lng: String(location.lng), radiusM: '3000' } })
+    apiClient.get('/api/v1/restrooms', { skipAuth: true, params: { lat: String(location.lat), lng: String(location.lng), radiusM: '3000' } })
       .then((value: { restrooms?: Restroom[] }) => { if (active) setItems(value.restrooms || []); })
       .catch(() => undefined);
     return () => { active = false; };

@@ -46,13 +46,18 @@ async function main() {
   assert.equal(goldenNotificationId('abc'), 'nextspot-golden-abc');
 
   // --- 오늘 start:00, 지났으면 바로(웹 delay 0) ---
-  const at = goldenTriggerDate(16, new Date(2026, 10, 11, 14, 30));
-  assert.ok(at);
-  assert.equal(at.getHours(), 16);
-  assert.equal(at.getMinutes(), 0);
-  assert.equal(at.getDate(), 11);
-  assert.equal(goldenTriggerDate(16, new Date(2026, 10, 11, 16, 0, 0, 0)), null);
-  assert.equal(goldenTriggerDate(16, new Date(2026, 10, 11, 16, 20)), null);
+  // 시각은 KST — 기기 시간대가 어디든 같은 순간이다.
+  const deviceZone = process.env.TZ;
+  for (const zone of ['Asia/Seoul', 'Asia/Shanghai', 'Europe/Paris', 'America/New_York']) {
+    process.env.TZ = zone;
+    assert.equal(goldenTriggerDate(16, new Date('2026-11-11T14:30:00+09:00'))?.toISOString(), '2026-11-11T07:00:00.000Z', zone);
+    assert.equal(goldenTriggerDate(16, new Date('2026-11-11T16:00:00+09:00')), null, zone);
+    assert.equal(goldenTriggerDate(16, new Date('2026-11-11T16:20:00+09:00')), null, zone);
+    // KST 새벽(UTC 로는 전날) — KST 오늘의 아침 시각이다.
+    assert.equal(goldenTriggerDate(7, new Date('2026-11-11T02:00:00+09:00'))?.toISOString(), '2026-11-10T22:00:00.000Z', zone);
+  }
+  if (deviceZone === undefined) delete process.env.TZ;
+  else process.env.TZ = deviceZone;
 
   // --- 채널 이름: 앞 이모지만 뗀다 ---
   assert.equal(channelNameFrom('🕐 골든타임이에요'), '골든타임이에요');
@@ -75,7 +80,7 @@ async function main() {
   assert.deepEqual(reactionFor('denied', false), { state: null, deniedToast: false });
   assert.deepEqual(reactionFor('failed', true), { state: null, deniedToast: false });
 
-  const now = new Date(2026, 10, 11, 14, 30);
+  const now = new Date('2026-11-11T14:30:00+09:00');
 
   // --- 이미 허용: 묻지 않고 채널 먼저 → 예약 ---
   {
@@ -83,7 +88,7 @@ async function main() {
     assert.equal(await scheduleGoldenNotify(input, f.deps), 'scheduled');
     assert.deepEqual(f.calls, ['prepare', 'get', 'schedule']);
     assert.equal(f.scheduled[0].id, 'nextspot-golden-f1');
-    assert.equal(f.scheduled[0].at?.getHours(), 16);
+    assert.equal(f.scheduled[0].at?.toISOString(), '2026-11-11T07:00:00.000Z');
     assert.equal(f.scheduled[0].title, 'T');
     assert.equal(f.scheduled[0].body, 'B');
   }
@@ -112,7 +117,7 @@ async function main() {
   }
   // --- 시작이 지났으면 바로 알림(at null) ---
   {
-    const f = fakeDeps(GRANTED, GRANTED, new Date(2026, 10, 11, 16, 5));
+    const f = fakeDeps(GRANTED, GRANTED, new Date('2026-11-11T16:05:00+09:00'));
     assert.equal(await scheduleGoldenNotify(input, f.deps), 'scheduled');
     assert.equal(f.scheduled[0].at, null);
   }

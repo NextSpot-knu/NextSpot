@@ -2,7 +2,7 @@
 //
 // 웹 원본(기준 커밋 e07ea61):
 //   apps/web/lib/usageEvents.ts — 익명 이용 기록(public.usage_events). 같은 이벤트 목록·행 모양·2초 묶음·20건 상한·
-//                                첫 실패 뒤 그 실행에서는 그만 보내기.
+//                                표·권한 오류 뒤 그 실행에서는 그만 보내기(앱은 며칠 살아 있어 잠깐 끊긴 것으로는 멈추지 않는다).
 //   apps/web/lib/analytics.ts   — POST /api/v1/events/track. 같은 이벤트별 속성 허용 목록·유모차(stroller) 422 재시도.
 // 다른 것: 켜는 조건(운영 호스트 → 빌드 설정), 화면 경로·언어를 읽는 곳(location·<html lang> → 주입),
 // 보내는 수단(supabase-js·fetch/sendBeacon → 주입). 앱 연결은 analytics.ts 가 한다.
@@ -57,7 +57,8 @@ export interface UsageRow {
   props: UsageProps;
 }
 
-export type InsertUsageEvents = (rows: UsageRow[]) => PromiseLike<{ error: unknown }>;
+/** supabase-js 의 insert 결과 — 네트워크 실패·시간 초과는 던지지 않고 status 0 으로 온다. */
+export type InsertUsageEvents = (rows: UsageRow[]) => PromiseLike<{ error: unknown; status?: number }>;
 
 export interface UsageRecorderDeps {
   /** 지금 기록해도 되는가(빌드 설정·공개 지역). 매 이벤트마다 묻는다. */
@@ -87,8 +88,10 @@ export function createUsageRecorder(deps: UsageRecorderDeps) {
     const rows = queue.splice(0, MAX_BATCH);
     if (rows.length === 0 || !sender) return;
     try {
-      const { error } = await sender(rows);
-      if (error) stopped = true;
+      const { error, status } = await sender(rows);
+      // 끊김(0)·서버 장애(5xx)는 이 묶음만 버린다 — 시각을 서버가 찍고 중복을 못 거르므로 나중에 다시 보내지 않는다.
+      const transient = status === 0 || (status !== undefined && status >= 500);
+      if (error && !transient) stopped = true;
     } catch {
       stopped = true;
     }

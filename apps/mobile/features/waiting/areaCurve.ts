@@ -48,7 +48,12 @@ export function levelFromForecast(data: { available?: boolean; forecast?: { leve
     : null;
 }
 
-/** 기준 시각 키('now' 또는 프리셋 시각 ms)로 곡선을 꺼낸다 — 비었거나 없으면 null(내장 곡선). 웹 curveForBase. */
+/** 곡선의 기준 시각 키 — 프리셋이면 그 시각, 지금이면 KST 날짜까지. 곡선은 시(0~23)만 들고 있어 날짜가 없으면 내일 어제 곡선이 쓰인다. */
+export function curveBaseKey(baseAtMs: number | null, nowMs: number): string {
+  return baseAtMs === null ? `now:${new Date(nowMs + KST_OFFSET_MS).toISOString().slice(0, 10)}` : String(baseAtMs);
+}
+
+/** 기준 시각 키(curveBaseKey)로 곡선을 꺼낸다 — 비었거나 없으면 null(내장 곡선). 웹 curveForBase. */
 export function curveForBase(curves: Record<string, AreaDemandCurve>, baseKey: string): AreaDemandCurve | null {
   const curve = Object.prototype.hasOwnProperty.call(curves, baseKey) ? curves[baseKey] : undefined;
   return curve && Object.keys(curve).length > 0 ? curve : null;

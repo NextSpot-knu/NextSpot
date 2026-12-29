@@ -58,25 +58,14 @@ export async function fetchAreaDemandCurve(
   return curve;
 }
 
-// 같은 정시 안에서는 한 번만 묻는다(세션 곡선). 실패·빈 곡선은 담아 두지 않아 다음에 다시 묻는다.
-const sessionCurves = new Map<string, Promise<AreaDemandCurve>>();
+// '지금' 곡선은 10분에 한 번만 묻는다(원본 수집이 10분 박자다). 빈 곡선도 담아 둔다 — 전망이 없는 밤에 탭을 오갈 때마다 다시 묻지 않게.
+const NOW_CURVE_MS = 10 * 60 * 1000;
+let nowCurve: { slot: number; curve: Promise<AreaDemandCurve> } | null = null;
 
 export function sessionAreaDemandCurve(nowMs: number = Date.now()): Promise<AreaDemandCurve> {
-  const key = String(Math.floor(nowMs / (60 * 60 * 1000)));
-  const cached = sessionCurves.get(key);
-  if (cached) return cached;
-  const pending = fetchAreaDemandCurve(undefined, nowMs).then(
-    (curve) => {
-      if (Object.keys(curve).length === 0) sessionCurves.delete(key);
-      return curve;
-    },
-    (error: unknown) => {
-      sessionCurves.delete(key);
-      throw error;
-    },
-  );
-  sessionCurves.set(key, pending);
-  return pending;
+  const slot = Math.floor(nowMs / NOW_CURVE_MS);
+  if (nowCurve?.slot !== slot) nowCurve = { slot, curve: fetchAreaDemandCurve(undefined, nowMs) };
+  return nowCurve.curve;
 }
 
 /** 골든타임 — GET /predict/golden-hour. 오늘 남은 시간 중 가장 한산한 60분 창. 알림 예약은 앱 v1 에 없다(계획 §3.1). */

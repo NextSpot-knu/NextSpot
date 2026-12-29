@@ -7,6 +7,8 @@
 //   · window.location.origin 대신 운영 웹 주소(WEB_ORIGIN). 재설정 메일 링크는 **웹에서** 끝난다(아래 requestPasswordReset).
 //   · 게스트 합치기 capture/merge/discard 는 lib/core/guestMerge(앱 저장소·single-flight)를 쓴다.
 //   · 오류 분류는 웹 순수 모듈 @/lib/authErrors 를 그대로 쓴다.
+import { isAuthSessionMissingError } from '@supabase/supabase-js';
+
 import {
   classifySignInError,
   classifySignUpError,
@@ -63,7 +65,12 @@ export async function signUpWithEmail(
     const meta = nickname?.trim() ? { full_name: nickname.trim() } : undefined;
     const {
       data: { user },
+      error: userError,
     } = await supabase.auth.getUser();
+    // 확인 실패를 '세션 없음'으로 읽고 새로 가입하면 uid 가 바뀌어 게스트의 저장·취향이 이어지지 않는다.
+    if (userError && !isAuthSessionMissingError(userError)) {
+      return { error: userError.message, reason: classifySignUpError(userError), needsConfirmation: false };
+    }
 
     if (user?.is_anonymous) {
       const { error } = await supabase.auth.updateUser({ email, password, ...(meta ? { data: meta } : {}) });

@@ -119,6 +119,7 @@ import {
   festivalFocus,
   isAccessible,
   matchesCuisineChip,
+  nearestTo,
   searchLabelMarkers,
   selectByCategoryOrSearch,
   shouldAskExternal,
@@ -167,6 +168,7 @@ const RECALC_EMERGENCY_MS = RECOMMENDATION_TIMEOUT_MS + 2_000;
 const RECALC_MIN_MS = 420;
 /** 웹 홈 지도 SDK 대기 상한(page.tsx 2911-2927 · F12). 웹 빌드만 쓴다. */
 const MAP_UNAVAILABLE_TIMEOUT_MS = 8000;
+const MAP_STYLE = { flex: 1 } as const;
 /** 웹 상단 묶음(언어·출처·시계) 아래에서 검색 줄이 시작하는 자리 — top-[safe + 4.25rem](G2-10 5번). */
 const HEADER_TOP = 68;
 /** 웹 inset-x-4 · px-4 — 검색 줄·아래 스택·여정 카드의 좌우. */
@@ -187,6 +189,7 @@ const REFOCUS_WINDOW_MS = 900;
 const PADDING_SETTLE_MS = 250;
 /** 웹 첫 설정 음식 취향 → 필터 시트에서 금 링으로 알려 줄 음식 칩(page.tsx SETUP_CUISINE_CHIP). */
 const SETUP_CUISINE_CHIP: Partial<Record<string, string>> = { '한식': 'korean', '분식·국밥': 'bunsik', '양식': 'western' };
+const NO_MATCHES: readonly HomeFacility[] = [];
 const NO_EXTERNAL = { places: [], placesLoading: false, tour: [], tourLoading: false, tourAsked: false } as const;
 /** 분류 칩(웹 filters, page.tsx 3299-3306) — 주차장은 추천 칩이 아니라 탭이다. */
 const TAB_CHIPS: readonly { tab: HomeTab; icon: typeof Utensils }[] = [
@@ -304,7 +307,6 @@ export function HomeScreen() {
   const [mapUnavailable, setMapUnavailable] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [weatherAnchor, setWeatherAnchor] = useState<PillAnchor | null>(null);
-  const [headerH, setHeaderH] = useState(insets.top + HEADER_TOP + 100);
   // 머리(검색·날씨·칩 줄)를 한 번이라도 쟀는가 — 첫 카메라는 잰 높이로 띠를 정한다(아래 '첫 진입').
   const [headerMeasured, setHeaderMeasured] = useState(false);
   const [containerH, setContainerH] = useState(0);
@@ -460,8 +462,7 @@ export function HomeScreen() {
   const parkingPanelRef = useRef(0);
   const parkingTabRef = useRef(parkingTab);
   parkingTabRef.current = parkingTab;
-  const headerRef = useRef(headerH);
-  headerRef.current = headerH;
+  const headerRef = useRef(insets.top + HEADER_TOP + 100);
   const navGapRef = useRef(nav.gap);
   navGapRef.current = nav.gap;
   const navBarRef = useRef(nav.barHeight);
@@ -588,6 +589,8 @@ export function HomeScreen() {
   }, [locationFallback, t, showToast]);
 
   // ── 서버 추천(칩 종류별 상위 5) ─────────────────────────────────────
+  // 첫 칩 추천만 위치 판정을 기다린다(상한 1초 — useUserLocation.ready) — 중심으로 한 번, 내 위치로 또 한 번 묻지 않게.
+  const waitLocation = !loc.ready && !parkingTab && !activeDiscovery;
   const userKey = `${userPoint.lat.toFixed(4)},${userPoint.lng.toFixed(4)}`;
   // 지난 요청의 칩·기준 — 같은 칩·기준의 재요청(위치·시설 갱신 · 다시 시도)은 떠 있던 카드를 지우지 않고 그대로 둔다(H3a 검토 L3).
   const lastRequestRef = useRef<{ tab: string; basis: string } | null>(null);
@@ -609,6 +612,7 @@ export function HomeScreen() {
       return;
     }
     if (!hasFacilities) { abandonRecalc(); return; }
+    if (waitLocation) return;
     lastRequestRef.current = { tab: tabKey, basis: requestBasis };
     if (basisChanged) pickedRef.current = false;
     keepSelectionRef.current = !tabChanged && !basisChanged;
@@ -695,7 +699,7 @@ export function HomeScreen() {
     return () => { cancelled = true; controller.abort(); };
     // userPoint 는 userKey 로, facilities 는 ref 로 본다 — 목록이 갱신될 때마다 다시 묻지 않는다. strip.assumedAtIso 는 rankBasis 로.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasFacilities, parkingTab, category, userKey, requestBasis, visitedKey, recsNonce, activeDiscovery]);
+  }, [hasFacilities, waitLocation, parkingTab, category, userKey, requestBasis, visitedKey, recsNonce, activeDiscovery]);
 
   const visibleRecs = useMemo(() => (recs ?? []).filter((r) => !excluded.has(r.facility.id)), [recs, excluded]);
   const rankById = useMemo(() => {
@@ -711,10 +715,10 @@ export function HomeScreen() {
     const base = cuisineChip && !query.trim() ? filtered.filter((f) => matchesCuisineChip(f, cuisineChip)) : filtered;
     return selectByCategoryOrSearch(base, category, query);
   }, [filtered, cuisineChip, category, query]);
-  const nearestOf = useCallback(<T extends LatLng>(list: readonly T[]) => {
-    const origin = { latitude: userPoint.lat, longitude: userPoint.lng };
-    return [...list].sort((a, b) => distanceM(origin, a) - distanceM(origin, b))[0] ?? null;
-  }, [userPoint.lat, userPoint.lng]);
+  const nearestOf = useCallback(
+    <T extends LatLng>(list: readonly T[]) => nearestTo({ latitude: userPoint.lat, longitude: userPoint.lng }, list),
+    [userPoint.lat, userPoint.lng],
+  );
 
   // ── 선택 ─────────────────────────────────────────────────────────────
   /** 도착 뒤 30분 안에 닫는 곳은 조용히 바꾸지 않는다 — 이유를 말하고 다음 추천으로(웹 selectFacilityWithHoursGuard). */
@@ -958,6 +962,11 @@ export function HomeScreen() {
     if (!q) return parking.lots;
     return parking.lots.filter((lot) => facilityMatchesSearch({ name: lot.name, type: 'parking' } as Parameters<typeof facilityMatchesSearch>[0], q));
   }, [parking.lots, query]);
+  // 순서는 지도 영역·선택과 무관하다 — 지도를 옮기거나 핀을 누를 때 1천 곳을 다시 채점하지 않게 따로 둔다.
+  const orderedPool = useMemo(
+    () => (parkingTab ? [] : orderPinsBySpot(poolList, rankById, { userLocation: userPoint, preferredCategories, cuisineIntent })),
+    [parkingTab, poolList, rankById, userPoint, preferredCategories, cuisineIntent],
+  );
   const pinMarkers: PinMarker[] = useMemo(() => {
     const region = viewport ? { region: viewport.region, size: viewport.size } : null;
     if (parkingTab) {
@@ -965,8 +974,7 @@ export function HomeScreen() {
         selectedId: parking.selected?.id ?? null, busyAt, now: new Date(), forecastMode: strip.forecastMode,
       });
     }
-    const ordered = orderPinsBySpot(poolList, rankById, { userLocation: userPoint, preferredCategories, cuisineIntent });
-    return buildPinMarkers(declutterPins(ordered, region, { searching }), {
+    return buildPinMarkers(declutterPins(orderedPool, region, { searching }), {
       rankById,
       selectedId: selection?.id ?? null,
       activeGroupId: activeGroup?.key ?? null,
@@ -976,7 +984,7 @@ export function HomeScreen() {
       forecastMode: strip.forecastMode,
       forecastLevelOf,
     });
-  }, [parkingTab, parkingPool, parking.selected?.id, poolList, rankById, userPoint, preferredCategories, cuisineIntent, viewport, searching,
+  }, [parkingTab, parkingPool, parking.selected?.id, orderedPool, rankById, viewport, searching,
     selection?.id, activeGroup?.key, busyAt, t, strip.forecastMode, forecastLevelOf]);
   const gradedPinCount = useMemo(() => pinMarkers.filter((p) => p.pin.style === 'filled').length, [pinMarkers]);
 
@@ -1057,11 +1065,8 @@ export function HomeScreen() {
 
   // ── 검색 ─────────────────────────────────────────────────────────────
   // 우리 장소 일치는 목록 없이 지도 핀 + 이름표로 보인다(G2-19). 일치가 0 일 때만 카카오 → 관광공사를 묻는다.
-  const allMatches = useMemo(() => {
-    const q = query.trim();
-    if (!q || parkingTab) return [];
-    return filtered.filter((f) => facilityMatchesSearch(f, q));
-  }, [filtered, query, parkingTab]);
+  // 검색 중 poolList 는 음식 칩·분류를 거르지 않은 검색 일치 그대로다(selectByCategoryOrSearch) — 다시 거르지 않는다.
+  const allMatches = searching && !parkingTab ? poolList : NO_MATCHES;
   const matchCount = parkingTab ? (query.trim() ? parkingPool.length : 0) : allMatches.length;
   const nearestMatch = useMemo(() => nearestOf(allMatches), [allMatches, nearestOf]);
   const nearestLot = useMemo(() => (parkingTab && query.trim() ? nearestOf(parkingPool) : null), [parkingTab, parkingPool, query, nearestOf]);
@@ -1270,7 +1275,14 @@ export function HomeScreen() {
   const journeyTop = insets.top + JOURNEY_TOP_OFFSET;
   const searchFont = fontStyleFor('regular', locale, Platform.OS === 'web' ? 'web' : 'native');
   const short = windowHeight < SHORT_SCREEN_MAX;
+  // 지도에 넘기는 값은 모두 고정한다 — 하나라도 매번 새로 만들면 NextSpotMap 의 memo 가 듣지 않는다.
   const mapPadding = useMemo(() => ({ bottom: mapPaddingBottom }), [mapPaddingBottom]);
+  const userDot = useMemo(
+    () => (userDotShown ? { latitude: userPoint.lat, longitude: userPoint.lng, variant: 'halo' as const } : null),
+    [userDotShown, userPoint.lat, userPoint.lng],
+  );
+  const onMapReady = useCallback(() => { setMapReady(true); setMapUnavailable(false); }, []);
+  const onMapUnavailable = useCallback(() => setMapUnavailable(true), []);
   // 웹은 지도가 탭 막대 뒤까지 이어져 가운데 카드가 '화면' 가운데에 선다 — 앱 지도는 막대 위에서 끝나니 막대 높이만큼 위를 띄워 같은 자리로.
   const centerOnScreen = { paddingTop: nav.barHeight };
   const toolsActive = accessibleOn || strollerOn || parkingFilter || cuisineId !== null;
@@ -1295,16 +1307,16 @@ export function HomeScreen() {
         <MapLayer style={StyleSheet.absoluteFill}>
           <NextSpotMap
             ref={mapRef}
-            style={{ flex: 1 }}
+            style={MAP_STYLE}
             markers={markers}
             circles={festival?.circles}
-            userLocation={userDotShown ? { latitude: userPoint.lat, longitude: userPoint.lng, variant: 'halo' } : null}
+            userLocation={userDot}
             onMarkerPress={onMarkerPress}
             onGroupPress={onGroupPress}
             onMapPress={onMapPress}
             onRegionChangeComplete={onRegionChangeComplete}
-            onMapReady={() => { setMapReady(true); setMapUnavailable(false); }}
-            onUnavailable={() => setMapUnavailable(true)}
+            onMapReady={onMapReady}
+            onUnavailable={onMapUnavailable}
             unavailableTimeoutMs={MAP_UNAVAILABLE_TIMEOUT_MS}
             mapPadding={mapPadding}
             popover={popover}
@@ -1324,7 +1336,6 @@ export function HomeScreen() {
             const h = Math.round(e.nativeEvent.layout.height);
             const changed = Math.abs(h - headerRef.current) > 2;
             headerRef.current = h;
-            setHeaderH(h);
             setHeaderMeasured(true);
             // 머리 높이가 바뀌면(검색 결과 판이 닫혀 짧아짐 · ✨ 테마 판이 '비교 중' 줄에서 대안 칸으로 자라남) 방금 옮긴 핀을
             // 새 띠로 다시 맞춘다 — 자랄 때 안 맞추면 1위 핀이 테마 판 밑에 깔린다(F2 검토 M1).

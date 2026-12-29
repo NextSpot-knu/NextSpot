@@ -32,7 +32,7 @@ export function loadFestivalEvents(): Promise<FestivalEvent[] | null> {
   if (eventsInflight) return eventsInflight;
   const request = (async () => {
     try {
-      const res = await apiClient.get('/api/v1/events');
+      const res = await apiClient.get('/api/v1/events', { skipAuth: true });
       if (res?.source !== 'tourapi' || !Array.isArray(res.events)) return null;
       eventsCache = { at: Date.now(), events: res.events as FestivalEvent[] };
       return eventsCache.events;

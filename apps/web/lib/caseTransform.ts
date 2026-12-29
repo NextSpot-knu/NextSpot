@@ -11,9 +11,19 @@
 // api-client.ts 안에 있던 것을 여기로 뺐다. 그 파일은 supabase 클라이언트를 끌고 오므로
 // import 만 해도 무거워서 **레포 전체 계약의 핵심인 이 변환에 테스트를 붙일 수 없었다.**
 
+// 시설 목록(1,700행)처럼 같은 키가 수만 번 온다 — 바꾼 결과를 기억한다. 상한은 id 가 키로 오는 응답이 쌓이지 않게.
+const camelKeys = new Map<string, string>();
+const CAMEL_KEYS_MAX = 1000;
+
 /** `snake_case` → `camelCase` */
 export function snakeToCamel(s: string): string {
-  return s.replace(/(_\w)/g, (k) => k[1].toUpperCase());
+  if (!s.includes("_")) return s;
+  let camel = camelKeys.get(s);
+  if (camel === undefined) {
+    camel = s.replace(/(_\w)/g, (k) => k[1].toUpperCase());
+    if (camelKeys.size < CAMEL_KEYS_MAX) camelKeys.set(s, camel);
+  }
+  return camel;
 }
 
 /** `camelCase` → `snake_case` */

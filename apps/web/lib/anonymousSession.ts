@@ -3,7 +3,7 @@ import { createPublicClient } from './supabase';
 import { getTurnstileToken, TURNSTILE_SITE_KEY } from './turnstile';
 
 interface AnonymousAuthClient {
-  getSession(): Promise<{ data: { session: Session | null } }>;
+  getSession(): Promise<{ data: { session: Session | null }; error?: { message: string } | null }>;
   signInAnonymously(credentials?: { options?: { captchaToken?: string } }): Promise<{
     data: { session: Session | null };
     error: { message: string } | null;
@@ -66,6 +66,12 @@ export function createAnonymousSessionEnsurer(
           failures = 0;
           nextAttemptAt = 0;
           return current.data.session;
+        }
+        // 세션 확인 실패(토큰 갱신이 503·시간 초과)는 '세션 없음'이 아니다 — 저장된 회원 세션이 남아 있으므로 게스트로 덮지 않는다.
+        if (current.error) {
+          if (now() >= nextAttemptAt) recordFailure();
+          console.warn('[auth] 저장된 세션을 확인하지 못했습니다.', current.error.message);
+          return null;
         }
         if (now() < nextAttemptAt) return null;
 

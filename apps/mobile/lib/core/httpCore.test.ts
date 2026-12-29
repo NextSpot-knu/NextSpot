@@ -156,6 +156,51 @@ async function main() {
     await assert.rejects(request('/x', { signal: controller.signal, timeoutMs: 5000 }), (err: unknown) => isAbortError(err) && !isRequestTimeout(err));
   }
 
+  // ── 취소 오류에 AbortError 이름이 없는 fetch(expo/fetch)도 타임아웃이다 — 네트워크 실패로 읽어 다시 보내지 않는다 ──
+  {
+    const { request, calls } = makeRequester((call) => new Promise<Response>((_resolve, reject) => {
+      call.init.signal?.addEventListener('abort', () => reject(new Error('fetch failed: Fetch request has been canceled')));
+    }));
+    await assert.rejects(request('/slow', { method: 'POST', body: {}, timeoutMs: 20 }), isRequestTimeout);
+    assert.equal(calls.length, 1);
+  }
+
+  // ── 헤더만 오고 본문이 멈춤 → 제한 시간·취소가 끝까지 듣는다(다시 보내지 않는다) ──
+  const stalled = (status: number) => new Response(new ReadableStream({ start() {} }), { status });
+  {
+    const { request, calls } = makeRequester(async () => stalled(200));
+    await assert.rejects(request('/s', { method: 'POST', body: {}, timeoutMs: 20 }), isRequestTimeout);
+    assert.equal(calls.length, 1);
+  }
+  for (const status of [200, 503]) {
+    const controller = new AbortController();
+    const { request } = makeRequester(async () => { setTimeout(() => controller.abort(), 5); return stalled(status); });
+    await assert.rejects(request('/s', { signal: controller.signal, timeoutMs: 5000 }), (err: unknown) => isAbortError(err) && !isRequestTimeout(err));
+  }
+  {
+    const { request } = makeRequester(async () => stalled(503));
+    await assert.rejects(request('/s', { timeoutMs: 20 }), isServiceUnavailable, '멈춘 오류 본문은 상태 코드로 알린다');
+  }
+  // 본문을 받다 끊김 — 서버가 이미 처리했으니 POST 를 다시 보내지 않는다. 오류는 그대로.
+  {
+    const { request, calls } = makeRequester(async () => new Response(new ReadableStream({
+      start(c) { c.error(new TypeError('terminated')); },
+    }), { status: 200 }));
+    await assert.rejects(request('/s', { method: 'POST', body: {} }), TypeError);
+    assert.equal(calls.length, 1);
+  }
+
+  // ── skipAuth: 토큰 읽기가 끝나지 않아도 바로 나가고, 인증 헤더·내부 옵션이 실리지 않는다 ──
+  {
+    const { request, calls } = makeRequester(async () => jsonResponse(200, {}), { getAccessToken: () => new Promise(() => {}) });
+    await request('/public', { skipAuth: true });
+    const headers = calls[0].init.headers as Headers;
+    assert.equal(headers.get('Authorization'), null);
+    assert.equal(headers.get('X-Supabase-Authorization'), null);
+    assert.equal(headers.get(CLIENT_HEADER), 'android');
+    assert.ok(!('skipAuth' in calls[0].init));
+  }
+
   // ── 토큰이 없으면 인증 헤더 없음 ──
   {
     const { request, calls } = makeRequester(async () => jsonResponse(200, {}), { getAccessToken: async () => null, platform: 'ios' });
