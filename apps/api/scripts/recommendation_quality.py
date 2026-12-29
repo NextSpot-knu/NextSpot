@@ -233,7 +233,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("fixture", "live"))
     parser.add_argument("--fixture", type=Path, default=DEFAULT_FIXTURE)
-    parser.add_argument("--base-url", default="https://nextspot-api.onrender.com")
+    parser.add_argument("--base-url", default="https://nextspot-t2ib.onrender.com")
     parser.add_argument("--bearer", help="Anonymous/user JWT; never written to the report")
     parser.add_argument("--user-id", help="User id matching the JWT; never written to the report")
     parser.add_argument("--output", type=Path)

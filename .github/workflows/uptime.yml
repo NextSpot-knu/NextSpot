@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 5
     # 주소는 BACKEND_HEALTH_URL 이 있으면 그것(리전 이전 등 주소가 바뀌어도 변수 하나만 바꾼다), 없으면 지금 운영 주소.
     env:
-      API_HEALTH_URL: ${{ vars.BACKEND_HEALTH_URL || 'https://nextspot-api.onrender.com/health' }}
+      API_HEALTH_URL: ${{ vars.BACKEND_HEALTH_URL || 'https://nextspot-t2ib.onrender.com/health' }}
     steps:
       - name: Ping Render health endpoint to prevent cold starts
         # 콜드스타트가 깨어날 여유(최대 120s)를 주고 부팅 중 일시 오류는 재시도한다.

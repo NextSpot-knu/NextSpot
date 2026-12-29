@@ -11,8 +11,8 @@
 **SPOT(Smart Place Optimization for Tourism)** 점수로 결합해 “지금 어디로 이동하면 좋은지”를 설명 가능한 형태로 제안합니다.
 
 [🌐 서비스 체험](https://nextspot-nu.vercel.app) ·
-[📘 API 문서](https://nextspot-api.onrender.com/docs) ·
-[🟢 API 상태](https://nextspot-api.onrender.com/health)
+[📘 API 문서](https://nextspot-t2ib.onrender.com/docs) ·
+[🟢 API 상태](https://nextspot-t2ib.onrender.com/health)
 
 > **2026 관광데이터 활용 공모전 · 웹/앱 개발 부문 출품작**
 >

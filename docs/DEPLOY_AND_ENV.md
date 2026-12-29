@@ -95,7 +95,7 @@
 
 - `ALLOWED_ORIGINS`에 Vercel 도메인(콤마 구분)을 넣으면 **엄격 모드**(해당 오리진만 + credentials)로 전환된다. 미지정이면 와일드카드.
 - `ADMIN_API_TOKEN`은 `openssl rand -hex 32` 같은 강한 값. 절대 `NEXT_PUBLIC_*`로 프런트에 미러하지 않는다.
-- 배포 후 `https://nextspot-api.onrender.com/health` 200 확인. 무료 티어라 콜드스타트가 있고 `main.py`가 워밍업 4단계를 돈다.
+- 배포 후 `https://nextspot-t2ib.onrender.com/health` 200 확인. 무료 티어라 콜드스타트가 있고 `main.py`가 워밍업 4단계를 돈다.
 
 ## 3. Vercel — Web
 
@@ -107,7 +107,7 @@
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase 프로젝트 API 설정 |
 | `NEXT_PUBLIC_KAKAO_MAPS_APP_KEY` | Kakao 개발자 콘솔 JavaScript 키 |
-| `NEXT_PUBLIC_FASTAPI_URL` | `https://nextspot-api.onrender.com` |
+| `NEXT_PUBLIC_FASTAPI_URL` | `https://nextspot-t2ib.onrender.com` |
 | `NEXT_PUBLIC_SITE_URL` | `https://nextspot-nu.vercel.app` (OG 이미지 절대 URL) |
 | `NEXT_PUBLIC_DEMO_CONTROLS` | 운영은 미설정. `1`이면 메인 지도에 시연용 내부 컨트롤 표시 — 데모 프리뷰 배포에서만 |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (선택) | Cloudflare Turnstile **사이트 키**(공개값). 있을 때만 게스트 익명 로그인 전에 Turnstile 을 싣는다 — 없으면 지금과 같다. 비밀 키는 Supabase Auth CAPTCHA 에만(1-2) |
@@ -128,7 +128,7 @@
 | Secret | `LOCALDATA_AUTH_KEY` (선택) | ingest(공공 인허가 변경분 동기화) |
 | Secret | `REGION_PROBE_TOURIST_EMAIL` `REGION_PROBE_TOURIST_PASSWORD` | ingest-seoul(쓰기 전후 누출 탐침용 **일반 관광객** 계정 — 없으면 실제 실행 거부, exit 3). region-guard 는 `SUPABASE_URL`·`SUPABASE_ANON_KEY`·`SUPABASE_SERVICE_ROLE_KEY` 만 쓴다 |
 | Secret | `SERVICE_API_TOKEN` (선택) | collect-area-demand · area-demand-alert(Supabase 시크릿이 없을 때만. 없으면 `ADMIN_API_TOKEN`) |
-| Variable | `BACKEND_HEALTH_URL` | warmup · uptime · deploy-verify(main 의 API 변경이 그 주소의 `/health` `deploy.commit` 으로 떴는지) · collect-area-demand · area-demand-alert(Supabase 시크릿이 없을 때만) — API 주소의 단일 정의점(`…/health`). warmup·uptime 은 미설정이면 `https://nextspot-api.onrender.com/health`. 리전 이전 때 이 값만 바꾼다 |
+| Variable | `BACKEND_HEALTH_URL` | warmup · uptime · deploy-verify(main 의 API 변경이 그 주소의 `/health` `deploy.commit` 으로 떴는지) · collect-area-demand · area-demand-alert(Supabase 시크릿이 없을 때만) — API 주소의 단일 정의점(`…/health`). warmup·uptime 은 미설정이면 `https://nextspot-t2ib.onrender.com/health`. 리전 이전 때 이 값만 바꾼다 |
 | Variable | `REGION_GUARD_AUTO_DEACTIVATE` (선택) | region-guard — `false` 면 경보만. 두지 않으면 서울 행 비활성화까지 한다 |
 | Variable | `AREA_DEMAND_COLLECTION_ENABLED=true` | collect-area-demand |
 | Variable | `AREA_DEMAND_ALERT_ALLOW_EMPTY=true` (새 환경만) | area-demand-alert(스냅샷 표가 비어도 통과 — 운영에는 두지 않는다) |
