@@ -5,7 +5,7 @@
 // 웹 빌드 브라우저 Notification). 권한은 누를 때만 묻고, 서버로 보내는 것이 없다. 예약 뒤에는 '예약됨'(비활성).
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
-import { Bell, BellRing } from 'lucide-react-native';
+import { Bell, BellRing } from '~/components/ui/icons';
 
 import { fetchGoldenHour, type GoldenHour } from '~/features/waiting/api';
 import { useT } from '~/lib/i18n/I18nProvider';

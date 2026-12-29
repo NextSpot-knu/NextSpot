@@ -8,7 +8,7 @@
 // 주차장 탭에서는 카드 스택·예측 띠가 없다(웹 activeFilter !== '주차장' 조건) — 이 판이 그 자리를 쓴다. 넣는 곳은 H3b.
 // 높이: onHeightChange 가 잰 높이(dp)를 알리고, 그릴 판이 없어지거나(선택 해제) 빠지면 0 을 알린다 — 홈은 그 값으로
 // mapPadding(구글 로고)·카메라 띠 아래끝을 잡는다(판 위끝 = 탭 화면 높이 − NAV_GAP − 높이, 0 이면 판 없음).
-import { Car, X } from 'lucide-react-native';
+import { Car, X } from '~/components/ui/icons';
 import { useEffect, useRef } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

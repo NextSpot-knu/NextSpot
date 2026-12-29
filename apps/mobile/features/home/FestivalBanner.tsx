@@ -9,7 +9,7 @@
 // 연결: 랜딩은 `<FestivalBanner variant="banner" />`(D1·F3 가 LandingHero 에 — 위치·동의가 없어 location·onFocus 를 주지 않는다),
 // 홈 필터·편의 시트는 ToolsSheet 가 `<FestivalBanner variant="chip" location onFocus />` 를 안에 둔다.
 import { Image } from 'expo-image';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from '~/components/ui/icons';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 

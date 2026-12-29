@@ -1,4 +1,4 @@
-import { Check, MapPin, ThumbsDown, ThumbsUp, X } from 'lucide-react-native';
+import { Check, MapPin, ThumbsDown, ThumbsUp, X } from '~/components/ui/icons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, View, type StyleProp, type ViewStyle, Platform } from 'react-native';

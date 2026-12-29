@@ -2,7 +2,7 @@
 // (Metro 는 './SelectField' 를 웹에서 .web.tsx 로 풀기 때문에 .web 파일이 .tsx 를 가져올 수 없어 이 파일이 따로 있다.)
 import type { ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import { ChevronDown } from 'lucide-react-native';
+import { ChevronDown } from '~/components/ui/icons';
 
 import { cn } from './cn';
 import { Icon } from './Icon';

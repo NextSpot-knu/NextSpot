@@ -1,6 +1,6 @@
 // 콘솔 입구 카드 — 웹 마이페이지의 MerchantConsoleEntry · AdminConsoleEntry · ConsolePreviewEntry · 역할 변경 신청 카드와 같은 모양(D7 ①, G5b-08·11).
 // 누르면 앱 안 이동 대신 시스템 브라우저로 운영 웹을 연다(openExternalUrl) — 그래서 웹의 꺾쇠 자리에는 ExternalLink 하나만 둔다.
-import { ExternalLink, Eye, Hourglass, ShieldCheck, Store, UserCog, type LucideIcon } from 'lucide-react-native';
+import { ExternalLink, Eye, Hourglass, ShieldCheck, Store, UserCog, type LucideIcon } from '~/components/ui/icons';
 import { StyleSheet, View } from 'react-native';
 
 import { Card, Gradient, Icon, Pressable, Text } from '~/components/ui';

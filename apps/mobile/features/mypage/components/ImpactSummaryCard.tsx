@@ -1,7 +1,7 @@
 // 나의 여행 임팩트 카드 — 웹 components/ImpactSummaryCard.tsx. 실제 기록이 있을 때만 그린다(조회 중·401·실패·기록 없음이면 아무것도).
 // 숫자 규칙은 웹 순수 모듈 @/lib/impactSummary(readImpactSummary)를 그대로 쓴다.
 import { useRouter } from 'expo-router';
-import { ChevronRight, Sparkles } from 'lucide-react-native';
+import { ChevronRight, Sparkles } from '~/components/ui/icons';
 import { StyleSheet, View } from 'react-native';
 
 import { Card, Gradient, Icon, Text } from '~/components/ui';

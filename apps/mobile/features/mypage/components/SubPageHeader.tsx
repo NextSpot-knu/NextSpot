@@ -7,7 +7,7 @@
 // · 두 가지 자리: 고정 머리(Stack 의 header — 위 안전 영역을 여기서 비운다, insetTop) / 스크롤 머리(내 문의·고객지원 —
 //   화면 스크롤 내용 맨 앞에 두어 함께 올라간다, G5b-R02 — 위 안전 영역은 Screen edges 'top' 이 비운다).
 import { useRouter } from 'expo-router';
-import { ArrowLeft, ChevronLeft } from 'lucide-react-native';
+import { ArrowLeft, ChevronLeft } from '~/components/ui/icons';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

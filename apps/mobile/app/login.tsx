@@ -16,7 +16,7 @@
 //   · 첫 실행 중 소개 → 로그인은 push(뒤로 = 랜딩). 로그인 성공·게스트 진행은 소개를 지난 것으로 적고 스택을 비운 뒤
 //     replace — 소개가 밑에 남지 않는다(검토 R1 G1-01 (b)).
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { Lock, Mail, User } from 'lucide-react-native';
+import { Lock, Mail, User } from '~/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View, type TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

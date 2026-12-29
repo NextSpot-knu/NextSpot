@@ -8,7 +8,7 @@
 //   · 안드로이드 뒤로 = onRequestClose = 닫기.
 //   · '데이터' 절로 열면(openGuideData) 그 절을 펼치고 그 자리로 스크롤한다(웹 requestGuideDataSection + scrollIntoView).
 // 언어 선택(LanguageSwitcher → SelectField)은 네이티브에서 가운데 RN Modal 목록이라 이 Modal 위에 그대로 뜬다.
-import { X } from 'lucide-react-native';
+import { X } from '~/components/ui/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

@@ -20,7 +20,7 @@ import {
   Timer,
   User,
   type LucideIcon,
-} from 'lucide-react-native';
+} from '~/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';

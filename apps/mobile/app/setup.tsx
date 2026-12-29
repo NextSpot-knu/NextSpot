@@ -11,7 +11,7 @@
 //     안드로이드 뒤로 키도 같다 — G1-15, 검토 R1). 위 여백 32(웹 py-8).
 //   · 질문 제목의 \n 은 공백으로(웹 h2 는 white-space normal — G1-16). 칩 상태는 selected(웹 aria-pressed), 토글은 네이티브 togglebutton+checked · 웹 빌드 button+selected.
 import { useRouter, type Href } from 'expo-router';
-import { ArrowLeft, Check, MapPin } from 'lucide-react-native';
+import { ArrowLeft, Check, MapPin } from '~/components/ui/icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

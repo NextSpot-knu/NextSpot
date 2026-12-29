@@ -1,5 +1,5 @@
 // 저장 빈 상태 — 웹 saved/page.tsx 빈 카드(폭 320 · p-8 · rounded-3xl · 금빛 원 64 · 나침반 CTA). 이 화면 전용으로 그린다(§4.3 EmptyState).
-import { Compass, Star } from 'lucide-react-native';
+import { Compass, Star } from '~/components/ui/icons';
 import { View } from 'react-native';
 
 import { Button, Gradient, Icon, Text } from '~/components/ui';

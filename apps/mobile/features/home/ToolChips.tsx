@@ -6,7 +6,7 @@
 //
 // 홈 연결: 첫 칩 줄 = `useWeather()` 자료로 `<WeatherPill … />`(+ ✨ 는 F2) 한 줄(가로 스크롤 아님). 팝오버는 HomeScreen 루트의
 // 여정 판·아래 스택·시트보다 위 층에 `<WeatherPopover … />`(스크롤·클리핑 회피). 축제·화장실 칩은 ToolsSheet(HomeOverlays) 안에 있다.
-import { ChevronDown, ChevronUp, MapPin, Toilet, Umbrella } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, MapPin, Toilet, Umbrella } from '~/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable as RNPressable, View, useWindowDimensions } from 'react-native';
 

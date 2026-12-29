@@ -9,7 +9,7 @@
 // 어느 쪽이든 기록(약관 판·시각)을 남기고 다음 단계로 간다. 위치 사용 여부는 features/auth/consent 의
 // hasLocationConsent() 가 정한다. 약관 문구는 법무 검토 전 초안이다(LOCATION_TERMS_VERSION, docs/MOBILE_PRIVACY_DRAFT.md).
 // 화면에는 OS 권한 창을 띄우는 코드가 없다(expo-location 을 import 하지 않는다).
-import { Check } from 'lucide-react-native';
+import { Check } from '~/components/ui/icons';
 import { useState } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

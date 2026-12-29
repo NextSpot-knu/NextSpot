@@ -1,6 +1,6 @@
 // 내 쿠폰 — 웹 app/mypage/coupons/page.tsx. 목록 · 사용 처리(매장에서 바로 보이는 흐름이라 확인 없이) · 로딩/빈/오류/로그인 필요.
 import { useRouter } from 'expo-router';
-import { AlertCircle, CheckCircle2, Compass, Ticket } from 'lucide-react-native';
+import { AlertCircle, CheckCircle2, Compass, Ticket } from '~/components/ui/icons';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 

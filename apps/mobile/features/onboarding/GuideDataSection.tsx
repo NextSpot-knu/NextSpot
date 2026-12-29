@@ -4,7 +4,7 @@
 // (기준 커밋 0d145a1). 표의 오퍼레이션 이름은 웹 rows 상수 그대로(번역하지 않는 고유명사).
 // 바꾼 것: <details> → 누름 줄 + 펼침 상태. 표는 RN 에 table 이 없어 가로 ScrollView 안 640 폭 행(웹 min-width 640 + overflow-x).
 // 열 폭은 웹 자동 배치를 390 폭에서 잰 값에 가깝게 고정한다. 신선도는 공개 GET(apiClient.getFreshness) — 실패는 정적 문장.
-import { ChevronDown, Database } from 'lucide-react-native';
+import { ChevronDown, Database } from '~/components/ui/icons';
 import { useEffect, useState } from 'react';
 import { Platform, ScrollView, View, type LayoutChangeEvent } from 'react-native';
 

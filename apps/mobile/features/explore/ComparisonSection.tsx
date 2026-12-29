@@ -1,6 +1,6 @@
 // '순서 자세히' — 웹 components/RecommendationComparison.tsx(기준 커밋 0d145a1).
 // 웹과 같은 가로 표(min-w 520 — 폭이 좁으면 옆으로 민다, G4a-26).
-import { BarChart3, Sparkles, X } from 'lucide-react-native';
+import { BarChart3, Sparkles, X } from '~/components/ui/icons';
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 

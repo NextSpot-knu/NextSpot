@@ -7,7 +7,7 @@
 //
 // 연결(H3b): HomeScreen 루트(지도 위 층)에 `<HomeTopCluster />` 를 두고, 검색 줄 시작을 `insets.top + 68` 로 내린다(G2-10 5번).
 // 공지 배너가 이 묶음만 덮는지는 G2-R01 에서 확인한다. 이 컴포넌트는 터치를 자기 알약에서만 받는다(pointerEvents box-none).
-import { Clock3, ChevronDown, Globe } from 'lucide-react-native';
+import { Clock3, ChevronDown, Globe } from '~/components/ui/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

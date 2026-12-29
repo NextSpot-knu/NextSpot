@@ -1,6 +1,6 @@
 // 마이 하위 화면의 상태 카드(빈·로그인 필요·오류) — 웹 coupons·lab 의 `bg-white border-line rounded-3xl p-8 max-w-[320px]` 카드(G5b-21).
 // 세로 가운데: 바깥 View 가 flex-1 + 가운데(SubScreen 의 안쪽 View 가 flex-1 이라 남는 높이를 채운다).
-import type { LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from '~/components/ui/icons';
 import { View } from 'react-native';
 
 import { Button, Card, Gradient, Icon, Text } from '~/components/ui';

@@ -2,7 +2,7 @@
 // 기록이 없거나 비로그인·서버 미가용이면 시작 상태(지도로 가는 버튼) — 숫자를 지어내지 않는다. 지역 전환(S3)은 앱 v1 이 경주만이라 뺐다.
 // 지표·타일은 두 개씩 줄 + flex-1(웹 grid-cols-2, 홀수 마지막 칸은 반 폭 — G5b-23).
 import { useRouter } from 'expo-router';
-import { Clock, Compass, MapPin, Share2, Sparkles, Ticket, Wind, type LucideIcon } from 'lucide-react-native';
+import { Clock, Compass, MapPin, Share2, Sparkles, Ticket, Wind, type LucideIcon } from '~/components/ui/icons';
 import { Children, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';

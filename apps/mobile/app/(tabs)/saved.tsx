@@ -4,7 +4,7 @@
 // D16: (a) 떠날 때 필터·선택·스크롤 초기화 (b) 방문마다 다시 받기 (c) 재진입에는 스켈레톤 없음.
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Star } from 'lucide-react-native';
+import { Star } from '~/components/ui/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 

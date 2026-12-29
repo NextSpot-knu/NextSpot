@@ -3,7 +3,7 @@
 //   · 허용함: 한 줄 안내(보낼 때마다 무엇이 어디로 가는지 보이게).
 //   · 허용 안 함: 입력 칸이 꺼진 이유 + 설정으로 가는 링크. 칩·선택지는 그대로 쓴다.
 import { useRouter, type Href } from 'expo-router';
-import { Sparkles } from 'lucide-react-native';
+import { Sparkles } from '~/components/ui/icons';
 import { View } from 'react-native';
 
 import { Button, Icon, Pressable, Text, cn, toast } from '~/components/ui';

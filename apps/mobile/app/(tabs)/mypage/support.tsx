@@ -2,7 +2,7 @@
 // 답장 받을 이메일 칸(사용자 요청)은 넣지 않았다: inquiries 표에 그 값을 담을 열이 없다(supabase/migrations 의 inquiries 열 =
 // id·user_id·user_name·type·title·content·status·created_at·updated_at·reply_body·replied_at·replied_by). 열이 생기면 더한다.
 import { useRouter } from 'expo-router';
-import { CheckCircle, Send } from 'lucide-react-native';
+import { CheckCircle, Send } from '~/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 

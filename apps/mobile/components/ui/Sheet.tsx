@@ -9,7 +9,7 @@ import {
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { BackHandler, Platform, StyleSheet, useWindowDimensions, View, type AccessibilityActionEvent } from 'react-native';
-import { X } from 'lucide-react-native';
+import { X } from '~/components/ui/icons';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

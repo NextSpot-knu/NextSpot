@@ -3,7 +3,7 @@
 //   바탕 hanji px-6 가운데 · 묶음 max-w-sm space-y-3 text-center
 //   렌치 원 56 border-gold/30 bg-gold/10 + Wrench 24 gold-deep · h1 text-xl(20/28) bold · 본문 14 leading-relaxed(22.75) muk-soft
 //   공지(있을 때만 — 지어내지 않는다): 카드 rounded-2xl border-line bg-white px-4 py-3 12px leading-relaxed(19.5) muk, 그림자 없음
-import { Wrench } from 'lucide-react-native';
+import { Wrench } from '~/components/ui/icons';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

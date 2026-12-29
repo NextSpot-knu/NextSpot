@@ -2,7 +2,7 @@
 // 공유 흐름은 부르는 쪽 onShare 가 한다(lib/platform/share.ts shareLink 가 결과를 돌려준다). 이 버튼이 결과별 토스트를 띄우니
 // 부르는 쪽은 자기 토스트·Alert 를 지운다(이중 알림 방지).
 import { useEffect, useRef, useState } from 'react';
-import { Check, Share2 } from 'lucide-react-native';
+import { Check, Share2 } from '~/components/ui/icons';
 
 import { Icon } from '~/components/ui/Icon';
 import { Pressable } from '~/components/ui/Pressable';

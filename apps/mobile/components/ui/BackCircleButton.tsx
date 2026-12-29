@@ -3,7 +3,7 @@
 // 자리(코스의 지도 위 absolute top/left 16 등)는 부르는 쪽이 style 로 준다.
 import type { StyleProp, ViewStyle } from 'react-native';
 import { router } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft } from '~/components/ui/icons';
 
 import { cn } from './cn';
 import { Icon } from './Icon';

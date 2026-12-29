@@ -3,7 +3,7 @@
 // 높이 50: 상자는 세로 여백 없이 min-h 50, 입력은 minHeight 48 + paddingVertical 0(테두리 1+1) — 누르는 자리가 상자 전체다
 // (RN View 는 웹 <label> 처럼 탭을 입력으로 넘기지 않는다 — 검토 R1 G1-24). 자리 글자는 웹 placeholder:text-muk-soft/70.
 // error: 웹은 required 빈 값에 브라우저 말풍선을 띄운다 — 앱은 칸 아래 한 줄 + 금 테두리로 대신한다(G1-28).
-import type { LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from '~/components/ui/icons';
 import { forwardRef, useState } from 'react';
 import { TextInput, View, type TextInputProps } from 'react-native';
 

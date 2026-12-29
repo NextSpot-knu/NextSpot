@@ -1,5 +1,5 @@
 // 마이페이지 화면들이 같이 쓰는 작은 조각 — 입력칸 · 설정 카드 · 스켈레톤 · 하위 화면 틀(광원·바닥 간격).
-import type { LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from '~/components/ui/icons';
 import { useState, type ReactNode, type Ref } from 'react';
 import { Platform, StyleSheet, TextInput, View, useWindowDimensions, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

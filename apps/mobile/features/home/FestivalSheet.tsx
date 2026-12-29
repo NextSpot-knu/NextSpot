@@ -4,7 +4,7 @@
 // `location`·`onFocus` 는 선택 — 랜딩은 동의 전이라 둘 다 없다(없으면 거리와 '지도에서 보기' 를 숨긴다, G1-05).
 // 필터·편의 시트 위에 쌓아 열린다(stackBehavior push — 호출 쪽이 같은 ModalSheet 계층 안에서 부른다).
 import { Image } from 'expo-image';
-import { CalendarDays, ExternalLink, Map as MapIcon, MapPin, Phone } from 'lucide-react-native';
+import { CalendarDays, ExternalLink, Map as MapIcon, MapPin, Phone } from '~/components/ui/icons';
 import { useState } from 'react';
 import { Linking, View, useWindowDimensions } from 'react-native';
 

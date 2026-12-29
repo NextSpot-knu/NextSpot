@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Coffee, Landmark, MapPin, Mountain, Utensils, type LucideIcon } from 'lucide-react-native';
+import { Coffee, Landmark, MapPin, Mountain, Utensils, type LucideIcon } from '~/components/ui/icons';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 

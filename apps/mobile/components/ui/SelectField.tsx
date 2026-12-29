@@ -3,7 +3,7 @@
 // 웹 빌드는 SelectField.web.tsx 가 진짜 <select> 를 투명하게 겹친다. @expo/ui 는 쓰지 않는다.
 import { useState } from 'react';
 import { Modal, View } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { Check } from '~/components/ui/icons';
 
 import { GlassToneContext } from './glassContext';
 import { useT } from '~/lib/i18n/I18nProvider';

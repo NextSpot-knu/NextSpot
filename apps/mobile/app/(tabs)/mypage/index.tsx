@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router';
 import {
   Bell, Bookmark, ChevronRight, Edit2, Footprints, FlaskConical, Hourglass, LogOut, Menu, MessageSquare,
   Settings as SettingsIcon, Sparkles, Ticket, User, type LucideIcon,
-} from 'lucide-react-native';
+} from '~/components/ui/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 

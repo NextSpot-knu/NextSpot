@@ -2,7 +2,7 @@
 // 사진 → 이름 줄(종류·순위·휴무 칩, 이름, 대표 메뉴, SPOT 점수) → 혜택 칩 → 주 행동 둘(도보·자동차) → 보조 행동
 // (👍 👎 혼잡 제보 공유) → '추천 근거 자세히'(펼침). 순위 근거·주변 수요·추정 근거는 원할 때만.
 // 옮기지 않은 것: 구역 근거(내부 검증 지역 전용), 음성 비서 강조(v1.1).
-import { ChevronDown } from 'lucide-react-native';
+import { ChevronDown } from '~/components/ui/icons';
 import { memo, useState } from 'react';
 import { View } from 'react-native';
 

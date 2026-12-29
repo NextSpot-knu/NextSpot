@@ -14,7 +14,7 @@
 //   높이로 잰다 — 계획 §3.3 ②). 스택 높이가 바뀌면(스켈레톤 → 카드) 방금 옮긴 핀을 새 띠로 한 번 더 맞춘다.
 // 지도 패딩(F12): 구글 로고가 카드 밑에 숨지 않게 스택 높이 + 8 을 8 단위로, 잠깐 기다렸다(흔들림 없이) 넘긴다.
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Building2, Car, Coffee, MapPin, Search, SlidersHorizontal, Utensils, X } from 'lucide-react-native';
+import { Building2, Car, Coffee, MapPin, Search, SlidersHorizontal, Utensils, X } from '~/components/ui/icons';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Dimensions, Keyboard, Platform, Pressable as RNPressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

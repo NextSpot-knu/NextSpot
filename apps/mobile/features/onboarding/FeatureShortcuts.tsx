@@ -3,7 +3,7 @@
 // 웹 원본: apps/web/components/guide/FeatureShortcuts.tsx, guide.module.css .shortcuts~.shortcutConsole(모바일 :475-496)
 // (기준 커밋 0d145a1). 보일 줄은 featureShortcutRows.ts(앱에 없는 예측 지도·음성 비서는 숨김 — D6 ①),
 // 콘솔 두 버튼은 운영 웹을 외부 브라우저로 연다(D7 ① — lib/core/consoleEntries).
-import { Building2, ChevronRight, Compass, Landmark, RefreshCw, Store, type LucideIcon } from 'lucide-react-native';
+import { Building2, ChevronRight, Compass, Landmark, RefreshCw, Store, type LucideIcon } from '~/components/ui/icons';
 import { View } from 'react-native';
 
 import { Icon, Pressable, Text } from '~/components/ui';

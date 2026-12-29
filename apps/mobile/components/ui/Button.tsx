@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from '~/components/ui/icons';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View, type PressableProps as RNPressableProps } from 'react-native';
 

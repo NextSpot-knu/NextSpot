@@ -1,7 +1,7 @@
 // /explore/recommend 화면 — 웹 apps/web/app/explore/recommend/page.tsx 의 RecommendContent(기준 커밋 0d145a1).
 // 빼고 옮긴 것은 PORTING.md 와 docs/MOBILE_APP_PLAN.md §3.1: 음성 비서(🎙, v1.1)·온보딩 모달·자연어 선호 입력은 앱에 없다.
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ChevronDown } from 'lucide-react-native';
+import { ChevronDown } from '~/components/ui/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';

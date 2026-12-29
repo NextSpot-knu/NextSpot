@@ -1,5 +1,5 @@
 // 내 문의의 상태 표시 — 웹 inquiries 는 카드 없이 가운데 아이콘 + 문장(+ 금 버튼)이다(G5b-25).
-import type { LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from '~/components/ui/icons';
 import { ActivityIndicator, View } from 'react-native';
 
 import { Button, Icon, Text } from '~/components/ui';

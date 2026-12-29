@@ -3,7 +3,7 @@
 // '직접 설명하기'는 서버가 문장을 외부 AI(Upstage)로 보낸다 — 외부 AI 전송을 허용했을 때만 입력 칸을 켠다
 // (App Store 5.1.2(i), features/aiConsent). 허용하지 않아도 이유 칩·'기타' 메모(AI 없음)는 그대로 쓴다.
 import { useRouter } from 'expo-router';
-import { AlertCircle, Compass, FlaskConical, X } from 'lucide-react-native';
+import { AlertCircle, Compass, FlaskConical, X } from '~/components/ui/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 

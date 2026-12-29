@@ -1,6 +1,6 @@
 // 저장 카드 한 장 — 순위 배지 · 분류 · 혼잡 글자 · 이름 · 삭제 · 타임라인(출발 → 도착 → 이용). 웹 saved/page.tsx 의 카드.
 // 카드 전체는 누르면 상세 시트가 열리고, 삭제는 카드 안의 별도 버튼(44pt)이다. 골든타임은 시각만(알림은 F1 — D10 ①).
-import { Trash2 } from 'lucide-react-native';
+import { Trash2 } from '~/components/ui/icons';
 import { View } from 'react-native';
 
 import { GoldenHourBadge } from '~/components/GoldenHourBadge';

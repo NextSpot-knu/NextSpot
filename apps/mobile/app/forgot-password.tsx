@@ -7,7 +7,7 @@
 // 보내는 중에는 돌림표 대신 글자가 '불러오는 중...'(common.loading). 완료 '로그인' 은 46·rounded-xl 보조 버튼.
 // 빈 값: 웹은 브라우저 required 말풍선 — 앱은 칸 아래 한 줄 app.auth.emailRequired(G1-28).
 import { useRouter, type Href } from 'expo-router';
-import { ArrowLeft, Mail } from 'lucide-react-native';
+import { ArrowLeft, Mail } from '~/components/ui/icons';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View, type TextInput } from 'react-native';
 

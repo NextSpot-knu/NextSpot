@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Camera, EyeOff, Flag, MoreHorizontal } from 'lucide-react-native';
+import { Camera, EyeOff, Flag, MoreHorizontal } from '~/components/ui/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 

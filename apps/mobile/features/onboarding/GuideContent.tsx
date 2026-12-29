@@ -20,7 +20,7 @@ import {
   Route,
   Store,
   type LucideIcon,
-} from 'lucide-react-native';
+} from '~/components/ui/icons';
 import { useState } from 'react';
 import { useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';

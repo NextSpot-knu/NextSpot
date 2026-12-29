@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from '~/components/ui/icons';
 
 import { iconSizes, type ColorToken, type IconSize } from '~/lib/theme/tokens';
 
@@ -6,7 +6,7 @@ import { useGlassTone } from './glassContext';
 import { resolveColor } from './textStyle';
 
 export type IconProps = {
-  /** lucide-react-native 아이콘 컴포넌트(웹 lucide-react 와 같은 이름). 예: `import { Clock } from 'lucide-react-native'`. */
+  /** lucide-react-native 아이콘 컴포넌트(웹 lucide-react 와 같은 이름). 예: `import { Clock } from '~/components/ui/icons'`. */
   icon: LucideIcon;
   /** 이름(xs 12 · sm 14 · md 16 · lg 20 · xl 24) 또는 px. 기본 md. */
   size?: IconSize | number;

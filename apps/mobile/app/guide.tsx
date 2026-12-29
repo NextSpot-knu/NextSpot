@@ -4,7 +4,7 @@
 // 오른쪽 '여행 시작하기' ArrowLeft 16 → /main) + 모달과 같은 본문(GuideContent). 폰 폭에서 웹은 '서비스 소개' 글자를 숨긴다(sm:inline).
 // 앱: '여행 시작하기' → 홈(replace). 첫 실행 게이트는 그대로 지난다(첫 실행 중이면 소개 화면으로 보낸다).
 import { router, Stack, type Href } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft } from '~/components/ui/icons';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

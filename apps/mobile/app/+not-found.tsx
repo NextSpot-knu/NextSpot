@@ -6,7 +6,7 @@
 //   주 알약 '지도로 돌아가기'(48 · 15px · px 28 · MapPin 18) · 보조 알약 '분산 코스 보기'(44 · 13px · Compass 16) · 브랜드 줄 11px.
 // 주 알약 바탕은 금→주칠 대신 cta(금 진→주칠) — 흰 글자 대비(결정 D2 (b)②, 웹도 W1 에서 cta-primary 로).
 import { router, Stack, type Href } from 'expo-router';
-import { Compass, MapPin } from 'lucide-react-native';
+import { Compass, MapPin } from '~/components/ui/icons';
 import { View } from 'react-native';
 
 import { NextSpotMascot } from '~/components/NextSpotMascot';

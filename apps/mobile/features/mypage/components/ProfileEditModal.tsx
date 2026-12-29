@@ -3,7 +3,7 @@
 // RN Modal 은 따로 뜨는 창이라 루트 토스트가 뒤에 깔린다 — 안에 `<AppToaster id="profileEdit" />` 를 두고 실패 토스트는 toasterId 'profileEdit' 로(R3).
 // 안드로이드는 흐림 없이 색만(expo-blur 안드로이드는 BlurTargetView 가 있어야 하고 RN Modal 은 뒤 화면을 흐릴 수 없다).
 import { BlurView } from 'expo-blur';
-import { Edit2, X } from 'lucide-react-native';
+import { Edit2, X } from '~/components/ui/icons';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';

@@ -1,7 +1,7 @@
 // 내 문의 — 웹 app/mypage/inquiries/page.tsx. 문의자가 자기 문의와 관리자 답변을 보는 화면(답변이 닿는 유일한 채널).
 // 실패를 '문의 없음' 으로 그리지 않고, 로그인 필요(401)는 재시도를 권하지 않는다. 화면을 열면 답변을 '봤다' 고 기록한다(마이페이지 배지 기준).
 import { useRouter } from 'expo-router';
-import { AlertCircle, CheckCircle2, Clock, MessageSquare } from 'lucide-react-native';
+import { AlertCircle, CheckCircle2, Clock, MessageSquare } from '~/components/ui/icons';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 

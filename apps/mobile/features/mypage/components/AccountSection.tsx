@@ -2,7 +2,7 @@
 //  · 연결된 계정 : 연결된 프로바이더·이메일 뱃지
 //  · 게스트      : '계속하기' 유도 + 프로바이더 버튼. 버튼은 visibleProviders(Platform.OS) 만 — iOS 는 없고(계획 M3) 안드로이드는 구글만.
 //                  보일 버튼이 없으면 섹션 전체를 그리지 않는다(iOS 게스트에게 빈 유도 문구가 남지 않게).
-import { Check, Link2 } from 'lucide-react-native';
+import { Check, Link2 } from '~/components/ui/icons';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 

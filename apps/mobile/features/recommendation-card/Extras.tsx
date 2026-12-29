@@ -1,4 +1,4 @@
-import { Clock, Sparkles } from 'lucide-react-native';
+import { Clock, Sparkles } from '~/components/ui/icons';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 

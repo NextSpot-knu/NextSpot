@@ -9,7 +9,7 @@
 // 안전 영역은 넉넉한 고정 여백으로 대신한다.
 import type { ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { AlertTriangle, RotateCcw } from 'lucide-react-native';
+import { AlertTriangle, RotateCcw } from '~/components/ui/icons';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 

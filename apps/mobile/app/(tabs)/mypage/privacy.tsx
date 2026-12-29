@@ -18,7 +18,7 @@ import {
   Trash2,
   UserRound,
   type LucideIcon,
-} from 'lucide-react-native';
+} from '~/components/ui/icons';
 import { useState } from 'react';
 import { View } from 'react-native';
 

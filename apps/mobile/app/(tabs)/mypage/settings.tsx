@@ -8,7 +8,7 @@
 // 아니면 같은 안내 창(promptAiConsent)을 다시 띄워 고르게 한다.
 import Constants from 'expo-constants';
 import { useRouter, type Href } from 'expo-router';
-import { Database, Globe, Info, MapPin, Sparkles, Trash2, UserX } from 'lucide-react-native';
+import { Database, Globe, Info, MapPin, Sparkles, Trash2, UserX } from '~/components/ui/icons';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 

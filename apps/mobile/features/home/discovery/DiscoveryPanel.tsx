@@ -4,7 +4,7 @@
 // 판은 웹처럼 위 묶음(검색 · 날씨 줄 · 검색 결과 아래)의 한 칸이다. 웹 `backdrop-blur` 는 bg-white/95 위라 거의 보이지 않아 옮기지 않았다.
 // 줄 높이: 웹 text-sm = 14/20 · text-xs = 12/16(Tailwind v4 짝 줄 높이), text-[10·11px] 은 본문 1.5 를 물려받는다(15 · 16.5),
 // leading-relaxed = 1.625 · leading-snug = 1.375 — Text 기본 1.5 와 다른 것만 적었다.
-import { ChevronDown, ChevronUp, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, X } from '~/components/ui/icons';
 import { ScrollView, View } from 'react-native';
 
 import { Glass, Icon, Pressable, RingSpinner, Text } from '~/components/ui';

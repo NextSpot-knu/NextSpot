@@ -24,6 +24,9 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName.startsWith('~/')) {
     return context.resolveRequest(context, path.join(projectRoot, moduleName.slice(2)), platform);
   }
+  // expo-router 의 네이티브 탭만 쓰는 구글 아이콘 글꼴(약 1MB)을 뺀다. 앱은 JS 탭과 components/ui/icons 를 쓴다 —
+  // 네이티브 탭이나 헤더의 Material 아이콘을 쓰게 되면 이 줄을 지운다.
+  if (platform === 'android' && moduleName === 'expo-symbols') return { type: 'empty' };
   return (upstream ?? context.resolveRequest)(context, moduleName, platform);
 };
 

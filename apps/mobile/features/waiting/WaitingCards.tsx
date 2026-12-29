@@ -1,7 +1,7 @@
 // 대기 보드의 대표 카드(세로로 긴 포트레이트)와 컴팩트 행 — 웹 waiting/page.tsx 의 WaitStats · WaitRowChips · CardIntro · 카드·행.
 // 세 숫자(예상 대기 · 혼잡 등급 · 한산해지는 시각)를 카드와 행이 **같은 순서로** 보여 준다.
 // 알림 버튼('알림 받기')은 이 파일이 아니라 골든타임 배지(F1)가 맡는다.
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from '~/components/ui/icons';
 import { useEffect, useState } from 'react';
 import { Platform, View, type LayoutChangeEvent } from 'react-native';
 

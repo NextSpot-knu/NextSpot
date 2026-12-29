@@ -1,7 +1,7 @@
 // 홈 지도 위에 얹는 조각들 — 검색 결과(카카오·관광공사·결과 없음 알약) · 필터·편의 시트 · 위치 사전 안내(네이티브).
 // 웹 원본(0d145a1): apps/web/app/main/page.tsx 의 검색 결과 블록 · showMobileTools 시트.
 // 같은 건물 묶음 목록은 지도 위 말풍선(NextSpotMap popover, G2-31)으로 바꿨고, 위치 배너·'내 위치' 버튼은 웹처럼 없앴다(D3 ① — 실패 알약만).
-import { ChevronRight, Search } from 'lucide-react-native';
+import { ChevronRight, Search } from '~/components/ui/icons';
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { Platform, ScrollView, View, type ViewStyle } from 'react-native';

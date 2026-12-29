@@ -1,4 +1,4 @@
-import { Navigation, RefreshCw } from 'lucide-react-native';
+import { Navigation, RefreshCw } from '~/components/ui/icons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {

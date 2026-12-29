@@ -11,7 +11,7 @@
 //   · 트랙: 누르기 · 끌기(끄는 동안 칸만 따라오고 뗄 때 한 번 고른다) · 접근성 adjustable(increment/decrement) · 웹 빌드 방향키.
 //   · '다른 시간': 웹처럼 버튼 위 오른쪽에 붙는 메뉴(폭 176). 안드로이드는 부모 밖 터치가 막히므로 RN Modal 위에 단추 자리를 재서 그린다.
 // 등장: 웹 .strip-enter(240ms 뒤 180ms 흐려졌다 나타남 — 카드가 접히는 동안 숨었다가 떠오른다). 동작 줄이기면 바로.
-import { ChevronDown, Clock3 } from 'lucide-react-native';
+import { ChevronDown, Clock3 } from '~/components/ui/icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,

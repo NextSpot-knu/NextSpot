@@ -11,7 +11,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { Clock } from 'lucide-react-native';
+import { Clock } from '~/components/ui/icons';
 
 import { useT } from '~/lib/i18n/I18nProvider';
 import { colors } from '~/lib/theme/tokens';

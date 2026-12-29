@@ -2,7 +2,7 @@
 // 화면 위에 겹쳐 띄운다(레이아웃을 밀지 않는다). 루트 app/_layout 의 ProvidersWithLabels 가 renderNotice 로 넘긴다.
 //   카드: rounded-2xl border-gold/40 bg-white/95 px-3 py-2.5 shadow-[0_2px_14px_rgba(43,35,32,0.14)] backdrop-blur max-w-2xl gap-2
 //   Megaphone 15 gold-deep mt-0.5 · 글 12 medium muk leading-snug · 닫기 X 14 muk-soft(상자 22, 탭 영역 44 는 hitSlop)
-import { Megaphone, X } from 'lucide-react-native';
+import { Megaphone, X } from '~/components/ui/icons';
 import { Platform, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

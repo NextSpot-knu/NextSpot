@@ -1,6 +1,6 @@
 // 코스 정류지 목록 — 웹 course/page.tsx 의 StopRows·StopRow·DroppedSlotRow (기준 커밋 0d145a1).
 // 타임라인 조판(번호 원 + 금빛 세로 연결선), 못 채운 자리는 사유를 달아 자리를 지킨다. 길안내는 카카오 도보 핸드오프(앱 → 웹 폴백).
-import { Navigation } from 'lucide-react-native';
+import { Navigation } from '~/components/ui/icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';

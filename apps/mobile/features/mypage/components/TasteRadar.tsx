@@ -2,7 +2,7 @@
 // 벡터: 1순위 서버 학습 벡터 → 2순위 첫 설정(온보딩) 카테고리로 만든 콜드스타트 벡터 → 3순위 균등 + '설정하러 가기'.
 // 그림은 읽기 화면에 '축 이름 값/100' 목록으로 대신 알린다(그림 자체는 숨김).
 import { useRouter } from 'expo-router';
-import { ArrowRight, ChevronDown, Fingerprint, ThumbsDown, ThumbsUp } from 'lucide-react-native';
+import { ArrowRight, ChevronDown, Fingerprint, ThumbsDown, ThumbsUp } from '~/components/ui/icons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import Svg, { Line, Polygon, Text as SvgText } from 'react-native-svg';

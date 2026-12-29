@@ -8,7 +8,7 @@
 //   '서비스 소개' 는 openGuide(), 데이터 출처 줄은 '데이터' 절을 펼친 채로 연다(openGuideData — G1-06).
 //   콘솔 줄은 운영 웹을 외부 브라우저로 연다(D7 ① — lib/core/consoleEntries, 끄면 숨김).
 import { Image } from 'expo-image';
-import { ChevronRight, CircleHelp, Landmark, Store, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, CircleHelp, Landmark, Store, type LucideIcon } from '~/components/ui/icons';
 import { Fragment } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 

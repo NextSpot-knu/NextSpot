@@ -2,7 +2,7 @@
 // 웹의 framer Reorder 대신 react-native-draggable-flatlist(가로, 길게 눌러 끌기). 보이는 '앞으로 · 뒤로' 줄은 웹에 없어 지웠다(결정 D21/E7 — 웹에 맞춘다).
 // 끌기 대안은 칩의 스크린리더 사용자 지정 동작(앞으로·뒤로·빼기)으로 남는다. 손으로는 ✕ 로 빼고 다시 담아 순서를 바꾼다.
 // sequence 가 1개 이상이면 '순서 모드' — 아래 종류 필터(자동 모드용)는 그리지 않는다(두 입력이 동시에 보이면 어느 쪽이 적용되는지 헷갈린다).
-import { X } from 'lucide-react-native';
+import { X } from '~/components/ui/icons';
 import { Platform } from 'react-native';
 import { View } from 'react-native';
 import DraggableFlatList, { ScaleDecorator, type RenderItemParams } from 'react-native-draggable-flatlist';

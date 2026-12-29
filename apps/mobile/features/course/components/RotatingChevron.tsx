@@ -1,6 +1,6 @@
 // 펼침 쉐브론 — 열리면 180도 돈다(웹 ChevronDown 의 `transition-transform` + `rotate-180`, G4b-13).
 // 동작 줄이기에서는 바로 바꾼다.
-import { ChevronDown } from 'lucide-react-native';
+import { ChevronDown } from '~/components/ui/icons';
 import { useEffect } from 'react';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
