@@ -605,6 +605,58 @@ def test_failed_plan_backtest_is_not_shared_and_the_next_caller_recomputes(monke
         backtest_forecast_points(list(view))
 
 
+# ── 반경 안 주차장이 하나뿐인 좌표들은 백테스트 하나를 나눠 쓴다 ──────────────────────────────
+
+_ONE_LOT_COORDS = ((35.79, 129.13), (35.8, 129.14), (35.7955, 129.1421))  # LOTS 의 :93 만 닿는다
+_MANY_LOT_COORDS = (_A, _B, _COORDS["second"])
+
+
+def _count_backtests(monkeypatch) -> list[int]:
+    real = forecast_svc._backtest_with_plan
+    calls: list[int] = []
+
+    def _counting(plan, levels):
+        calls.append(1)
+        return real(plan, levels)
+
+    monkeypatch.setattr(forecast_svc, "_backtest_with_plan", _counting)
+    return calls
+
+
+@pytest.mark.parametrize("coordinates, expected_backtests", [(_ONE_LOT_COORDS, 1), (_MANY_LOT_COORDS, 3)])
+def test_backtest_is_shared_only_when_one_lot_is_in_range(monkeypatch, coordinates, expected_backtests):
+    snapshot = _snapshot(_T23_NOW)
+    alone = []  # 좌표마다 메모를 비우고 혼자 계산한 값 — 나눠 쓴 값과 같아야 한다
+    for coordinate in coordinates:
+        forecast_svc.reset_matrix_memos()
+        alone.append(_results(snapshot, coordinate))
+    forecast_svc.reset_matrix_memos()
+
+    calls = _count_backtests(monkeypatch)
+    assert [_results(snapshot, coordinate) for coordinate in coordinates] == alone
+    assert len(calls) == len(forecast_svc._MQUALITY.entries) == expected_backtests
+    # 이벤트 루프의 빠른 길도 같은 열쇠로 찾는다.
+    for coordinate, results in zip(coordinates, alone):
+        hit = forecast_svc._matrix_forecast_from_memos(snapshot, *coordinate, _T23_ARRIVAL, _T23_NOW)
+        assert repr(hit) == results[2]  # 빗나가면(_MISS) 다르다
+    assert len(calls) == expected_backtests
+
+
+def test_single_lot_kernel_drops_the_same_rows_as_the_general_one():
+    """주차장이 하나뿐인 행렬(지금 운영) — 무효 칸은 빠지고, NaN 좌표는 빈 시계열이다."""
+    now = datetime(2026, 9, 20, 12, 0, tzinfo=UTC)
+    rows = []
+    for k, available in enumerate((0, 5, 5, 11, 10)):  # 11 은 무효(전체 10)
+        bucket = now - timedelta(minutes=10 * (6 - k))
+        rows.append(db_row(bucket, bucket + timedelta(seconds=30), [("only", 35.8, 129.0, 10, available)]))
+    snapshot = ph.merge(None, ph.parse_page(rows, aware=forecast_svc._aware), now=now)
+
+    near, keep, levels, counts = forecast_svc._aggregate_matrix(snapshot, 35.801, 129.001, 1)
+    assert (near, list(keep), list(levels), list(counts)) == ((0,), [1, 2, 4], [0.5, 0.5, 0.0], [1, 1, 1])
+    assert (keep.typecode, levels.typecode, counts.typecode) == ("I", "d", "H")
+    assert len(forecast_svc._aggregate_matrix(snapshot, float("nan"), 129.0, 0)[1]) == 0
+
+
 # ── 수리: 계획의 '서로 다른 날짜 수' 는 KST 로 센다 — 날짜 경계(09:00 KST = UTC 자정, 00:00 KST)를 건너는 성긴 시계열 ──────
 
 

@@ -308,6 +308,8 @@ def _aggregate_matrix(
         if distance_m > _RADIUS_M:
             continue
         near.append((j, distance_m))
+    if len(near) == 1 and near[0][1] <= _RADIUS_M:  # 거리가 NaN 이면(NaN 좌표) 아래 길이 빈 시계열을 낸다
+        return _aggregate_single_lot(snapshot, *near[0], start)
     size = len(snapshot.observed)
     weighted = [0.0] * size
     weight_total = [0.0] * size
@@ -328,6 +330,26 @@ def _aggregate_matrix(
     levels = array("d", (float("%.15g" % _clamp(weighted[i] / weight_total[i])) for i in keep))
     counts = array("H", (count[i] for i in keep))
     return tuple(j for j, _ in near), keep, levels, counts
+
+
+def _aggregate_single_lot(
+    snapshot: parking_history.HistorySnapshot, j: int, distance_m: float, start: int
+) -> tuple[tuple[int, ...], array, array, array]:
+    """반경 안 주차장이 하나일 때의 _aggregate_matrix — 수준이 (전체, 빈 자리)에만 달려 있어 서로 다른 쌍마다 한 번만 계산한다.
+
+    ⚠️ 식은 _aggregate_matrix 그대로다(함께 바꾼다). 가중치를 약분하지 않는다: 곱했다 나눈 값의 끝자리까지 같아야 한다.
+    """
+    pairs = list(zip(snapshot.total[j][start:], snapshot.avail[j][start:]))
+    level_of: dict[tuple[int, int], float] = {}
+    for total, available in set(pairs):
+        if total <= 0:
+            continue
+        occupancy = 1.0 - available / total
+        weight = min(total, 500) / (1.0 + distance_m / 500.0)
+        level_of[total, available] = float("%.15g" % _clamp(occupancy * weight / weight))
+    keep = array("I", (i for i, pair in enumerate(pairs, start) if pair in level_of))
+    levels = array("d", (level_of[pair] for pair in pairs if pair in level_of))
+    return (j,), keep, levels, array("H", [1]) * len(keep)
 
 
 def _is_weekend(value: datetime) -> bool:
@@ -1068,7 +1090,8 @@ def _cached_backtest(
 # 메모 셋(모두 키에 세대 번호가 들어간다 — 세대는 프로세스 전체에서 늘어나기만 하므로 옛 내용을 돌려줄 수 없다):
 #   _NEAR_MEMO    (반경 안 열들, 세대, 창 시작) → _NearEntry(남는 행·주차장 수·색인)   — 조합이 같으면 좌표가 달라도 같다
 #   _SERIES_MEMO  (위도, 경도, 세대, 창 시작)   → (반경 안 열들, 수준 'd')
-#   _MQUALITY     (위도, 경도, 세대, 창 시작)   → 백테스트 품질 dict
+#   _MQUALITY     (위도, 경도, 세대, 창 시작)   → 백테스트 품질 dict. 반경 안 주차장이 하나면 좌표 대신 그 주차장이 열쇠다
+#                 (_quality_key — 가중치가 약분돼 어느 좌표에서나 같은 점유율 시계열이라 백테스트를 되풀이할 까닭이 없다)
 # 규칙: 락(_MEMO_LOCK) 하나가 셋과 진행 중 표를 함께 감싼다. 락은 dict 조작에만 잡고 계산 중에는 잡지 않는다.
 # 넘치면 가장 오래 안 쓴 것부터 popitem(last=False) — 순회·min() 을 하지 않는다. 더 새 세대를 보면 셋 다 비우고
 # 그 세대로 올라가고, 더 옛 세대의 넣기는 버린다(옛 세대로 읽는 호출은 계산만 하고 공유하지 않는다).
@@ -1102,7 +1125,7 @@ _memo_generation = 0  # 지금까지 본 가장 높은 세대
 class _NearEntry:
     """반경 안 열 조합 하나(세대·창 시작 고정)의 시각 쪽 몫 — 수준과 무관해 같은 조합의 좌표가 나눠 쓴다."""
 
-    __slots__ = ("keep", "counts", "index", "plan")
+    __slots__ = ("keep", "counts", "index", "plan", "columns")
 
     def __init__(
         self,
@@ -1110,11 +1133,13 @@ class _NearEntry:
         counts: array,
         index: _SeriesIndex | None,
         plan: _BacktestPlan | None = None,
+        columns: tuple[int, ...] = (),
     ) -> None:
         self.keep = keep  # 'I' — 남는 행 번호(행렬 기준)
         self.counts = counts  # 'H' — 행마다 반경 안 유효 주차장 수
         self.index = index  # _SeriesIndex(시각만 본다) 또는 None
         self.plan = plan  # _BacktestPlan(시각만 본다) 또는 None(전제를 못 세우면)
+        self.columns = columns  # 반경 안 열 번호들
 
 
 # ── 백테스트 계획(반경 안 열 조합마다 한 벌) ──────────────────────────────────────
@@ -1352,12 +1377,15 @@ def reset_matrix_memos() -> None:
         _memo_generation = 0
 
 
-def _build_near_entry(observed: tuple[datetime, ...], keep: array, levels: array, counts: array) -> _NearEntry:
+def _build_near_entry(
+    observed: tuple[datetime, ...], keep: array, levels: array, counts: array, columns: tuple[int, ...]
+) -> _NearEntry:
     # 색인·백테스트 계획은 시각만 본다(수준은 점을 만들 때 자리만 채운다). 조합마다(세대·창 시작별) 한 번, single-flight.
     return _NearEntry(
         keep, counts,
         _SeriesIndex.build(_PointsView(observed, keep, levels, counts)),
         _build_backtest_plan([observed[i] for i in keep]),
+        columns,
     )
 
 
@@ -1380,11 +1408,11 @@ def _matrix_series(
                 return _PointsView(snapshot.observed, entry.keep, levels, entry.counts), entry
     near_columns, keep, levels, counts = _aggregate_matrix(snapshot, latitude, longitude, start)
     if not memoize:
-        entry = _build_near_entry(snapshot.observed, keep, levels, counts)
+        entry = _build_near_entry(snapshot.observed, keep, levels, counts, near_columns)
         return _PointsView(snapshot.observed, keep, levels, counts), entry
     entry = _mflight(
         _NEAR_MEMO, (near_columns, generation, start), generation,
-        lambda: _build_near_entry(snapshot.observed, keep, levels, counts),
+        lambda: _build_near_entry(snapshot.observed, keep, levels, counts, near_columns),
     )
     _memo_put(_SERIES_MEMO, series_key, generation, (near_columns, levels))
     return _PointsView(snapshot.observed, entry.keep, levels, entry.counts), entry
@@ -1403,6 +1431,15 @@ def _matrix_quality_compute(view: _PointsView, near_entry: _NearEntry) -> dict[s
     return _backtest_with_plan(plan, levels)
 
 
+def _quality_key(
+    columns: tuple[int, ...], latitude: float, longitude: float, generation: int, start: int
+) -> tuple[Any, ...]:
+    """_MQUALITY 의 열쇠. 반경 안 주차장이 하나면 그 주차장을 보는 좌표가 백테스트 하나를 나눠 쓰고, 둘 이상이면(거리 가중이
+    좌표마다 다르다) 정확한 좌표마다 따로 든다."""
+    place = ("lot", columns[0]) if len(columns) == 1 else (latitude, longitude)
+    return (*place, generation, start)
+
+
 def _matrix_quality_for(
     snapshot: parking_history.HistorySnapshot,
     latitude: float,
@@ -1414,7 +1451,8 @@ def _matrix_quality_for(
     if not (math.isfinite(latitude) and math.isfinite(longitude)):
         return _matrix_quality_compute(view, near_entry)
     return _mflight(
-        _MQUALITY, (latitude, longitude, snapshot.generation, start), snapshot.generation,
+        _MQUALITY, _quality_key(near_entry.columns, latitude, longitude, snapshot.generation, start),
+        snapshot.generation,
         lambda: _matrix_quality_compute(view, near_entry),
     )
 
@@ -1606,16 +1644,19 @@ def _matrix_forecast_from_memos(
         if not _memo_adopt(generation):
             return _MISS
         series = _SERIES_MEMO.entries.get(key)
-        quality = _MQUALITY.entries.get(key)
-        if series is None or quality is None:
+        if series is None:
             return _MISS
         near_columns, levels = series
+        quality_key = _quality_key(near_columns, latitude, longitude, generation, start)  # 거리를 다시 재지 않는다
+        quality = _MQUALITY.entries.get(quality_key)
+        if quality is None:
+            return _MISS
         near_key = (near_columns, generation, start)
         near_entry = _NEAR_MEMO.entries.get(near_key)
         if near_entry is None or near_entry.index is None:
             return _MISS
         _SERIES_MEMO.entries.move_to_end(key)
-        _MQUALITY.entries.move_to_end(key)
+        _MQUALITY.entries.move_to_end(quality_key)
         _NEAR_MEMO.entries.move_to_end(near_key)
     points = _PointsView(snapshot.observed, near_entry.keep, levels, near_entry.counts)
     forecast = _forecast_from_points(points, arrival, now, near_entry.index)
