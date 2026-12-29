@@ -263,7 +263,7 @@ cd apps/api && .venv/Scripts/python scripts/crowd_dispersion_replay.py run --clu
 - 빠른 확인만 할 때는 `--no-sensitivity`(이동 1.18 재실행 생략). 확인 실행(`confirmatory`)에는 쓸 수 없다(종료 4). `--detour` · `--truth-tolerance-min` · `--no-forecast` 는 판정 인자를 덮으므로 실행 성격이 자동으로 `exploratory` 가 된다.
 
 ⑤ **커밋하는 것과 하지 않는 것**(메인 세션, 사용자 검토 뒤).
-- `out/decision_quality/hongdae.json` → `apps/api/app/services/crowd/data/decision_quality/hongdae.json`(이름·내용 그대로). '실시간 데이터 리허설' 화면의 결정 품질 카드가 이 파일을 읽는다. API 데이터라 main 반영은 KST 밤.
+- `out/decision_quality/hongdae.json` → `apps/api/app/services/crowd/data/decision_quality/hongdae.json`(이름·내용 그대로). '실시간 데이터 리허설' 화면의 결정 품질 카드가 이 파일을 읽는다. API 데이터라 API 배포가 필요하다.
 - 요약 마크다운(필요하면 보고서 JSON)은 `docs/archive/reports/<날짜>-s4-hongdae.md` 로 두고 `docs/README.md` 색인에 한 줄.
 - **원본 CSV 와 결정 추적 CSV 는 커밋하지 않는다.**
 
