@@ -238,6 +238,12 @@ interface RecommendationCardProps {
   zoneEvidence?: ZoneEvidence | null;
 }
 
+/** 굴러가는 숫자 하나 — 프레임마다 바뀌는 상태를 여기 가둬 카드 전체가 다시 그려지지 않게 한다. */
+function RollingNumber({ value }: { value: number }) {
+  // rollOnChange:false — 서버가 같은 장소를 확인해 숫자만 고칠 때 다시 굴리지 않는다(계획 B2 · I34).
+  return <>{useCountUp(value, { rollOnChange: false })}</>;
+}
+
 export function RecommendationCard({
   title,
   matchPercentage,
@@ -387,20 +393,11 @@ export function RecommendationCard({
     bestCongestion: number;
   } | null>(null);
 
-  // 살아 있는 수치 연출 — SPOT 점수·취향 일치율이 0에서 실제 값으로 짧게 굴러 올라간다.
-  // 정직성: 목표는 이미 props 로 받은 실제 값 그대로이고(반올림 규칙도 기존과 동일),
-  // 값이 없으면 NaN 을 넘겨 훅이 아무것도 하지 않는다. 감속 모션 선호 시 즉시 최종값.
-  // rollOnChange:false — 서버가 같은 장소를 확인해 숫자만 고칠 때 다시 굴리지 않는다(계획 B2 · I34).
-  const animatedSpotScore = useCountUp(
-    spotScore !== undefined ? Math.round(spotScore || 0) : Number.NaN,
-    { rollOnChange: false },
-  );
-  const animatedPreference = useCountUp(
-    typeof preferencePercent === 'number' && Number.isInteger(preferencePercent)
-      ? preferencePercent
-      : Number.NaN,
-    { rollOnChange: false },
-  );
+  // SPOT 점수는 카드가 펼친 채로 처음 뜰 때만 0에서 실제 값으로 굴러 올라간다(RollingNumber).
+  // 미리보기에서 펼치거나 접었다 다시 열 때는 바로 최종값이다.
+  const roundedSpotScore = Math.round(spotScore || 0);
+  const [scoreRolls, setScoreRolls] = useState(!isMinimized);
+  if (scoreRolls && isMinimized) setScoreRolls(false);
 
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
   useEffect(() => {
@@ -1356,7 +1353,7 @@ export function RecommendationCard({
               <h3 className="min-w-0 truncate font-serif text-base font-bold leading-tight tracking-tight text-muk">{title}</h3>
               {hasSpotMetrics && (
                 <span className="shrink-0 whitespace-nowrap rounded-md border border-gold/40 bg-gold/10 px-1.5 py-0.5 text-[11px] leading-[15px] font-extrabold text-gold-deep" data-testid="peek-spot">
-                  {t('card.peek.spot', { n: Math.round(spotScore || 0) })}
+                  {t('card.peek.spot', { n: roundedSpotScore })}
                 </span>
               )}
               <ChevronUp size={14} className="shrink-0 text-gold-deep" aria-hidden />
@@ -1646,9 +1643,8 @@ export function RecommendationCard({
             <span className="whitespace-nowrap text-[12px] font-bold leading-none text-gold-deep">
               {t('card.spotScoreLabel')} <span aria-hidden>ⓘ</span>
             </span>
-            {/* 표시만 카운트업(animatedSpotScore) — 목표값·반올림은 기존 Math.round(spotScore) 그대로 */}
             <span className="text-[22px] font-black leading-none text-muk">
-              {animatedSpotScore}<span className="ml-0.5 text-[11px] font-normal text-muk-soft">{t('card.pointSuffix')}</span>
+              {scoreRolls ? <RollingNumber value={roundedSpotScore} /> : roundedSpotScore}<span className="ml-0.5 text-[11px] font-normal text-muk-soft">{t('card.pointSuffix')}</span>
             </span>
           </button>
         ) : (
@@ -1963,12 +1959,7 @@ export function RecommendationCard({
                 <div className="w-[110px] bg-hanji-deep border border-line rounded-2xl p-3 flex flex-col justify-center items-center text-center">
                   <span className="text-muk-soft text-[10px] font-semibold mb-1">{t('card.prefMatch')}</span>
                   <div className="flex items-baseline gap-0.5 mb-1">
-                    {/* 정수 값일 때만 카운트업(소수 값은 반올림이 표기를 바꾸므로 원본 그대로) */}
-                    <span className="text-xl font-black text-jade">
-                      {typeof preferencePercent === 'number' && Number.isInteger(preferencePercent)
-                        ? animatedPreference
-                        : preferencePercent}
-                    </span>
+                    <span className="text-xl font-black text-jade">{preferencePercent}</span>
                     <span className="text-xs text-jade/80 font-bold">%</span>
                   </div>
                   <span className="text-[10px] text-muk-soft mt-0.5 line-clamp-2">{t('card.prefBasis')}</span>

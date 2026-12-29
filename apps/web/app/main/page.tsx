@@ -56,7 +56,8 @@ import { DESKTOP_PANEL_CLASS, DESKTOP_RAIL_GUTTER_PX, MAP_DESKTOP_MIN_WIDTH, des
 import { pickFirstViewCategory } from '@/lib/firstViewCategory';
 import { onMainFocus } from '@/lib/featureShortcuts';
 import { useCompactMapViewport } from '@/lib/useCompactMapViewport';
-import type { CardCondition } from '@/components/RecommendationCard';
+// 이 화면은 늘 카드를 그린다 — dynamic 으로 늦게 받으면 React 가 대기 화면을 거치며 첫 카드를 300ms 묶는다.
+import { RecommendationCard, type CardCondition } from '@/components/RecommendationCard';
 import { recordActiveTrip } from '@/lib/visits';
 import { queueRecommendationOutcome } from '@/lib/recommendationOutcomes';
 import { openDrivingDirections, openWalkingDirections } from '@/lib/navigation';
@@ -93,10 +94,6 @@ import {
   type DiscoveryThemeId,
 } from '@/lib/gyeongjuDiscovery';
 
-const RecommendationCard = dynamic(
-  () => import('@/components/RecommendationCard').then((m) => m.RecommendationCard),
-  { ssr: false },
-);
 const FestivalBanner = dynamic(() => import('@/components/main/FestivalBanner'), { ssr: false });
 const WeatherChip = dynamic(() => import('@/components/main/WeatherChip'), { ssr: false });
 const RestroomChip = dynamic(() => import('@/components/main/RestroomChip'), { ssr: false });
@@ -3688,9 +3685,10 @@ export default function MainPage() {
     // Kakao 쿼터를 소진하거나 429로 검색 전체가 잠기는 것을 막는다.
     // 외부 장소 검색(카카오·관광공사)과 적재 요청은 경주 전용이다 — 그 기능이 꺼진 지역(내부 검증 지역)은 지도 검색만.
     if (!searchActive || q.length < 2 || searchMatchCount > 0 || !regionFeatures.externalSearch) {
-      setLiveSearchItems([]);
+      // 이미 빈 목록이면 그대로 둔다 — 새 배열을 넣으면 글자마다 화면을 한 번 더 그린다.
+      setLiveSearchItems((prev) => (prev.length ? [] : prev));
       setLiveSearchLoading(false);
-      setTourApiItems([]);
+      setTourApiItems((prev) => (prev.length ? [] : prev));
       setTourApiAsked(false);
       if (q.length >= 2 && searchMatchCount > 0 && mapInstanceRef.current) {
         const pool = activeFilter === '주차장' ? parkingLots : facilities;
@@ -3710,7 +3708,7 @@ export default function MainPage() {
     setLiveSearchLoading(true);
     // 질의가 바뀌었으면 이전 질의의 관광공사 결과는 즉시 버린다. 그대로 두면 Kakao 응답을
     // 기다리는 동안 **다른 검색어의 목록**이 화면에 남아 이번 검색 결과처럼 읽힌다.
-    setTourApiItems([]);
+    setTourApiItems((prev) => (prev.length ? [] : prev));
     setTourApiAsked(false);
     const timer = setTimeout(async () => {
       let kakaoItems: PlaceSearchItem[] = [];

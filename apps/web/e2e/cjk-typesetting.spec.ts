@@ -99,3 +99,15 @@ test('ko keeps its own fonts and word-boundary wrapping', async ({ page }) => {
   expect(font.startsWith('"Hiragino') || font.startsWith('"PingFang')).toBe(false);
   await expect(page.locator('body')).toHaveCSS('word-break', 'keep-all');
 });
+
+// 굵은 글꼴 둘(800·900)은 먼저 받지 않고(첫 카드가 늦는다) 화면이 뜬 뒤 데워 둔다 — 다른 탭에서 처음 쓰일 때 글자가
+// 바뀌어 보이지 않게. 이 화면은 두 굵기를 쓰지 않으므로, 데우기가 없으면 끝까지 받지 않는다.
+test('heavy font weights are warmed after load instead of preloaded', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/admin/login');
+  await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(0);
+  await expect.poll(
+    () => page.evaluate(() => [...document.fonts].filter((f) => ['800', '900'].includes(f.weight) && f.status === 'loaded').length),
+    { timeout: 30_000 },
+  ).toBe(2);
+});
