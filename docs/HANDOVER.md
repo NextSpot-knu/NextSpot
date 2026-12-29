@@ -39,12 +39,10 @@
   실제로 09-06 승격 뒤 e2e 잡이 이틀간 빨간불인 채 main 이 계속 배포됐다. 승격 전에 CI 초록을 확인할 것.
 - Web: https://nextspot-nu.vercel.app — 루트 `vercel.json`이 `npm run build --workspace=apps/web` → `apps/web/out`.
   Vercel 대시보드에 Root Directory를 **설정하지 않는다**(설정하면 워크스페이스 빌드가 깨진다).
-- API: https://nextspot-api.onrender.com (`/health`, `/docs`) — `render.yaml` Blueprint, docker, `plan: free`.
-  **실제 플랜은 Starter**(`0.5c-512mb` · 0.5 CPU · 512 MB · 슬립 없음 — 10-09 PM 대시보드 확인). `render.yaml` 의 `free` 는
-  틀린 값이라 이 파일이 바뀌는 푸시의 Blueprint 동기화가 무료(0.1 CPU · 슬립)로 되돌릴 수 있다 — `fix/render-plan-starter` 로 고친다.
-  **리전: API 는 오리건, Supabase 는 싱가포르**(10-09 PM 확인) — DB 왕복이 태평양을 건넌다(기존 기록의 '오리건↔서울'은 틀렸다).
-  Render 는 리전을 바꿀 수 없어 이전 = 싱가포르에 새 서비스 + API 주소 교체(Vercel `NEXT_PUBLIC_FASTAPI_URL` · Vault 수집 URL 2개 ·
-  Actions 변수 `BACKEND_HEALTH_URL` · `warmup.yml`·`uptime.yml`) — 절차는 아래 2026-10-09 항목. PM 이 시간 될 때(심사 1차 뒤 권장).
+- API: https://nextspot-t2ib.onrender.com (`/health`, `/docs`) — Singapore, 대시보드에서 만든 서비스라 `render.yaml` Blueprint 밖이다. 옛 `nextspot-api`(오리건)는 정지 상태.
+  **지금은 무료 인스턴스로 도는 것으로 본다**(0.1 CPU · 512 MB) — 2026-12 Render 메일이 이 워크스페이스의 무료 웹 서비스가 750시간 중 624시간을 썼다고 알렸다.
+  10-09 에는 Starter(0.5 CPU)였고 바뀐 날짜는 모른다. `render.yaml` 의 `plan: 0.5c-512mb` 는 이 서비스에 적용되지 않는다.
+  무료 가동 시간은 **워크스페이스당 매달 750시간**이다. 한 대를 내내 켜면 744시간(31일)이라 들어가지만, **무료 서비스를 하나 더 켜면 넘고 다음 달까지 모두 정지된다.**
   `render.yaml` 에 빌드 필터가 없다. 웹·문서만 푸시에 Render 가 다시 뜨지 않은 근거는 10-07 push 2 관측 1회뿐이다 —
   대시보드 Build Filters 를 확인하기 전에는 낮 푸시가 API 를 재시작할 수 있다고 본다.
 - DB · Auth · Storage: Supabase 팀 프로젝트. 원격 마이그레이션 적용 상태는 아래 "마이그레이션 확인" 쿼리로만 믿는다.
