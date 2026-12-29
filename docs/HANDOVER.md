@@ -333,7 +333,7 @@ from checks order by seq;
 - 커밋: `7ab4d3c`..이 기록. 항목·측정·남긴 것은 [`OPTIMIZATION_PLAN.md`](./OPTIMIZATION_PLAN.md) "모바일 2차".
 - 한 것: ① 시작 — 쓰는 아이콘만 싣고 글꼴을 앱 안에 심음(앱 파일 63.3→55.7MB, 에뮬레이터 켜기 1.15→0.88초) ② 화면 — 지도·핀 다시 그리기 줄임, 대기·대안·코스가 잠깐 실패해도 보던 것을 지우지 않음, 지도 준비 전 여백 때문에 앱이 죽던 것 ③ 자료 — 지운 저장 장소가 되살아나던 것, 게스트 합치기 빈틈(웹도 함께).
 - 동작 변화: 10분 넘게 나갔다 오면 위치를 다시 읽는다. 첫 추천은 위치를 최대 1초 기다린다. **글꼴·시작 개선은 새 네이티브 빌드부터** 적용된다.
-- 검증: mobile typecheck · check:shared · test 104 · export:android · web lint(0 error) · typecheck · test 140 · build · check-docs · 에뮬레이터 전후 비교. `expo-doctor` 는 SDK 57 패치 버전 9개 때문에 1건 실패(이번 변경과 무관). e2e 는 CI.
+- 검증: mobile typecheck · check:shared · test 104 · export:android · web lint(0 error) · typecheck · test 140 · build · check-docs · 에뮬레이터 전후 비교. CI 를 며칠째 빨갛게 하던 `expo-doctor` 는 SDK 57 패치 버전 9개를 맞춰 통과. e2e 는 CI(`3471902` 초록).
 - 다음·미결: main 반영은 사용자 지시. 웹 파일도 바뀌었다(API 는 그대로). 실기기 확인은 "사람 작업 대기" 12-29.
 
 ## 2026-12-29 — 코드 전반 최적화 — 버그·속도·안 쓰는 코드 (고칠 묶음 7개 끝)
