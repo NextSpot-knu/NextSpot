@@ -88,23 +88,24 @@ export function mergeSaved(
 // 로컬에만 있던 항목(오프라인 저장분)은 원격으로 올린다. 세션 없으면 로컬 그대로 반환.
 export async function syncSaved(): Promise<SavedRecord[]> {
   const local = loadSavedLocal();
+  const pendingBefore = loadPendingDeletes();
   let uid: string | null;
   let remote: SavedRecord[] = [];
   try {
     uid = await currentUserId();
-    if (!uid) return local;
+    if (!uid) return loadSavedLocal();
     const { data, error } = await createPublicClient()
       .from("saved_facilities")
       .select("data")
       .eq("user_id", uid);
-    if (error) return local; // 조회 실패 → 로컬 유지(무중단)
+    if (error) return loadSavedLocal(); // 조회 실패 → 로컬 유지(무중단)
     remote = (data ?? [])
       .map((r) => (r as { data: SavedRecord }).data)
       .filter((b): b is SavedRecord => !!b && typeof b.id === "string");
     // 왕복 사이에 계정이 바뀌었으면 앞 사용자의 목록을 쓰지 않는다.
     if ((await currentUserId()) !== uid) return loadSavedLocal();
   } catch {
-    return local;
+    return loadSavedLocal();
   }
 
   // 로컬을 **여기서 다시 읽는다.** 위의 local 은 세션 조회와 원격 select 두 번의 왕복 이전에
@@ -115,7 +116,7 @@ export async function syncSaved(): Promise<SavedRecord[]> {
   const pending = loadPendingDeletes();
   // 그 사이 지운 것은 원격 삭제까지 끝나 보류 목록에 없을 수 있다 — 지우기 전에 받은 원격 행으로 되살리지 않는다.
   const freshIds = new Set(fresh.map((b) => b.id));
-  const removed = local.map((b) => b.id).filter((id) => !freshIds.has(id));
+  const removed = [...local.map((b) => b.id), ...pendingBefore].filter((id) => !freshIds.has(id));
   writeLocal(mergeSaved(fresh, remote, [...pending, ...removed]));
 
   // 그리고 원격 삭제를 다시 시도한다. 성공한 것만 보류 목록에서 지운다.
@@ -202,17 +203,18 @@ export async function removeBookmark(id: string): Promise<void> {
 export async function clearSavedAll(): Promise<void> {
   const ids = loadSavedLocal().map((b) => b.id);
   writeLocal([]);
+  // removeBookmark 와 같은 순서 — 먼저 적어 두고, 전체 삭제가 성공하면 뺀다. 실패하면 남아 다음 syncSaved 가 지운다.
+  writePendingDeletes([...new Set([...loadPendingDeletes(), ...ids])]);
+  const dropPending = () => writePendingDeletes(loadPendingDeletes().filter((id) => !ids.includes(id)));
   try {
     const uid = await currentUserId();
-    if (!uid) return;
+    if (!uid) return dropPending();
     const { error } = await createPublicClient()
       .from("saved_facilities")
       .delete()
       .eq("user_id", uid);
-    if (!error) return;
+    if (!error) dropPending();
   } catch {
-    /* 아래에서 보류 삭제로 넘긴다 */
+    /* 보류 목록에 남는다 */
   }
-  // 전체 삭제가 실패해도 되살아나면 안 된다 — 개별 항목과 같은 경로로 재시도한다.
-  writePendingDeletes([...new Set([...loadPendingDeletes(), ...ids])]);
 }

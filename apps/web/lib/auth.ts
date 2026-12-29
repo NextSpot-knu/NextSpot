@@ -66,6 +66,9 @@ async function captureGuestSession(): Promise<void> {
   const { data: { session } } = await createPublicClient().auth.getSession();
   if (session?.user?.is_anonymous && session.access_token) {
     sessionStorage.setItem(GUEST_MERGE_KEY, JSON.stringify({ token: session.access_token, uid: session.user.id }));
+  } else if (session?.user && !session.user.is_anonymous) {
+    // 회원이 다른 계정으로 갈아탈 때 앞서 못 합친 게스트 것이 그 계정으로 가지 않게 한다.
+    discardCapturedGuestData();
   }
 }
 
@@ -73,6 +76,8 @@ export async function mergeCapturedGuestData(): Promise<boolean> {
   if (typeof window === "undefined") return true;
   const raw = sessionStorage.getItem(GUEST_MERGE_KEY);
   if (!raw) return true;
+  // 합치는 사이 새로 잡힌 다른 게스트의 것은 지우지 않는다.
+  const discardOwn = () => { if (sessionStorage.getItem(GUEST_MERGE_KEY) === raw) discardCapturedGuestData(); };
   try {
     const captured = JSON.parse(raw) as { token?: string; uid?: string };
     const { data: { session }, error } = await createPublicClient().auth.getSession();
@@ -80,13 +85,13 @@ export async function mergeCapturedGuestData(): Promise<boolean> {
     if (error) return false;
     if (captured.token && captured.uid && session?.user.id && captured.uid !== session.user.id) {
       await mergeGuestData(captured.token);
-      discardCapturedGuestData();
+      discardOwn();
       return true;
     }
     // linkIdentity 승격은 uid가 그대로라 DB 이동이 필요 없다. OAuth 교환 전 아직 익명 상태면
     // 콜백 완료 이벤트에서 다시 판정할 수 있도록 캡처를 보존한다.
     if (captured.uid === session?.user.id && session?.user.is_anonymous) return false;
-    discardCapturedGuestData();
+    discardOwn();
     return true;
   } catch (err) {
     // 서버가 잠깐 흔들린 경우에만 캡처를 남긴다 — 다음 인증 이벤트에서 전체를 다시 병합한다.
@@ -94,7 +99,7 @@ export async function mergeCapturedGuestData(): Promise<boolean> {
     // 실패가 보장된 요청을 영원히 반복한다(게스트로 한 시간 넘게 둘러본 뒤 로그인한 경우).
     if (!shouldRetryGuestMerge(err)) {
       console.warn("[auth] 게스트 데이터 병합 불가 — 캡처 폐기:", err);
-      discardCapturedGuestData();
+      discardOwn();
       return true;
     }
     console.warn("[auth] 게스트 데이터 병합 재시도 예정:", err);

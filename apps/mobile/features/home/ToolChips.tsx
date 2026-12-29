@@ -65,7 +65,7 @@ export function useWeather(): WeatherData | null {
       const value: WeatherData = await apiClient.get('/api/v1/weather', { skipAuth: true });
       if (value?.current && value.source === 'kma') return setData(value);
     } catch { /* 다음 차례에 다시 묻는다 */ }
-    setData((prev) => (prev?.current && Date.now() - Date.parse(prev.current.at) > WEATHER_KEEP_MS ? null : prev));
+    setData((prev) => (prev?.current && Date.now() - Date.parse(prev.current.at) <= WEATHER_KEEP_MS ? prev : null));
   }, []);
   useEffect(() => { void load(); }, [load]);
   usePolling(load, WEATHER_POLL_MS);

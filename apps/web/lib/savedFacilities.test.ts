@@ -82,6 +82,19 @@ async function run() {
   store.set(KEY, JSON.stringify([b('x')]));
   await removeBookmark('x');
   assert.deepEqual(pending(), []);
+  store.set(KEY, JSON.stringify([b('x')]));
+  await clearSavedAll();
+  assert.deepEqual(pending(), []);
+
+  // 전체 삭제가 끝나기 전에 끼어든 동기화가 목록을 되살리지 않는다.
+  uid = 'a';
+  remote.add('x');
+  store.set(KEY, JSON.stringify([b('x')]));
+  const clearing = clearSavedAll();
+  assert.deepEqual(await syncSaved(), []);
+  await clearing;
+  remote.clear();
+  store.clear();
 
   // 목록을 받는 사이 지운 장소는 원격 삭제까지 끝났어도 옛 응답으로 되살아나지 않는다.
   uid = 'a';

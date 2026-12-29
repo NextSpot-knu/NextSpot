@@ -28,7 +28,7 @@ function storedSession(secondsLeft: number): string {
 
 async function main() {
   const { createPublicClient } = await import('./supabase');
-  const { endSession, signUpWithEmail } = await import('./auth');
+  const { endSession, mergeCapturedGuestData, signInOAuth, signUpWithEmail } = await import('./auth');
   const auth = createPublicClient().auth;
   const key = (createPublicClient() as unknown as { storageKey: string }).storageKey;
   const events: string[] = [];
@@ -62,6 +62,20 @@ async function main() {
   fake.getUser = async () => ({ data: { user: null }, error: new AuthSessionMissingError() });
   assert.deepEqual(await signUpWithEmail('a@example.com', 'secret1'), { error: null, reason: null, needsConfirmation: true });
   assert.equal(signUps, 1);
+
+  // 게스트 병합 — 회원이 갈아탈 때는 앞서 못 합친 것을 버리고, 합치는 사이 새로 잡힌 게스트의 것은 지우지 않는다.
+  const MERGE_KEY = 'nextspot_guest_merge';
+  const guest = (uid: string) => JSON.stringify({ token: `t-${uid}`, uid });
+  (globalThis as Record<string, unknown>).sessionStorage = globalThis.localStorage;
+  fake.signInWithOAuth = async () => ({ error: null });
+  fake.getSession = async () => ({ data: { session: { access_token: 'm', user: { id: 'member' } } }, error: null });
+  store.set(MERGE_KEY, guest('g1'));
+  await signInOAuth('kakao');
+  assert.equal(store.get(MERGE_KEY), undefined);
+  store.set(MERGE_KEY, guest('g1'));
+  globalThis.fetch = async () => { store.set(MERGE_KEY, guest('g2')); return new Response('{}', { status: 200 }); };
+  assert.equal(await mergeCapturedGuestData(), true);
+  assert.equal(store.get(MERGE_KEY), guest('g2'));
 
   console.log('auth tests passed');
   process.exit(0); // auth-js 의 자동 갱신 타이머를 기다리지 않는다

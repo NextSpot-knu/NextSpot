@@ -100,9 +100,11 @@ export default function SessionBootstrap() {
     const { data: authSubscription } = createPublicClient().auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') {
         discardCapturedGuestData();
-        // 앞 세션의 확인 실패로 걸린 대기 시간이 새 게스트 세션을 늦추지 않게 한다.
-        ensureAnonymousSession.resetBackoff();
-        setTimeout(() => { void ensureThenSync(); }, 0);
+        setTimeout(() => {
+          // 앞 세션의 확인 실패로 걸린 대기 시간이 새 게스트 세션을 늦추지 않게 한다. 그 실패는 이 이벤트 뒤에 적히므로 여기서 푼다.
+          ensureAnonymousSession.resetBackoff();
+          void ensureThenSync();
+        }, 0);
       } else if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
         setTimeout(() => { void syncForSession(session); }, 0);
       }

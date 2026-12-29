@@ -102,6 +102,7 @@ export async function syncSaved(): Promise<SavedRecord[]> {
 
 async function syncForUser(uid: string): Promise<void> {
   const before = loadSavedLocal();
+  const pendingBefore = loadPendingDeletes();
   const { data, error } = await createPublicClient()
     .from('saved_facilities')
     .select('data')
@@ -118,7 +119,7 @@ async function syncForUser(uid: string): Promise<void> {
   const pending = loadPendingDeletes();
   // 그 사이 지운 것은 원격 삭제까지 끝나 보류 목록에 없을 수 있다 — 지우기 전에 받은 원격 행으로 되살리지 않는다.
   const freshIds = new Set(fresh.map((b) => b.id));
-  const removed = before.map((b) => b.id).filter((id) => !freshIds.has(id));
+  const removed = [...before.map((b) => b.id), ...pendingBefore].filter((id) => !freshIds.has(id));
   writeLocal(mergeSaved(fresh, remote, [...pending, ...removed]));
 
   if (pending.length) {

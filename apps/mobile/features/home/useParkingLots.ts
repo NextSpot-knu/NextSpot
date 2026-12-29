@@ -35,6 +35,7 @@ export function useParkingLots(active: boolean, location: { lat: number; lng: nu
   const { lat, lng } = location;
   const key = `${lat},${lng},${nonce}`;
   const liveKeyRef = useRef<string | null>(null);
+  const fetchedAtRef = useRef(0);
   liveKeyRef.current = active ? key : null;
 
   useEffect(() => {
@@ -46,6 +47,7 @@ export function useParkingLots(active: boolean, location: { lat: number; lng: nu
       .then((response) => {
         if (!alive) return;
         const mapped = mapParkingLots(response);
+        fetchedAtRef.current = Date.now();
         setLots(mapped);
         setSelected((current) => keepParkingSelection(current, mapped));
       })
@@ -66,15 +68,23 @@ export function useParkingLots(active: boolean, location: { lat: number; lng: nu
   }, [active, lat, lng, nonce]);
 
   const focused = useIsFocused();
-  usePolling(async () => {
+  const refresh = async () => {
     if (!active || !focused) return;
     const mapped = mapParkingLots(await getParkingLots({ lat, lng }, { radiusM: PARKING_RADIUS_M }));
     // 받는 동안 탭을 끄거나 위치가 바뀌었으면 버린다.
     if (liveKeyRef.current !== key || mapped.length === 0) return;
+    fetchedAtRef.current = Date.now();
     setLots(mapped);
     setSelected((current) => refreshParkingSelection(current, lots, mapped));
     setError(false);
-  }, PARKING_REFRESH_MS);
+  };
+  usePolling(refresh, PARKING_REFRESH_MS);
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  // 다른 탭에 있는 동안은 받지 않는다 — 돌아왔을 때 낡았으면 다음 차례를 기다리지 않고 받는다.
+  useEffect(() => {
+    if (focused && fetchedAtRef.current && Date.now() - fetchedAtRef.current >= PARKING_REFRESH_MS) refreshRef.current().catch(() => {});
+  }, [focused]);
 
   const select = useCallback((lot: ParkingLot | null) => setSelected(lot), []);
   const reload = useCallback(() => setNonce((n) => n + 1), []);
