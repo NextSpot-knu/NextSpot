@@ -14,6 +14,8 @@ import type { PlaceCategory } from '~/lib/core/travelContextTypes';
 import type { PinCluster } from '~/features/map/declutter';
 import type { LatLng, NextSpotCircle, NextSpotMarker, PinMarker } from '~/features/map/types';
 
+import { cuisineMatch } from './pinOrder';
+
 export type { PlaceCategory };
 
 export const CATEGORIES: readonly PlaceCategory[] = ['restaurant', 'cafe', 'attraction', 'culture'];
@@ -164,52 +166,20 @@ export const CUISINE_CHIPS: readonly CuisineChip[] = [
   { id: 'bunsik', kw: '분식', emoji: '🍢' },
 ];
 
-// 웹 recommender.CUISINE_INTENT_MAP 중 칩이 쓰는 그룹(순서가 구체성 — 앞이 우선).
-const CUISINE_GROUPS: { keys: string[]; tags: string[] }[] = [
-  { keys: ['국밥', '해장', '돼지국밥'], tags: ['국밥'] },
-  { keys: ['피자', '파스타', '스테이크', '양식', '햄버거', '버거', '리조또', '스파게티'], tags: ['양식', '피자', '햄버거'] },
-  { keys: ['치킨', '통닭', '닭강정'], tags: ['치킨'] },
-  { keys: ['중식', '짜장', '짬뽕', '탕수육', '마라'], tags: ['중식', '중국요리'] },
-  { keys: ['초밥', '스시', '사시미', '돈까스', '우동', '라멘', '일식'], tags: ['일식', '돈까스,우동'] },
-  { keys: ['분식', '떡볶이', '김밥', '토스트', '라볶이'], tags: ['분식', '간식'] },
-  { keys: ['갈비'], tags: ['갈비', '육류,고기'] },
-  { keys: ['고기', '육류', '삼겹', '목살', '소고기', '돼지', '숯불', '구이', '한우'], tags: ['육류,고기', '갈비', '삼겹살'] },
-  { keys: ['한식', '백반', '가정식', '집밥', '한정식'], tags: ['한식', '한정식'] },
-];
-const CAT3_CUISINE: Record<string, string> = { A05020100: '한식', A05020200: '양식', A05020300: '일식', A05020400: '중식' };
 const BAR_TAGS = ['술집', '호프', '오뎅바', '실내포장마차', '일본식주점', '호프,요리주점', '포차', '선술집'];
 
-function cuisineTokens(f: Featured): string[] {
-  const features = f.features;
-  const raw = features?.cuisineTags ?? features?.cuisine_tags ?? features?.cuisine;
-  const tags = Array.isArray(raw) ? raw.map(String) : typeof raw === 'string' ? [raw] : [];
-  const cat3 = features?.cat3;
-  if (typeof cat3 === 'string' && CAT3_CUISINE[cat3]) tags.push(CAT3_CUISINE[cat3]);
-  return tags;
-}
-
-/** 술집 태그가 붙은 시설인가(웹 isBarFacility) — 음식 칩 후보에서 뺀다. */
+/** 술집 태그가 붙은 시설인가(웹 isBarFacility) — 음식점 추천 후보에서 뺀다. */
 export function isBar(f: Featured): boolean {
-  return cuisineTokens(f).some((t) => BAR_TAGS.includes(t));
+  const raw = f.features?.cuisineTags ?? f.features?.cuisine_tags ?? f.features?.cuisine;
+  return (Array.isArray(raw) ? raw : [raw]).some((t) => BAR_TAGS.includes(String(t)));
 }
 
 /**
- * 음식 칩 소속 판정 — 웹 cuisineMatch ≥ 0.8(태그 일치 · 공식 메뉴 · 상호명)의 단순판.
- * 같은 한식 대분류의 약한 일치(0.45)와 술집은 칩 소속이 아니다.
+ * 음식 칩 소속 판정 — 웹 voiceCandidates.cuisineChipPool 과 같은 문턱(태그 일치 0.95 · 공식 메뉴 0.9 · 상호명 0.85 만).
+ * 같은 한식 대분류의 약한 일치(0.45)와 술집(0.12)은 칩 소속이 아니다.
  */
 export function matchesCuisineChip(f: Featured & { name: string; type: string }, chip: Pick<CuisineChip, 'kw'>): boolean {
-  if (f.type !== 'restaurant' || isBar(f)) return false;
-  const kw = chip.kw.toLowerCase();
-  const target = new Set<string>();
-  for (const g of CUISINE_GROUPS) if (g.keys.some((k) => kw.includes(k.toLowerCase()))) g.tags.forEach((t) => target.add(t));
-  if (target.size === 0) return false;
-  if (cuisineTokens(f).some((t) => target.has(t))) return true;
-  const menu = [f.features?.first_menu ?? f.features?.firstMenu]
-    .filter((v): v is string => typeof v === 'string')
-    .flatMap((s) => s.split(/[,/\s]+/).filter((x) => x.length >= 2));
-  const firstGroup = (token: string) => CUISINE_GROUPS.find((g) => g.keys.some((k) => token.includes(k)));
-  if (menu.some((m) => firstGroup(m)?.tags.some((t) => target.has(t)))) return true;
-  return !!firstGroup(f.name)?.tags.some((t) => target.has(t));
+  return f.type === 'restaurant' && (cuisineMatch(f, chip.kw) ?? 0) >= 0.8;
 }
 
 // ── 순서 · 거리 ──────────────────────────────────────────────────────────

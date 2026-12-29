@@ -4,18 +4,18 @@
 // 폭이 600pt 이상(Z Fold 펼침·태블릿)이면 지도와 판을 좌우로 나눈다.
 // 상태·요청은 features/course 의 훅이 맡고, 이 파일은 짜 맞추기만 한다.
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AssumedTimeSelect, useAssumedPreset } from '~/components/AssumedTimeSelect';
 import { ShareButton } from '~/components/ShareButton';
-import { useNavInsets } from '~/components/navigation/navMetrics';
+import { useTabInsets } from '~/components/navigation/navMetrics';
 import { ErrorState, Pressable, Text } from '~/components/ui';
 import { BackCircleButton } from '~/components/ui/BackCircleButton';
 import { LoadingReveal } from '~/components/ui/LoadingReveal';
-import { NowChip } from '~/components/ui/NowChip';
+import { NowChip, useFocusedInterval } from '~/components/ui/NowChip';
 import { useReduceMotion } from '~/components/ui/useReduceMotion';
 import { CourseMapView } from '~/features/course/components/CourseMapView';
 import {
@@ -79,7 +79,7 @@ export default function CourseScreen() {
   const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const nav = useNavInsets();
+  const nav = useTabInsets();
   const { width, height } = useWindowDimensions();
   const split = width >= SPLIT_MIN_WIDTH;
   const { s } = useLocalSearchParams<{ s?: string | string[] }>();
@@ -94,6 +94,11 @@ export default function CourseScreen() {
   const scrollRef = useRef<ScrollView>(null);
 
   const isShare = shared.isShareMode;
+  // 도착 시각(hhmm)은 그릴 때의 지금 + 오프셋이다 — 화면에 돌아올 때와 1분마다 다시 그린다. 공유 코스는 오프셋이 연 순간에 굳어 있어 뺀다.
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  useFocusedInterval(() => {
+    if (!isShare) redraw();
+  }, 60_000);
   const stops = isShare ? shared.stops : plan.stops;
   const loading = isShare ? shared.loading : plan.loading;
   const error = isShare ? shared.error : plan.error;

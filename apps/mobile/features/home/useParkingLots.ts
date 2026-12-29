@@ -3,7 +3,7 @@
 // error 를 켠다. 선택은 같은 id 를 이어 가고, 없으면 첫 주차장(가장 가까운 곳)을 고른다 — 웹과 같이 탭을 열면 카드가 바로 뜬다.
 // 탭을 켜 둔 동안 PARKING_REFRESH_MS 마다 조용히 다시 받는다(홈이 보일 때만) — '불러오는 중' 은 띄우지 않고, 실패하거나
 // 빈 목록이 오면 보던 것을 그대로 둔다.
-import { useIsFocused } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getParkingLots } from '~/lib/core/apiClient';
@@ -67,9 +67,10 @@ export function useParkingLots(active: boolean, location: { lat: number; lng: nu
     };
   }, [active, lat, lng, nonce]);
 
-  const focused = useIsFocused();
+  // 상태가 아니라 ref — 탭을 옮길 때 홈을 다시 그리지 않는다.
+  const focusedRef = useRef(false);
   const refresh = async () => {
-    if (!active || !focused) return;
+    if (!active || !focusedRef.current) return;
     const mapped = mapParkingLots(await getParkingLots({ lat, lng }, { radiusM: PARKING_RADIUS_M }));
     // 받는 동안 탭을 끄거나 위치가 바뀌었으면 버린다.
     if (liveKeyRef.current !== key || mapped.length === 0) return;
@@ -82,9 +83,15 @@ export function useParkingLots(active: boolean, location: { lat: number; lng: nu
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
   // 다른 탭에 있는 동안은 받지 않는다 — 돌아왔을 때 낡았으면 다음 차례를 기다리지 않고 받는다.
-  useEffect(() => {
-    if (focused && fetchedAtRef.current && Date.now() - fetchedAtRef.current >= PARKING_REFRESH_MS) refreshRef.current().catch(() => {});
-  }, [focused]);
+  useFocusEffect(
+    useCallback(() => {
+      focusedRef.current = true;
+      if (fetchedAtRef.current && Date.now() - fetchedAtRef.current >= PARKING_REFRESH_MS) refreshRef.current().catch(() => {});
+      return () => {
+        focusedRef.current = false;
+      };
+    }, []),
+  );
 
   const select = useCallback((lot: ParkingLot | null) => setSelected(lot), []);
   const reload = useCallback(() => setNonce((n) => n + 1), []);

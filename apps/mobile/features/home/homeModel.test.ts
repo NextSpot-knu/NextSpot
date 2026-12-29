@@ -79,6 +79,13 @@ const chip = (id: string) => CUISINE_CHIPS.find((c) => c.id === id)!;
 assert.ok(matchesCuisineChip(fac({ id: 'g', features: { cuisine_tags: ['국밥'] } }), chip('gukbap')));
 assert.ok(matchesCuisineChip(fac({ id: 'g2', name: '윤쉐프의고기집' }), chip('meat')));
 assert.ok(!matchesCuisineChip(fac({ id: 'g3', name: '한우국밥' }), chip('meat')));
+// 이름은 가장 구체적인 묶음의 것 — '구이'·'닭갈비' 가 들어도 해물·닭요리 집은 고기 칩이 아니다(웹과 같은 사전).
+for (const name of ['수도산조개구이', '왔다생선구이', '춘천닭갈비']) {
+  assert.ok(!matchesCuisineChip(fac({ id: name, name }), chip('meat')), name);
+}
+// 취급 메뉴(treat_menu)는 낱말이 똑같을 때만.
+assert.ok(matchesCuisineChip(fac({ id: 'g4', name: '우직', features: { treatMenu: '등심, 파스타' } }), chip('western')));
+assert.ok(!matchesCuisineChip(fac({ id: 'g6', name: '우직', features: { treatMenu: '파스타면' } }), chip('western')));
 assert.ok(!matchesCuisineChip(fac({ id: 'g5', name: '치킨호프', features: { cuisine_tags: ['호프'] } }), chip('chicken')));
 assert.ok(!matchesCuisineChip(fac({ id: 'c', type: 'cafe', name: '국밥' }), chip('gukbap')));
 

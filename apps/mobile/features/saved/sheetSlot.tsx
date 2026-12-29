@@ -12,7 +12,7 @@
 import { useEffect, useMemo } from 'react';
 import { BackHandler, Platform, Pressable as RNPressable, StyleSheet, View } from 'react-native';
 
-import { useNavInsets } from '~/components/navigation/navMetrics';
+import { useTabInsets } from '~/components/navigation/navMetrics';
 import { RecommendationCard } from '~/features/recommendation-card';
 import { useT } from '~/lib/i18n/I18nProvider';
 
@@ -39,7 +39,7 @@ export interface SavedSheetSlotProps {
 
 export function SavedSheetSlot({ bookmark, onClose, onRemove, onViewProfile, onViewLab }: SavedSheetSlotProps) {
   const t = useT();
-  const nav = useNavInsets();
+  const nav = useTabInsets();
   const candidate = useMemo(() => (bookmark ? candidateFromBookmark(bookmark) : null), [bookmark]);
   const open = candidate !== null;
 

@@ -2,7 +2,7 @@ import {
   areaDemandDisclosure,
   type ParkingDemandEvidence,
   type TourismDemandEvidence,
-} from './areaDemandPresentation';
+} from '@/lib/areaDemandPresentation';
 import { displayWalkingMinutes, type ScoringMode } from './walking';
 
 export interface SpotComparisonCandidate {

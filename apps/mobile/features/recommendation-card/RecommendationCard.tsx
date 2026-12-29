@@ -56,7 +56,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useNavInsets } from '~/components/navigation/navMetrics';
+import { useTabInsets } from '~/components/navigation/navMetrics';
 import { ErrorState, Gradient, Icon, Pressable, Skeleton, Text, cn, toast, useReduceMotion } from '~/components/ui';
 import { useFocusedInterval } from '~/components/ui/NowChip';
 import { RingSpinner } from '~/components/ui/RingSpinner';
@@ -244,7 +244,7 @@ function CardBody(props: CardBodyProps) {
   const busyAt = useBusyThreshold();
   const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
-  const nav = useNavInsets();
+  const nav = useTabInsets();
   const { height: windowHeight } = useWindowDimensions();
   const f = c.facility;
   const id = String(f.id);

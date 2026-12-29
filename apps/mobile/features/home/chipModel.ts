@@ -30,8 +30,10 @@ type ContextFacility = Pick<HomeFacility, 'id' | 'type' | 'latitude' | 'longitud
 /** 서버 facility_is_indoor_eligible 의 미러(웹 isIndoorEligible) — 근거가 없으면 아니다(fail-closed). */
 export function isIndoorEligible(facility: { type: string; features?: Record<string, unknown> | null }): boolean {
   const features = facility.features ?? {};
-  if (features.indoor === false || features.indoor_verified === false) return false;
-  if (features.indoor === true || features.indoor_verified === true) return true;
+  // 서버 응답은 features 안까지 camelCase 로 바뀌어 온다.
+  const verified = features.indoorVerified ?? features.indoor_verified;
+  if (features.indoor === false || verified === false) return false;
+  if (features.indoor === true || verified === true) return true;
   if (facility.type === 'culture' && INDOOR_CULTURE_CAT3.has(String(features.cat3 ?? ''))) return true;
   return facility.type === 'restaurant' || facility.type === 'cafe';
 }
@@ -45,7 +47,7 @@ export function matchesTravelContext(facility: ContextFacility, context: TravelC
   const features = facility.features ?? {};
   for (const attribute of context.requiredAttributes) {
     if (attribute === 'accessible') {
-      if (facility.barrierFree !== true && features.barrier_free !== true && features.accessible_verified !== true) return false;
+      if (facility.barrierFree !== true && features.barrier_free !== true && (features.accessibleVerified ?? features.accessible_verified) !== true) return false;
     } else if (attribute === 'stroller') {
       if (!isStrollerFriendly(facility)) return false;
     } else if (!isIndoorEligible(facility)) {

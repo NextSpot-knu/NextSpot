@@ -6,7 +6,7 @@ import { CheckCircle, Send } from '~/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 
-import { useNavInsets } from '~/components/navigation/navMetrics';
+import { useTabInsets } from '~/components/navigation/navMetrics';
 import { Button, Icon, Screen, SelectField, Text, toast } from '~/components/ui';
 import { createPublicClient } from '~/lib/core/supabase';
 import { useT } from '~/lib/i18n/I18nProvider';
@@ -36,7 +36,7 @@ export default function SupportScreen() {
   const [missing, setMissing] = useState<'title' | 'content' | null>(null);
   const titleRef = useRef<TextInput>(null);
   const contentRef = useRef<TextInput>(null);
-  const { gap } = useNavInsets();
+  const { gap } = useTabInsets();
   // 기본은 익명 문의(user_id NULL) — RLS 가 user_id 를 'NULL 이거나 본인 auth.uid()' 로만 받는다.
   // 세션이 있을 때만 본인 id 를 싣고(웹과 같다), 세션이 없으면 답이 닿지 않는다는 알림을 쓰기 전에 보인다.
   const [userId, setUserId] = useState<string | null>(null);

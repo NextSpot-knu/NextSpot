@@ -7,6 +7,7 @@ import {
   compareBookmarks,
   facilityTypeOf,
   isRealRecommendationId,
+  keepIfSame,
   normScore,
   savedCardInput,
   sortBookmarks,
@@ -32,6 +33,14 @@ assert.ok(compareBookmarks(b('가'), b('나', { spot: spot(10) })) < 0); // 한�
 const input = [b('b', { spot: spot(1) }), b('a', { spot: spot(1) })];
 sortBookmarks(input);
 assert.equal(input[0].id, 'b'); // 입력을 바꾸지 않는다
+
+// 다시 읽은 목록: 내용이 같으면 앞 배열 그대로, 한 칸이라도 다르면(혼잡·빠짐·순서) 새 배열
+const shown = [b('a', { spot: spot(2), features: { cat3: 'x' } }), b('c', { trafficStatus: 'green' })];
+const reread = (): SavedBookmark[] => JSON.parse(JSON.stringify(shown));
+assert.equal(keepIfSame(shown, reread()), shown);
+for (const next of [reread().slice(0, 1), reread().reverse(), [reread()[0], { ...reread()[1], trafficStatus: 'orange' as const }]]) {
+  assert.equal(keepIfSame(shown, next), next);
+}
 
 // 분류 필터: 저장 있는 분류만, 0 이 된 선택은 '전체'로 복귀
 const mixed = [b('1', { category: '카페' }), b('2', { category: '카페' }), b('3', { category: '음식점' })];

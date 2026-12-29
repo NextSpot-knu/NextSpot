@@ -8,7 +8,7 @@ import { Star } from '~/components/ui/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { useNavInsets } from '~/components/navigation/navMetrics';
+import { useTabInsets } from '~/components/navigation/navMetrics';
 import { pushMypageSub, useOpenMypageHome } from '~/components/navigation/useOpenMypage';
 import { Button, Chip, GlowPair, Icon, NowChip, Screen, Skeleton, Text, confirmDestructive, toast } from '~/components/ui';
 import { useFocusedInterval } from '~/components/ui/NowChip';
@@ -23,6 +23,7 @@ import {
   CATEGORY_LABEL_TO_KEY,
   categoryView,
   isRealRecommendationId,
+  keepIfSame,
   sortBookmarks,
   type SavedBookmark,
 } from '~/features/saved/savedList';
@@ -39,7 +40,7 @@ export default function SavedScreen() {
   const t = useT();
   const router = useRouter();
   const openMypageHome = useOpenMypageHome();
-  const { gap } = useNavInsets();
+  const { gap } = useTabInsets();
   const [bookmarks, setBookmarks] = useState<SavedBookmark[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<SavedBookmark | null>(null);
@@ -61,10 +62,11 @@ export default function SavedScreen() {
   // 화면에 올 때마다: 로컬로 먼저 그리고(오프라인·빠른 표시) 동기화 결과로 갱신. 동기화는 실패해도 로컬을 돌려준다.
   const load = useCallback(async () => {
     const gen = ++genRef.current;
-    setBookmarks(toBookmarks(loadSavedLocal()));
+    const local = toBookmarks(loadSavedLocal());
+    setBookmarks((prev) => keepIfSame(prev, local));
     try {
       const merged = toBookmarks(await syncSaved());
-      if (aliveRef.current && gen === genRef.current) setBookmarks(merged);
+      if (aliveRef.current && gen === genRef.current) setBookmarks((prev) => keepIfSame(prev, merged));
     } catch {
       /* 로컬 목록 유지 */
     } finally {
@@ -103,6 +105,7 @@ export default function SavedScreen() {
     },
     [notifyUnsaved],
   );
+  const removeFromList = useCallback((b: SavedBookmark) => remove(b, t('saved.deleteSuccess')), [remove, t]);
 
   // 되돌릴 수 없는 동작 — 웹처럼 화면 아래 토스트에 [취소][초기화](8초). OS 대화상자는 쓰지 않는다(G4a-12).
   const clearAll = useCallback(async () => {
@@ -248,8 +251,8 @@ export default function SavedScreen() {
                     rank={index + 1}
                     now={now}
                     selected={selected?.id === bookmark.id}
-                    onOpen={() => setSelected(bookmark)}
-                    onDelete={() => remove(bookmark, t('saved.deleteSuccess'))}
+                    onOpen={setSelected}
+                    onDelete={removeFromList}
                   />
                 ))}
               </View>

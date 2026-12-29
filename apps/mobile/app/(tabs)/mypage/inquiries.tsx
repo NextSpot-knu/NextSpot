@@ -5,7 +5,7 @@ import { AlertCircle, CheckCircle2, Clock, MessageSquare } from '~/components/ui
 import { useEffect } from 'react';
 import { View } from 'react-native';
 
-import { useNavInsets } from '~/components/navigation/navMetrics';
+import { useTabInsets } from '~/components/navigation/navMetrics';
 import { Card, Icon, Screen, Text } from '~/components/ui';
 import { InlineLoading, InlineState } from '~/features/mypage/components/InlineState';
 import { SubPageHeader } from '~/features/mypage/components/SubPageHeader';
@@ -30,7 +30,7 @@ export default function InquiriesScreen() {
   const [locale] = useLocale();
   const { state, data, reload } = useRemote(fetchMyInquiries);
   const items = data ?? [];
-  const { gap } = useNavInsets();
+  const { gap } = useTabInsets();
 
   useEffect(() => {
     if (state === 'ok') markInquiryRepliesSeen(repliedIds(items));

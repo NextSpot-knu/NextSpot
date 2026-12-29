@@ -47,6 +47,11 @@ assert.equal(isIndoorEligible({ type: 'attraction' }), false);
 assert.equal(isIndoorEligible({ type: 'culture', features: { cat3: 'A02060100' } }), true);
 assert.equal(isIndoorEligible({ type: 'culture', features: { cat3: 'A02060600' } }), false);
 assert.equal(isIndoorEligible({ type: 'cafe', features: { indoor: false } }), false);
+// 사람이 확인한 값 — 서버 응답은 camelCase, 저장된 옛 값은 snake_case
+for (const key of ['indoorVerified', 'indoor_verified']) {
+  assert.equal(isIndoorEligible({ type: 'cafe', features: { [key]: false } }), false, key);
+  assert.equal(isIndoorEligible({ type: 'culture', features: { [key]: true } }), true, key);
+}
 
 // 여행 조건 — 도보 상한 · 방문 제외 · 조건
 assert.equal(matchesTravelContext(far('a', 'cafe'), empty, origin), true);
@@ -54,6 +59,9 @@ assert.equal(matchesTravelContext(far('a', 'cafe'), { ...empty, maxWalkMinutes: 
 assert.equal(matchesTravelContext(fac('v', 'cafe'), { ...empty, excludeVisited: true, visitedFacilityIds: ['v'] }, origin), false);
 assert.equal(matchesTravelContext(fac('a', 'cafe'), { ...empty, requiredAttributes: ['accessible'] }, origin), false);
 assert.equal(matchesTravelContext(fac('a', 'cafe', { barrierFree: true }), { ...empty, requiredAttributes: ['accessible'] }, origin), true);
+for (const key of ['accessibleVerified', 'accessible_verified']) {
+  assert.equal(matchesTravelContext(fac('a', 'cafe', { features: { [key]: true } }), { ...empty, requiredAttributes: ['accessible'] }, origin), true, key);
+}
 assert.equal(matchesTravelContext(fac('a', 'cafe', { features: { stroller: true } }), { ...empty, requiredAttributes: ['stroller'] }, origin), true);
 
 // 칩 후보 — 도보 제한으로 0곳이면 그것만 풀어 한 번 더

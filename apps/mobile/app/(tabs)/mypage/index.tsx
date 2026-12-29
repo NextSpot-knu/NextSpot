@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { LanguageSwitcher } from '~/components/LanguageSwitcher';
-import { useNavInsets } from '~/components/navigation/navMetrics';
+import { useTabInsets } from '~/components/navigation/navMetrics';
 import { Button, Card, Gradient, Icon, IconButton, Pressable, Screen, Skeleton, Text, toast } from '~/components/ui';
 import { canEnterAdminConsole, canEnterMerchantConsole, useAccount } from '~/lib/core/account';
 import { SHOW_CONSOLE_ENTRIES, consoleEntryUrls } from '~/lib/core/consoleEntries';
@@ -37,7 +37,7 @@ const fetchUnseenReplies = async () => countUnseenReplies(repliedIds(await fetch
 export default function MypageScreen() {
   const t = useT();
   const router = useRouter();
-  const { gap } = useNavInsets();
+  const { gap } = useTabInsets();
   const { width } = useWindowDimensions();
   const { account, status: accountStatus } = useAccount();
 

@@ -79,6 +79,11 @@ export function sortBookmarks(list: readonly SavedBookmark[]): SavedBookmark[] {
   return [...list].sort(compareBookmarks);
 }
 
+/** 저장소에서 다시 읽은 목록이 화면의 것과 같으면 앞 배열을 그대로 준다 — 동기화할 때마다 카드가 모두 다시 그려지지 않게. */
+export function keepIfSame(prev: SavedBookmark[], next: SavedBookmark[]): SavedBookmark[] {
+  return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+}
+
 /** 서버에 기록된 실제 추천만 피드백 대상 — mock-(데모 폴백)은 DB 행이 없어 404 다. */
 export function isRealRecommendationId(id: string | undefined): id is string {
   return !!id && !id.startsWith('mock-');

@@ -1,6 +1,7 @@
 // 저장 카드 한 장 — 순위 배지 · 분류 · 혼잡 글자 · 이름 · 삭제 · 타임라인(출발 → 도착 → 이용). 웹 saved/page.tsx 의 카드.
 // 카드 전체는 누르면 상세 시트가 열리고, 삭제는 카드 안의 별도 버튼(44pt)이다. 골든타임은 시각만(알림은 F1 — D10 ①).
 import { Trash2 } from '~/components/ui/icons';
+import { memo } from 'react';
 import { View } from 'react-native';
 
 import { GoldenHourBadge } from '~/components/GoldenHourBadge';
@@ -53,11 +54,12 @@ export interface SavedCardProps {
   rank: number;
   now: Date;
   selected: boolean;
-  onOpen: () => void;
-  onDelete: () => void;
+  /** 두 처리기는 고정된 함수로 넘긴다 — 매번 새로 만들면 memo 가 듣지 않는다. */
+  onOpen: (bookmark: SavedBookmark) => void;
+  onDelete: (bookmark: SavedBookmark) => void;
 }
 
-export function SavedCard({ bookmark, rank, now, selected, onOpen, onDelete }: SavedCardProps) {
+export const SavedCard = memo(function SavedCard({ bookmark, rank, now, selected, onOpen, onDelete }: SavedCardProps) {
   const t = useT();
   const tl = timelineOf(bookmark, now);
   const labelKey = trafficLabelKey(bookmark.trafficStatus);
@@ -78,7 +80,7 @@ export function SavedCard({ bookmark, rank, now, selected, onOpen, onDelete }: S
     // 두 겹 — 바깥은 그림자, 안쪽은 overflow hidden(안드로이드는 같은 View 의 overflow 가 그림자를 자른다).
     <View className="rounded-2xl" style={{ boxShadow: shadows.card }}>
       <View className={`overflow-hidden rounded-2xl border ${selected ? 'border-gold bg-gold/15' : 'border-line bg-white'}`}>
-        <Pressable accessibilityRole="button" accessibilityLabel={summary} onPress={onOpen} className="min-h-[44px] px-[16px] pt-[16px]">
+        <Pressable accessibilityRole="button" accessibilityLabel={summary} onPress={() => onOpen(bookmark)} className="min-h-[44px] px-[16px] pt-[16px]">
           {/* 웹 absolute top-3 left-3 — 카드 안쪽 모서리 */}
           <RankBadge rank={rank} size={32} style={{ position: 'absolute', top: 12, left: 12 }} />
           {/* 오른쪽 위 삭제 버튼(44 + 여백 4) 자리 — 이름 줄 오른쪽 여백 48 (R2: 52 아님) */}
@@ -144,7 +146,7 @@ export function SavedCard({ bookmark, rank, now, selected, onOpen, onDelete }: S
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('saved.deleteAria', { name: bookmark.name })}
-          onPress={onDelete}
+          onPress={() => onDelete(bookmark)}
           className="absolute right-[20px] top-[16px] h-[44px] w-[44px] items-center justify-center rounded-xl bg-terracotta/10"
         >
           <Icon icon={Trash2} size={16} color="terracotta" />
@@ -152,4 +154,4 @@ export function SavedCard({ bookmark, rank, now, selected, onOpen, onDelete }: S
       </View>
     </View>
   );
-}
+});

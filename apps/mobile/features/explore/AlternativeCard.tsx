@@ -32,6 +32,7 @@ import {
   type OriginGrade,
 } from './logic';
 import { isStrictlyCalmer } from './origin';
+import { faceTastePercent } from '~/features/recommendation-card/compareHeader';
 import {
   congestionDisplay,
   formatEstimateTime,
@@ -39,7 +40,6 @@ import {
   isBaselinePrediction,
 } from '~/features/recommendation-card/congestionEstimate';
 import { displayWalkingMinutes } from './port/walking';
-import { faceTastePercent } from './port/taste';
 
 const LEVEL_BUCKETS = (level: number): CongestionKey =>
   level >= 0.75 ? 'busy' : level >= 0.5 ? 'moderate' : level >= 0.25 ? 'relaxed' : 'quiet';

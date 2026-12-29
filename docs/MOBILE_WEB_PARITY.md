@@ -474,7 +474,7 @@ F  마무리:  F1 골든타임 알림(재빌드) ∥ F2 ✨ ∥ F3 작은 후속
 1. 읽기: AGENTS.md · apps/mobile/AGENTS.md · docs/MOBILE_WEB_PARITY.md §0·§4·§5(<묶음>) · docs/parity/review-<R?>.md 의 해당 정정 · docs/parity/findings-<그룹>.md 의 <ID 목록>.
    우선: 이 문서 > 검토 정정 > 발견.
 2. 고칠 수 있는 파일은 §5.3·§5.4 의 '소유'뿐. tokens·i18n JSON·PORTING.md·components/ui/index.ts 는 고치지 않는다(필요하면 보고에 요청).
-3. 값은 웹 실측값. 클래스는 덧붙이지 말고 바꿔 끼운다. 바닥 자리는 navMetrics(NAV_GAP·useNavInsets)만. 결정은 §3 답(<답 요약>). 문구는 있는 키만.
+3. 값은 웹 실측값. 클래스는 덧붙이지 말고 바꿔 끼운다. 바닥 자리는 navMetrics(NAV_GAP·탭 화면은 useTabInsets)만. 결정은 §3 답(<답 요약>). 문구는 있는 키만.
 4. 게이트: npx tsc --noEmit · npm test · npm run check:shared · npx expo-doctor · npm run export:android · npx expo export --platform web.
 5. 확인: 이 worktree 의 apps/mobile/dist 를 PARITY_EXPO_DIST 로 가리키고 <스크립트> 를 다시 찍는다(공용 expo-dist 를 덮지 않는다). 하네스 규칙(scratch/parity/README.md)을 지킨다.
 6. 커밋만(푸시 금지). 'fix(mobile): …' + 본문에 왜·ID + Co-Authored-By.

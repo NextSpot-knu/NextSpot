@@ -23,7 +23,7 @@ import { facilityMatchesSearch } from '@/lib/placeSearch';
 import { REGION } from '@/lib/region';
 import { getArrivalOpenStatus } from '@/lib/restDate';
 import { NextSpotMascot } from '~/components/NextSpotMascot';
-import { useNavInsets } from '~/components/navigation/navMetrics';
+import { useTabInsets } from '~/components/navigation/navMetrics';
 import { pushMypageSub, useOpenMypageHome } from '~/components/navigation/useOpenMypage';
 import { Card, Glass, GlassBlurProvider, GlassBlurTarget, Icon, Pressable, RingSpinner, Text } from '~/components/ui';
 import { ANDROID_GLASS_BLUR } from '~/components/ui/glassSurface';
@@ -147,7 +147,7 @@ import {
   relaxWalkLimit,
   serializeRejectedIds,
 } from './homeContext';
-import { HomeToast, useHomeToast } from './HomeToast';
+import { HomeToast, type HomeToastHandle } from './HomeToast';
 import { HomeTopCluster } from './HomeTopCluster';
 import { ParkingPanel } from './ParkingPanel';
 import { parkingPinMarkers, type ParkingLot } from './parkingModel';
@@ -248,12 +248,12 @@ export function HomeScreen() {
   const router = useRouter();
   const openMypageHome = useOpenMypageHome();
   const insets = useSafeAreaInsets();
-  const nav = useNavInsets();
+  const nav = useTabInsets();
   const { height: windowHeight } = useWindowDimensions();
   const busyAt = useBusyThreshold();
   const mapRef = useRef<NextSpotMapHandle>(null);
-  const home = useHomeToast();
-  const showToast = home.show;
+  const toastRef = useRef<HomeToastHandle>(null);
+  const showToast = useCallback((message: string) => toastRef.current?.show(message), []);
 
   const { facilities, loading, error, reload, estimateById } = useFacilities();
   const loc = useUserLocation();
@@ -1640,7 +1640,7 @@ export function HomeScreen() {
         </View>
 
         {/* 홈 알약 토스트 — 화면 아래 350px(F10). */}
-        <HomeToast toast={home.current} />
+        <HomeToast ref={toastRef} />
 
         {/* 방문 확인 — 웹 `fixed z-[55] bottom-[clearance + 8] max-w-sm px-4`: 탭 막대 위 NAV_GAP + 8, 가운데, 추천 카드 위에 겹친다(G3-31). */}
         <View

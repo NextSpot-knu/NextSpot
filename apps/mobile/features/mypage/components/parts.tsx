@@ -4,7 +4,7 @@ import { useState, type ReactNode, type Ref } from 'react';
 import { Platform, StyleSheet, TextInput, View, useWindowDimensions, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useNavInsets } from '~/components/navigation/navMetrics';
+import { useTabInsets } from '~/components/navigation/navMetrics';
 import { Card, Glow, Icon, Screen, Skeleton, Text } from '~/components/ui';
 import { colors, fontFamilies, type ColorToken } from '~/lib/theme/tokens';
 
@@ -191,7 +191,7 @@ export function SubScreen({
   gap?: number;
   keyboardDismiss?: boolean;
 }) {
-  const nav = useNavInsets();
+  const nav = useTabInsets();
   return (
     <View className="flex-1 bg-hanji">
       {glow ? <PageGlow side={glow} /> : null}

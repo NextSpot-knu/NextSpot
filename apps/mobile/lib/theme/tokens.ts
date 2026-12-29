@@ -229,7 +229,7 @@ export const springs = {
 
 /**
  * 하단 탭 막대 높이(pt, 안전 영역 제외) — 웹 BottomNav 실측(안내 줄 32 + 탭 48 + 여백, 390px).
- * 화면은 이 값을 직접 쓰지 말고 components/navigation/navMetrics 의 NAV_GAP·useNavInsets() 를 쓴다.
+ * 화면은 이 값을 직접 쓰지 말고 components/navigation/navMetrics 의 NAV_GAP·useTabInsets() 를 쓴다.
  */
 export const NAV_BAR_HEIGHT = 101;
 /** 웹 --tourist-nav-clearance(모바일 폭) — 웹이 막대 밑 내용에 주는 아래 여백. tokens.test.ts 가 globals.css 와 대조한다. */

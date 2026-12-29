@@ -40,6 +40,16 @@ for (const p of files) assert.equal(isTabRoute(p), true, `app/(tabs) 화면 ${p}
 const listed = ['/', '/saved', '/waiting', '/course', '/mypage', ...MYPAGE_SUB_ROUTES.map((r) => `/mypage/${r}`), ...HIDDEN_TAB_ROUTES].sort();
 assert.deepEqual(files, listed, 'isTabRoute 목록과 app/(tabs) 파일이 다르다');
 
+// 탭 화면에서 여백은 어느 경로든 같다 — useTabInsets 가 경로를 구독하지 않고 '/' 로 계산하는 근거.
+for (const bottom of [0, 24, 34]) {
+  const { fromScreenBottom, ...home } = navInsetsFor('/', bottom);
+  for (const p of files) {
+    const { fromScreenBottom: from, ...rest } = navInsetsFor(p, bottom);
+    assert.deepEqual(rest, home, p);
+    assert.equal(from(350), fromScreenBottom(350), p);
+  }
+}
+
 const tab = navInsetsFor('/saved', 24);
 assert.deepEqual({ gap: tab.gap, onTab: tab.onTab, barHeight: tab.barHeight, toastBottom: tab.toastBottom }, {
   gap: 15, onTab: true, barHeight: 125, toastBottom: 133,

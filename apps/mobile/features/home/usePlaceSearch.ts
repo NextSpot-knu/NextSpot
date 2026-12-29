@@ -102,7 +102,7 @@ export function usePlaceSearch(query: string, localMatchCount: number): PlaceSea
 
 /**
  * '다음 배치 추가 요청'(G2-21, D12 — 적재 요청은 지금) — 관리자 승인 큐에 넣는다. 웹 page.tsx requestIngest 와 같은 본문·같은 알림.
- * 접수된 뒤에는 버튼을 '요청 접수됨' 으로 잠근다(서버가 같은 contentid 를 조용히 무시하므로). 알림은 홈 알약(useHomeToast().show).
+ * 접수된 뒤에는 버튼을 '요청 접수됨' 으로 잠근다(서버가 같은 contentid 를 조용히 무시하므로). 알림은 홈 알약(HomeToast 의 show).
  */
 export function useIngestRequest(show: (message: string) => void) {
   const t = useT();
