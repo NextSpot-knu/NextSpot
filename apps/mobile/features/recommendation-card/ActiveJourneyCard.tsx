@@ -42,10 +42,10 @@ import {
 } from './journeyCore';
 import {
   getActiveTrip,
-  getVisitHistory,
   markTripArrivedIf,
   recordActiveTrip,
   tripEvents,
+  visitedTodayIds,
   type ActiveTrip,
 } from './tripLoop';
 import { useT } from '~/lib/i18n/I18nProvider';
@@ -238,7 +238,7 @@ export function ActiveJourneyCard({
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const base = (trip.context as unknown as TravelContext | undefined) ?? loadTravelContext();
-      const context = buildReplanContext(base, confirmed, getVisitHistory().map((e) => e.facilityId));
+      const context = buildReplanContext(base, confirmed, visitedTodayIds());
       // 예산 초과를 '빈 배열' 로 표현하지 않는다 — 표식을 따로 돌려줘 '없다' 와 '아직 모른다' 를 가른다(replanOutcome).
       // 갈아타기는 카드를 보여 주지 않고 곧바로 길안내를 연다 — 약한 영업 근거 채우기를 끄고(마지막 인자 false) 등급을 먼저 비교한다.
       const raced = await Promise.race([

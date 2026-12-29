@@ -9,6 +9,7 @@ import {
   getDueVisit,
   getPendingVisit,
   getVisitHistory,
+  visitedTodayIds,
   isGuestAccount,
   isVisitCheckDue,
   localReportLevel,
@@ -56,6 +57,13 @@ completeVisit({ facilityId: 'f1', name: '우직', type: 'restaurant', rating: 'u
 assert.deepEqual(getVisitHistory(s).map((h) => [h.facilityId, h.rating, h.visitedAt]), [['f1', 'up', 5000]]);
 assert.equal(getPendingVisit(s), null);
 assert.equal(getActiveTrip(s), null);
+
+// '오늘 방문한 곳 제외' — 한국 날짜로 오늘 것만
+const v = memory();
+completeVisit({ facilityId: 'yesterday', name: 'n', type: 'cafe' }, Date.parse('2026-12-28T23:59:59+09:00'), v);
+completeVisit({ facilityId: 'today', name: 'n', type: 'cafe' }, Date.parse('2026-12-29T00:00:00+09:00'), v);
+assert.deepEqual(visitedTodayIds(v, Date.parse('2026-12-29T23:59:59+09:00')), ['today']);
+assert.deepEqual(visitedTodayIds(v, Date.parse('2026-12-30T00:00:00+09:00')), []);
 
 // dismiss 는 두 키를 함께 지운다(한쪽만이면 legacy 이행이 여정을 되살린다)
 const d = memory();

@@ -205,6 +205,14 @@ export function getVisitHistory(store = defaultStore()): VisitHistoryEntry[] {
   }
 }
 
+const kstDay = (ms: number): number => Math.floor((ms + 9 * 60 * 60 * 1000) / (24 * 60 * 60 * 1000));
+
+/** '오늘 방문한 곳 제외'에 보낼 시설 id — 오늘(한국 날짜) 방문을 확인한 곳만. 서버 한도에 맞춰 200개까지. */
+export function visitedTodayIds(store = defaultStore(), now = Date.now()): string[] {
+  const today = getVisitHistory(store).filter((entry) => kstDay(entry.visitedAt) === kstDay(now));
+  return [...new Set(today.map((entry) => entry.facilityId))].slice(0, 200);
+}
+
 export function completeVisit(
   entry: { facilityId: string; name: string; type: string; rating?: OutcomeRating | null },
   now = Date.now(),

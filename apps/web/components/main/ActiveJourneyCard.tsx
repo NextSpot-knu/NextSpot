@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigation, RefreshCw } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { getActiveTrip, getVisitHistory, markTripArrived, recordActiveTrip, visitMatchesRegion, visitRegion, type ActiveTrip } from '@/lib/visits';
+import { getActiveTrip, markTripArrived, recordActiveTrip, visitedTodayIds, visitMatchesRegion, visitRegion, type ActiveTrip } from '@/lib/visits';
 import { useRegion } from '@/lib/regionContext';
 import { loadTravelContext, type PlaceCategory, type RequiredAttribute, type TravelContext } from '@/lib/travelContext';
 import { parseTravelContext, recommendByType } from '@/lib/api-client';
@@ -110,9 +110,7 @@ export default function ActiveJourneyCard({ location }: { location: { lat: numbe
         ...confirmed,
         categories: confirmed?.categories ?? base.categories,
         requiredAttributes: confirmed?.requiredAttributes ?? base.requiredAttributes,
-        visitedFacilityIds: excludeVisited
-          ? [...new Set(getVisitHistory().map((entry) => entry.facilityId))].slice(0, 200)
-          : [],
+        visitedFacilityIds: excludeVisited ? visitedTodayIds() : [],
       };
       const facilityTypes = context.categories.length ? context.categories : [trip.type];
       let deadlineId: ReturnType<typeof setTimeout> | undefined;

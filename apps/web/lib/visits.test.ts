@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DUE_AFTER_MS, dismissVisitCheck, getDueVisit, isVisitCheckDue } from './visits';
+import { DUE_AFTER_MS, dismissVisitCheck, getDueVisit, isVisitCheckDue, visitedTodayIds } from './visits';
 
 // '다녀오셨나요?' 노출 판정. 실제로 났던 버그는 '닫아도 탭을 다시 열면 또 뜬다' 였다:
 // 닫기가 로컬 state 만 끄고 저장소는 그대로 뒀으니, 다음 마운트의 getDueVisit() 이 같은
@@ -34,6 +34,18 @@ assert.equal(isVisitCheckDue(T0 + DUE_AFTER_MS, 'navigating', T0), false);
 
 // ── 브라우저가 아닌 환경 ──────────────────────────────────────────────────
 // 정적 export 앱이라 이 모듈은 서버/빌드 시점에도 로드된다. window 가 없으면
+// ── '오늘 방문한 곳 제외'는 한국 날짜로 오늘 것만 ─────────────────────────
+{
+  const visit = (facilityId: string, at: string) => ({ facilityId, name: 'n', type: 'cafe', visitedAt: Date.parse(at), rating: null });
+  const history = [
+    visit('yesterday', '2026-12-28T23:59:59+09:00'),
+    visit('today', '2026-12-29T00:00:00+09:00'),
+    visit('today', '2026-12-29T08:00:00+09:00'),
+  ];
+  assert.deepEqual(visitedTodayIds(history, Date.parse('2026-12-29T23:59:59+09:00')), ['today']);
+  assert.deepEqual(visitedTodayIds(history, Date.parse('2026-12-30T00:00:00+09:00')), []);
+}
+
 // 던지지 말고 안전한 기본값으로 수렴해야 한다(저장 차단 환경과 같은 계약).
 assert.equal(getDueVisit(), null);
 assert.doesNotThrow(() => dismissVisitCheck());

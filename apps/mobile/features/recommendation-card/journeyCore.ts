@@ -3,7 +3,7 @@
 // 웹의 travelContext · recommender 는 check:shared 에 걸려(visits · api-client 사슬) 필요한 만큼만 다시 썼다.
 import type { PlaceCategory, RequiredAttribute, TravelContext } from '~/lib/core/travelContextTypes';
 
-import { getVisitHistory, type KeyValueStore } from './tripLoop';
+import { visitedTodayIds, type KeyValueStore } from './tripLoop';
 
 export const TRAVEL_CONTEXT_KEY = 'nextspot_setup_prefs';
 
@@ -26,10 +26,6 @@ function defaultStore(): KeyValueStore | null {
   }
 }
 
-function visitedIds(store: KeyValueStore | null): string[] {
-  return [...new Set(getVisitHistory(store).map((e) => e.facilityId))].slice(0, 200);
-}
-
 /** 온보딩에서 저장한 여행 조건. 없거나 손상되면 빈 조건. v2 만 읽는다(앱은 웹 v1 값을 만들지 않는다). */
 export function loadTravelContext(store: KeyValueStore | null = defaultStore()): TravelContext {
   try {
@@ -42,7 +38,7 @@ export function loadTravelContext(store: KeyValueStore | null = defaultStore()):
       ...value,
       categories: Array.isArray(value.categories) ? value.categories : [],
       requiredAttributes: Array.isArray(value.requiredAttributes) ? value.requiredAttributes : [],
-      visitedFacilityIds: value.excludeVisited ? visitedIds(store) : [],
+      visitedFacilityIds: value.excludeVisited ? visitedTodayIds(store) : [],
     };
   } catch {
     return EMPTY_TRAVEL_CONTEXT;
@@ -90,7 +86,7 @@ export function sortReplanCandidates<T extends Rankable>(items: readonly T[]): T
   );
 }
 
-/** 재계획에 보낼 조건 — 확정한 조건이 여정의 조건을 덮고, 지난 방문 제외는 이력에서 만든다. */
+/** 재계획에 보낼 조건 — 확정한 조건이 여정의 조건을 덮고, 오늘 방문한 곳은 이력에서 만든다. */
 export function buildReplanContext(
   base: TravelContext,
   confirmed: Partial<TravelContext> | undefined,

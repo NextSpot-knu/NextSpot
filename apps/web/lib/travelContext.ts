@@ -1,4 +1,4 @@
-import { getVisitHistory } from '@/lib/visits';
+import { visitedTodayIds } from '@/lib/visits';
 import { parseAvailability } from '@/lib/restDate';
 
 export type PlaceCategory = 'restaurant' | 'cafe' | 'attraction' | 'culture';
@@ -169,7 +169,7 @@ export function loadTravelContext(): TravelContext {
     const value = JSON.parse(raw) as Record<string, unknown>;
     if (value.version === 2) {
       const context = value as unknown as StoredTravelPreferences;
-      return { ...context, visitedFacilityIds: context.excludeVisited ? visitedIds() : [] };
+      return { ...context, visitedFacilityIds: context.excludeVisited ? visitedTodayIds() : [] };
     }
     const legacyMap: Record<string, PlaceCategory> = {
       '음식점': 'restaurant', '카페': 'cafe', '관광지': 'attraction', '문화시설': 'culture',
@@ -183,10 +183,6 @@ export function loadTravelContext(): TravelContext {
       cuisine: CUISINES.includes(legacyFood) ? legacyFood : undefined,
     };
   } catch { return EMPTY_TRAVEL_CONTEXT; }
-}
-
-function visitedIds(): string[] {
-  return [...new Set(getVisitHistory().map((entry) => entry.facilityId))].slice(0, 200);
 }
 
 export function saveTravelContext(context: TravelContext): void {

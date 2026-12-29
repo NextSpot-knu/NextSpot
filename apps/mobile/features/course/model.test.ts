@@ -142,10 +142,10 @@ const seq = (...types: string[]): SequenceItem[] => types.map((type, i) => ({ ui
   assert.equal(widenTimeBudget({ ...base, availableMinutes: 30 })?.availableMinutes, 60);
   assert.equal(widenTimeBudget({ ...base, availableMinutes: 60 })?.availableMinutes, 120);
   assert.equal('availableMinutes' in (widenTimeBudget({ ...base, availableMinutes: 120 }) ?? { availableMinutes: 1 }), false);
-  // 코스·홈·대안이 읽는 조건 — '다녀온 곳 제외'면 방문 이력이 실린다.
+  // 코스·홈·대안이 읽는 조건 — '오늘 방문한 곳 제외'면 오늘 방문한 곳만 실린다.
   const data = new Map<string, string>([
     ['nextspot_setup_prefs', JSON.stringify({ version: 2, categories: ['cafe'], requiredAttributes: [], excludeVisited: true, visitedFacilityIds: ['x'], maxWalkMinutes: 10 })],
-    ['nextspot_visit_history', JSON.stringify([{ facilityId: 'seen' }, { facilityId: 'seen' }])],
+    ['nextspot_visit_history', JSON.stringify([{ facilityId: 'old', visitedAt: 1 }, { facilityId: 'seen', visitedAt: Date.now() }])],
   ]);
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
