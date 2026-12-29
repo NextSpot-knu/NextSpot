@@ -185,6 +185,7 @@ export function useCongestionAlerts(packOverride?: RegionPack): UseCongestionAle
             maxLng: internalBounds.maxLng,
           })).items
         : await apiClient.get('/api/v1/infrastructures', {
+        timeoutMs: 20000, // 목록 전체의 본문을 받는 시간까지 잰다
         params: {
           minLat: String(REGION.bounds.minLat),
           maxLat: String(REGION.bounds.maxLat),

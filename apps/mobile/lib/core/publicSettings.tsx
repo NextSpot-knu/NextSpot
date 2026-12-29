@@ -8,7 +8,7 @@
 //   · 점검 화면·공지 배너는 최소 자리 컴포넌트다. 문구는 props(labels)로 받는다 — 앱 i18n 이 붙으면 AppProviders 가
 //     t('systemNotice.maintenanceTitle' | 'systemNotice.maintenanceBody' | 'systemNotice.dismiss') 를 넘긴다.
 //     기본값은 웹 ko.json 의 같은 키 문구다. 디자인은 화면 담당이 renderMaintenance·renderNotice 로 바꿔 끼운다.
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -17,7 +17,7 @@ import {
   type PublicSettings,
 } from '@/lib/publicSettings';
 
-import { appStateEnv, startVisibilityPoller } from '../platform/appState';
+import { appStateEnv, startVisibilityPoller, usePolling } from '../platform/appState';
 import { apiClient } from './apiClient';
 import { readDismissedNotice, shouldShowNotice, writeDismissedNotice } from './noticeDismissal';
 
@@ -65,32 +65,30 @@ export function PublicSettingsProvider({
   // 앱에는 하이드레이션이 없어 지연 초기화로 바로 읽는다(expo-sqlite localStorage 는 동기).
   const [dismissedNotice, setDismissedNotice] = useState<string | null>(() => readDismissedNotice());
 
+  const load = useCallback(async () => {
+    try {
+      const data = await apiClient.get('/api/v1/system/public-settings', {
+        skipAuth: true,
+        timeoutMs: PUBLIC_SETTINGS_TIMEOUT_MS,
+      });
+      // 'fallback' 은 서버도 설정을 못 읽었다는 뜻 — 실패와 같이 지금 값을 둔다.
+      if (data?.source !== 'fallback') setSettings(parsePublicSettings(data));
+    } catch {
+      // 지금 값을 그대로 둔다(처음이면 평소 화면).
+    }
+  }, []);
+  // 점검 화면에는 누를 것이 없다 — 점검 중에만 1분마다 물어 끝나면 저절로 풀린다.
+  usePolling(() => (settings.maintenanceMode ? load() : undefined), PUBLIC_SETTINGS_RECHECK_MS);
+
   useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      try {
-        const data = await apiClient.get('/api/v1/system/public-settings', {
-          skipAuth: true,
-          timeoutMs: PUBLIC_SETTINGS_TIMEOUT_MS,
-        });
-        // 'fallback' 은 서버도 설정을 못 읽었다는 뜻 — 실패와 같이 지금 값을 둔다.
-        if (alive && data?.source !== 'fallback') setSettings(parsePublicSettings(data));
-      } catch {
-        // 지금 값을 그대로 둔다(처음이면 평소 화면).
-      }
-    };
     void load();
     // 틱을 뺀 폴러 — 보이는 동안 주기로 묻지 않고, 돌아왔을 때 간격이 지났으면 한 번만 묻는다.
-    const stop = startVisibilityPoller(load, PUBLIC_SETTINGS_RECHECK_MS, {}, {
+    return startVisibilityPoller(load, PUBLIC_SETTINGS_RECHECK_MS, {}, {
       ...appStateEnv(),
       setInterval: () => null,
       clearInterval: () => {},
     });
-    return () => {
-      alive = false;
-      stop();
-    };
-  }, []);
+  }, [load]);
 
   const value = useMemo(() => settings, [settings]);
   const showMaintenance = settings.maintenanceMode;

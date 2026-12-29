@@ -310,7 +310,6 @@ function CardBody(props: CardBodyProps) {
 
   // 다른 장소로 바뀌면 이전 장소의 로컬 상태를 비우고 맨 위부터(웹 title 효과).
   useEffect(() => {
-    placeGen.current += 1;
     scrollRef.current?.scrollTo({ y: 0, animated: false });
     setConfirmed(null);
     setLocalReport(null);
@@ -326,6 +325,9 @@ function CardBody(props: CardBodyProps) {
     setCooldown(false);
     timers.current.forEach(clearTimeout);
     timers.current = [];
+    return () => {
+      placeGen.current += 1; // 다른 장소로 넘어가거나 카드가 닫힐 때
+    };
   }, [id]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 

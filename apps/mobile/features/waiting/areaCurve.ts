@@ -61,7 +61,7 @@ export function curveForBase(curves: Record<string, AreaDemandCurve>, baseKey: s
 
 /**
  * 새로 받은 곡선을 기준 시각별 맵에 넣는다(웹 mergeAreaCurve). 바뀔 것이 없으면 prev 를 그대로 돌려준다.
- * 빈 재조회는 같은 기준의 좋은 곡선을 지우지 않고, 그 기준에 아직 아무것도 없으면 빈 곡선도 넣는다('알고 보니 없음').
+ * 일부만 받거나 빈 재조회는 같은 기준에서 받아 둔 시각을 지우지 않고, 그 기준에 아직 아무것도 없으면 빈 곡선도 넣는다('알고 보니 없음').
  */
 export function mergeAreaCurve(
   prev: Record<string, AreaDemandCurve>,
@@ -70,7 +70,7 @@ export function mergeAreaCurve(
 ): Record<string, AreaDemandCurve> {
   const known = Object.prototype.hasOwnProperty.call(prev, baseKey);
   if (Object.keys(curve).length === 0 && known) return prev;
-  return { ...prev, [baseKey]: curve };
+  return { ...prev, [baseKey]: known ? { ...prev[baseKey], ...curve } : curve };
 }
 
 /** 곡선이 비었으면 null — 호출부는 내장 시간대 곡선으로 계속 동작한다. */

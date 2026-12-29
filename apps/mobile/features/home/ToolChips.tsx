@@ -54,15 +54,18 @@ function weatherIcon(now: WeatherNow): string {
 }
 
 const WEATHER_POLL_MS = 10 * 60 * 1000;
+/** 못 받는 동안 직전 값을 '지금' 으로 보여 줄 한도. */
+const WEATHER_KEEP_MS = 2 * 60 * 60 * 1000;
 
-/** 날씨 자료(보이는 동안 10분마다) — 한 번도 못 받았으면 null(칩을 그리지 않는다). 못 받은 차례는 직전 값을 둔다. */
+/** 날씨 자료(보이는 동안 10분마다) — 한 번도 못 받았으면 null(칩을 그리지 않는다). 못 받은 차례는 직전 값을 2시간까지 둔다. */
 export function useWeather(): WeatherData | null {
   const [data, setData] = useState<WeatherData | null>(null);
   const load = useCallback(async () => {
     try {
       const value: WeatherData = await apiClient.get('/api/v1/weather', { skipAuth: true });
-      if (value?.current && value.source === 'kma') setData(value);
+      if (value?.current && value.source === 'kma') return setData(value);
     } catch { /* 다음 차례에 다시 묻는다 */ }
+    setData((prev) => (prev?.current && Date.now() - Date.parse(prev.current.at) > WEATHER_KEEP_MS ? null : prev));
   }, []);
   useEffect(() => { void load(); }, [load]);
   usePolling(load, WEATHER_POLL_MS);

@@ -116,8 +116,8 @@ export function useFacilities(): FacilitiesState {
   const loadEstimates = useCallback(async () => {
     try {
       const feed = await loadSharedCongestionEstimates();
-      if (aliveRef.current) setEstimateById(estimatesFromFeed(feed));
-    } catch { /* 404(구 서버)·타임아웃 — '추정 없음'. 직전 값은 그릴 때 60분 판정에 맡긴다 */ }
+      if (aliveRef.current && feed?.available) setEstimateById(estimatesFromFeed(feed));
+    } catch { /* 404(구 서버)·타임아웃·available:false — '추정 없음'. 직전 값은 그릴 때 60분 판정에 맡긴다 */ }
   }, []);
 
   // 조용한 재시도 — 로딩·실패 표시를 건드리지 않는다.

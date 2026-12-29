@@ -217,7 +217,8 @@ export function useWaitingBoard(): WaitingBoard {
       loadingRef.current = false;
       hasResultsRef.current = true;
       renderedPresetRef.current = preset;
-      saveBoardCache(next, preset);
+      // 남긴 이전 구역이 있으면 저장하지 않는다 — 옛 구역이 새 저장 시각을 달고 24시간 한도를 넘겨 살지 않게.
+      if (!silent || results.every((r) => r.status === 'fulfilled')) saveBoardCache(next, preset);
     },
     [later, preset],
   );
@@ -284,7 +285,8 @@ export function useWaitingBoard(): WaitingBoard {
   const estimateLevels = useMemo(() => estimateLevelsOf(estimateById, new Date(nowMs)), [estimateById, nowMs]);
   const loadEstimates = async () => {
     try {
-      setEstimateById(estimatesFromFeed(await loadSharedCongestionEstimates()));
+      const feed = await loadSharedCongestionEstimates();
+      if (feed?.available) setEstimateById(estimatesFromFeed(feed));
     } catch {
       /* 추정 피드 없음 — 직전 원본은 60분 판정에 맡긴다 */
     }

@@ -233,11 +233,11 @@ export function createRequester(deps: RequesterDeps): Requester {
           ...fetchOptions
         } = options;
         response = await Promise.race([
-          deps.fetch(url, { ...fetchOptions, headers, body, signal: controller.signal }),
           aborted,
+          deps.fetch(url, { ...fetchOptions, headers, body, signal: controller.signal }),
         ]);
         // 본문을 다 읽을 때까지 제한 시간·취소를 풀지 않는다.
-        data = await Promise.race([response.json(), aborted]).catch((err) => {
+        data = await Promise.race([aborted, response.json()]).catch((err) => {
           // 못 읽은 오류 본문은 상태 코드만으로 알린다(호출자 취소는 그대로).
           if (response?.ok || externalSignal?.aborted) throw err;
           return {};

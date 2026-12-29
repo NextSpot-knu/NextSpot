@@ -97,7 +97,7 @@ export function useCoursePlan(coords: CourseCoords, enabled: boolean, locationRe
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
   const fetchGenRef = useRef(0);
-  // 새 요청이 이전 요청을 끊는다 — 버린 계획을 서버가 끝까지 계산하지 않게(60초짜리).
+  // 새 요청이 이전 요청을 끊는다 — 버린 계획의 응답(60초짜리)을 끝까지 받지 않게.
   const abortRef = useRef<AbortController | null>(null);
   const dispatchedRef = useRef(false);
   const prevPlanRef = useRef<{ planId: string; ids: string[] } | null>(null);

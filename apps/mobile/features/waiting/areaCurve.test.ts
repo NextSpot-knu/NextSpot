@@ -62,7 +62,8 @@ assert.equal(curveForBase({}, 'now'), null);
   const prev = { now: { 13: 0.3 } };
   assert.equal(mergeAreaCurve(prev, 'now', {}), prev); // 빈 재조회는 좋은 곡선을 지우지 않는다
   assert.deepEqual(mergeAreaCurve(prev, '5', {}), { now: { 13: 0.3 }, '5': {} }); // 처음부터 빈 결과는 기록
-  assert.deepEqual(mergeAreaCurve(prev, 'now', { 14: 0.5 }), { now: { 14: 0.5 } });
+  // 일부 시각만 받은 재조회는 받아 둔 다른 시각을 지우지 않는다
+  assert.deepEqual(mergeAreaCurve(prev, 'now', { 14: 0.5 }), { now: { 13: 0.3, 14: 0.5 } });
 }
 assert.equal(parseBoardCache(null, now), null);
 

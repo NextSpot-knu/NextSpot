@@ -89,8 +89,8 @@ export function createUsageRecorder(deps: UsageRecorderDeps) {
     if (rows.length === 0 || !sender) return;
     try {
       const { error, status } = await sender(rows);
-      // 끊김(0)·서버 장애(5xx)는 이 묶음만 버린다 — 시각을 서버가 찍고 중복을 못 거르므로 나중에 다시 보내지 않는다.
-      const transient = status === 0 || (status !== undefined && status >= 500);
+      // 끊김(0)·만료 토큰(401)·시간 초과(408)·호출 제한(429)·서버 장애(5xx)는 이 묶음만 버린다 — 시각을 서버가 찍고 중복을 못 거르므로 나중에 다시 보내지 않는다.
+      const transient = status !== undefined && ([0, 401, 408, 429].includes(status) || status >= 500);
       if (error && !transient) stopped = true;
     } catch {
       stopped = true;

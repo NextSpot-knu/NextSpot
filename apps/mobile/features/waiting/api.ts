@@ -26,6 +26,7 @@ async function fetchPoint(arrival: ForecastArrival, signal?: AbortSignal): Promi
 /**
  * 지금부터 앞으로 6시간의 정시 권역 수요. 첫 정시 하나를 먼저 기다려(서버 캐시를 데운다) 전망이 오면 나머지를 최대 3개
  * 동시로, 아니면 하나씩 묻는다(웹과 같은 호출 순서). 실패한 시각은 비워 둔다.
+ * 받은 것 없이 전송이 실패했으면 던진다 — '전망 없음'(빈 곡선)과 다르다.
  */
 export async function fetchAreaDemandCurve(
   signal?: AbortSignal,
@@ -36,12 +37,14 @@ export async function fetchAreaDemandCurve(
   const curve: AreaDemandCurve = {};
   const points = forecastArrivalTimes(baseAt, nowMs);
   if (points.length === 0 || signal?.aborted) return curve;
+  let failure: unknown = null;
   const one = async (p: ForecastArrival): Promise<boolean> => {
     try {
       const level = await fetchPoint(p, signal);
       if (level !== null) curve[p.hourKst] = level;
       return level !== null;
-    } catch {
+    } catch (err) {
+      failure = err;
       return false;
     }
   };
@@ -55,17 +58,23 @@ export async function fetchAreaDemandCurve(
     }
   };
   await Promise.all(Array.from({ length: warm ? Math.min(FAN_OUT, rest.length) : Math.min(1, rest.length) }, worker));
+  if (failure && Object.keys(curve).length === 0) throw failure;
   return curve;
 }
 
-// '지금' 곡선은 10분에 한 번만 묻는다(원본 수집이 10분 박자다). 빈 곡선도 담아 둔다 — 전망이 없는 밤에 탭을 오갈 때마다 다시 묻지 않게.
+// '지금' 곡선은 10분에 한 번만 묻는다(원본 수집이 10분 박자다). 빈 곡선도 담아 둔다 — 전망이 없는 밤에 탭을 오갈 때마다 다시 묻지 않게. 전송 실패는 담지 않는다.
 const NOW_CURVE_MS = 10 * 60 * 1000;
 let nowCurve: { slot: number; curve: Promise<AreaDemandCurve> } | null = null;
 
 export function sessionAreaDemandCurve(nowMs: number = Date.now()): Promise<AreaDemandCurve> {
   const slot = Math.floor(nowMs / NOW_CURVE_MS);
-  if (nowCurve?.slot !== slot) nowCurve = { slot, curve: fetchAreaDemandCurve(undefined, nowMs) };
-  return nowCurve.curve;
+  if (nowCurve?.slot === slot) return nowCurve.curve;
+  const entry = { slot, curve: fetchAreaDemandCurve(undefined, nowMs) };
+  nowCurve = entry;
+  entry.curve.catch(() => {
+    if (nowCurve === entry) nowCurve = null;
+  });
+  return entry.curve;
 }
 
 /** 골든타임 — GET /predict/golden-hour. 오늘 남은 시간 중 가장 한산한 60분 창. 알림 예약은 앱 v1 에 없다(계획 §3.1). */

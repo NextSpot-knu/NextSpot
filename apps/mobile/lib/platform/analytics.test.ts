@@ -127,7 +127,7 @@ async function main() {
     assert.equal(h.recorder.pending, 0);
   }
   // 끊김·서버 장애는 그 묶음만 버리고 계속 기록한다
-  for (const status of [0, 503]) {
+  for (const status of [0, 401, 429, 503]) {
     const h = recorderHarness();
     h.fail({ message: 'TypeError: Network request failed', code: '' }, status);
     h.recorder.trackEvent('page_view');

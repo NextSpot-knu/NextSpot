@@ -1021,6 +1021,8 @@ export default function WaitingBoardPage() {
     hasRenderedResultsRef.current = true;
     renderedPresetRef.current = assumedPreset;
     // 성공 결과를 캐시에 남긴다 — 다음 방문은 즉시 그리고 백그라운드 갱신(스테일-우선).
+    // 남긴 이전 섹터가 있으면 저장하지 않는다 — 옛 섹터가 새 저장 시각을 달고 24시간 한도를 넘겨 살지 않게.
+    if (silentRefresh && results.some((r) => r.status !== "fulfilled")) return;
     try {
       window.localStorage.setItem(
         BOARD_CACHE_KEY,

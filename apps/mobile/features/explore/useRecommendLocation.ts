@@ -42,7 +42,8 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-export function useRecommendLocation(params: Pick<RecommendParams, 'lat' | 'lng'>, t: TFunc): RecommendLocation {
+/** acceptLate: 제한 시간을 넘겨 온 위치도 반영한다 — 탭이 계속 떠 있는 코스용. 대안 화면은 보던 목록이 바뀌지 않게 버린다. */
+export function useRecommendLocation(params: Pick<RecommendParams, 'lat' | 'lng'>, t: TFunc, acceptLate = false): RecommendLocation {
   const fromParams = params.lat !== null && params.lng !== null;
   const [state, setState] = useState<RecommendLocation>(() => ({
     coords: initialCoords(params),
@@ -71,13 +72,21 @@ export function useRecommendLocation(params: Pick<RecommendParams, 'lat' | 'lng'
         if (!consent) return fallback(true);
         const perm = await Location.getForegroundPermissionsAsync();
         if (!mayReadPosition(decideLocationAccess(consent, perm))) return fallback(true);
-        const pos = await withTimeout(
-          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-          FIX_TIMEOUT_MS,
-        );
-        if (!alive) return;
-        const clamped = clampToRegion(pos.coords.latitude, pos.coords.longitude);
-        setState({ coords: { lat: clamped.lat, lng: clamped.lng }, ready: true, isUserLocation: !clamped.moved });
+        const reading = Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const apply = (pos: Location.LocationObject) => {
+          if (!alive) return;
+          const clamped = clampToRegion(pos.coords.latitude, pos.coords.longitude);
+          setState({ coords: { lat: clamped.lat, lng: clamped.lng }, ready: true, isUserLocation: !clamped.moved });
+        };
+        // 제한 시간 안에 오면 한 번만 반영한다(아래 await) — 늦게 온 것만 여기서 받는다.
+        let late = false;
+        if (acceptLate) reading.then((pos) => { if (late) apply(pos); }, () => {});
+        try {
+          apply(await withTimeout(reading, FIX_TIMEOUT_MS));
+        } catch (err) {
+          late = true;
+          throw err;
+        }
       } catch {
         fallback(true);
       }
@@ -85,7 +94,7 @@ export function useRecommendLocation(params: Pick<RecommendParams, 'lat' | 'lng'
     return () => {
       alive = false;
     };
-  }, [params.lat, params.lng, consent]);
+  }, [params.lat, params.lng, consent, acceptLate]);
 
   return state;
 }
