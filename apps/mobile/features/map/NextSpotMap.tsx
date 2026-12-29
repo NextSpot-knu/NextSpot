@@ -344,12 +344,13 @@ export const NextSpotMap = memo(function NextSpotMap({
   // 그 가운데는 패딩 안쪽 사각형의 가운데라, 상자 전체로 보면 지도가 패딩 변화의 절반만큼 밀린다. 그래서 상자 전체에서 보던 영역으로
   // 즉시(0ms) 한 번 더 맞춘다 — 카메라 이동이 두 번(둘 다 애니메이션 없음)이지만 앞의 것을 막을 방법이 없고, 빼면 지도가 밀린다.
   // 카드 높이처럼 자주 바뀌는 값을 넘길 때는 호출부가 값을 안정시켜(예: 접힘·펼침 두 값) 넘긴다.
-  const appliedPaddingKeyRef = useRef(paddingKey);
+  // 지도가 준비된 순간 처음 걸리는 패딩도 같은 길로 맞춘다.
+  const appliedPaddingKeyRef = useRef('');
   useEffect(() => {
-    if (appliedPaddingKeyRef.current === paddingKey) return;
+    if (!mapReady || appliedPaddingKeyRef.current === paddingKey) return;
     appliedPaddingKeyRef.current = paddingKey;
-    if (readyRef.current) moveTo(regionRef.current, 0);
-  }, [paddingKey, moveTo]);
+    moveTo(regionRef.current, 0);
+  }, [mapReady, paddingKey, moveTo]);
 
   // ── 내 위치 번짐 축척 ──
   // 번짐은 누를 수 없는 지도 원(미터)으로 그리므로, 웹의 100px 를 지금 축척(m/dp)으로 바꿔 둔다. 지도가 멈출 때마다 갱신한다
@@ -385,11 +386,8 @@ export const NextSpotMap = memo(function NextSpotMap({
     onMapReady?.();
     const map = mapRef.current;
     if (!map) return;
-    if (activePadding()) {
-      // 첫 영역은 패딩이 걸리기 전에 놓였을 수 있다 — 상자 전체 기준 첫 영역으로 다시 맞춘다(뒤따르는 'idle' 이 영역을 알린다).
-      moveTo(regionRef.current, 0);
-      return;
-    }
+    // 패딩은 지금부터 걸린다 — 위 패딩 효과가 상자 전체 기준 첫 영역으로 맞추고, 뒤따르는 'idle' 이 영역을 알린다.
+    if (activePadding()) return;
     // 첫 'idle' — 실제로 보이는 영역을 읽어 알린다(애플 지도는 첫 onRegionChangeComplete 를 안 줄 수 있다).
     map.getMapBoundaries()
       .then(({ northEast, southWest }) => {
@@ -398,7 +396,7 @@ export const NextSpotMap = memo(function NextSpotMap({
         emitViewport(false);
       })
       .catch(() => emitViewport(false));
-  }, [activePadding, emitViewport, moveTo, onMapReady, syncHaloScale]);
+  }, [activePadding, emitViewport, onMapReady, syncHaloScale]);
 
   const handleRegionComplete = useCallback((region: RNRegion, details?: { isGesture?: boolean }) => {
     rawRegionRef.current = region;
@@ -457,7 +455,8 @@ export const NextSpotMap = memo(function NextSpotMap({
         mapType={muted && isIOS ? 'mutedStandard' : 'standard'}
         // 구글은 로고·저작권을 패딩 안쪽으로 올린다(카메라도 안쪽 기준 — toProvider·fromProvider 가 맞춘다).
         // 애플은 카메라를 건드리지 않게 법적 표시만 옮긴다.
-        mapPadding={isAndroid && padding ? padding : undefined}
+        // 준비 전에 넘기면 react-native-maps 가 아직 없는 구글 지도에 걸다가 앱이 죽는다(applyBaseMapPadding).
+        mapPadding={isAndroid && mapReady && padding ? padding : undefined}
         legalLabelInsets={isIOS && padding ? padding : undefined}
         scrollEnabled={interactive}
         zoomEnabled={interactive}
