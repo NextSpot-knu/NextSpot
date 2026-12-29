@@ -732,7 +732,7 @@ async def get_recommendations(
     request_radius = max_walk_minutes * 100.0
     all_infra_task = fetch_all_facilities(
         center_lat=req.user_lat, center_lng=req.user_lng, radius_m=request_radius,
-        region=region,
+        region=region, copy_rows=False,  # 아래는 행의 첫 단계만 새 dict 로 만들어 쓰고 안쪽 값은 읽기만 한다
     )
     
     user_info, original_infra, all_facilities = await asyncio.gather(
@@ -797,16 +797,17 @@ async def get_recommendations(
         eligibility_tiers=_eligibility_tier_counts(candidates),
     )
 
-    # 사용자 선호 벡터는 요청당 1개뿐이므로 여기서 1회만 조회한다. (없으면 Cold Start 벡터 생성 후 1회 업서트)
-    user_vector = await _resolve_user_vector(req.user_id, user_info.get("preferred_categories", []))
-
     # 3. 각 후보군에 대해 SPOT 스코어를 병렬 연산
     #    후보별 최신 혼잡도는 일괄 조회(fetch_congestion_map) 후 맵 참조 — 후보 수만큼의
     #    개별 쿼리 팬아웃(N+1, 스레드풀 고갈 위험)을 제거한다.
-    # 추정 묶음(5분 캐시)은 혼잡 로그 조회와 겹쳐 받는다 — 추천 지연을 더하지 않는다.
+    # 추정 묶음(캐시)은 혼잡 로그 조회와 겹쳐 받는다 — 추천 지연을 더하지 않는다.
     # 다른 지역은 공개 혼잡 로그·추정 대신 구역 관측만 읽는다(_region_congestion_inputs). now 가 곧 벽시계다.
-    congestion_by_id, estimates, zone_readings = await _region_congestion_inputs(
-        region, [req.original_facility_id, *[f["id"] for f, _, _ in candidates]], wall_now=now
+    # 사용자 선호 벡터(요청당 1회, 없으면 Cold Start 생성 후 1회 업서트)는 서로 기댈 것이 없어 함께 받는다.
+    (congestion_by_id, estimates, zone_readings), user_vector = await asyncio.gather(
+        _region_congestion_inputs(
+            region, [req.original_facility_id, *[f["id"] for f, _, _ in candidates]], wall_now=now
+        ),
+        _resolve_user_vector(req.user_id, user_info.get("preferred_categories", [])),
     )
     model_ready = get_model_info()["trained"]
     origin_zone_evidence = None
@@ -1283,7 +1284,7 @@ async def _recommend_by_type(req: "RecommendByTypeRequest", region: str = PUBLIC
         fetch_user(req.user_id),
         fetch_all_facilities(
             center_lat=req.user_lat, center_lng=req.user_lng, radius_m=max_walk_minutes * 100.0,
-            region=region, facility_type=req.facility_type,
+            region=region, facility_type=req.facility_type, copy_rows=False,
         ),
     )
 
@@ -1334,14 +1335,12 @@ async def _recommend_by_type(req: "RecommendByTypeRequest", region: str = PUBLIC
     if not candidates:
         return []
 
-    # 선호 벡터 1회 조회(없으면 Cold Start 생성 후 업서트) — get_recommendations 와 동일 패턴
-    user_vector = await _resolve_user_vector(req.user_id, user_info.get("preferred_categories", []))
-
-    # 후보별 최신 혼잡도 일괄 조회(N+1 제거) — get_recommendations 와 동일 패턴.
+    # 후보별 최신 혼잡도 일괄 조회(N+1 제거)와 선호 벡터 1회 조회 — get_recommendations 와 동일 패턴.
     # 구역 관측의 신선도는 **실제 벽시계**로 잰다(now 는 가정 시각일 수 있다 — 채점의 기준 시각과 분리).
     wall_now = datetime.now(timezone.utc)
-    congestion_by_id, estimates, zone_readings = await _region_congestion_inputs(
-        region, [f["id"] for f in candidates], wall_now=wall_now
+    (congestion_by_id, estimates, zone_readings), user_vector = await asyncio.gather(
+        _region_congestion_inputs(region, [f["id"] for f in candidates], wall_now=wall_now),
+        _resolve_user_vector(req.user_id, user_info.get("preferred_categories", [])),
     )
 
     async def _score(f: dict) -> dict:

@@ -1498,3 +1498,41 @@ async def test_calls_queued_on_a_lane_use_the_generation_that_arrived_meanwhile(
     # 옛 세대 계산(차선을 먼저 잡은 것들 — single-flight 가 끊겨 많아야 2) + 새 세대 1. 고치기 전에는 기다린 호출마다 1.
     assert len(builds) <= 3, f"조합을 {len(builds)}번 지었다"
     assert forecast_svc._fallback_served == 0
+
+
+# ── 수집 뒤 예열 — 주차장이 한 곳이면 백테스트 하나를 미리 계산한다 ─────────────────
+
+
+def _patterned_lots(count: int):
+    rows = [
+        {**row, "area_demand_snapshot_lots": [
+            lot for lot in row["area_demand_snapshot_lots"] if lot["source_lot_id"] in {str(k[0]) for k in LOTS[:count]}
+        ]}
+        for row in patterned_fixture().rows
+    ]
+    return ph.merge(None, ph.parse_page(rows, aware=forecast_svc._aware), now=_P2_NOW)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lots,servable,prewarmed", [(1, True, True), (2, True, False), (1, False, False)])
+async def test_prewarm_fills_the_backtest_every_facility_shares(monkeypatch, source_env, lots, servable, prewarmed):
+    monkeypatch.setattr(forecast_svc, "supabase_admin", _NoIO())
+    snapshot = _patterned_lots(lots)
+    assert len(snapshot.columns) == lots
+    _use_source(monkeypatch, "matrix")
+    if servable:
+        _serve_from(snapshot)
+    computed: list[int] = []
+    real = forecast_svc._matrix_quality_compute
+    monkeypatch.setattr(
+        forecast_svc, "_matrix_quality_compute", lambda *args: (computed.append(1), real(*args))[1]
+    )
+
+    await forecast_svc.prewarm_single_lot_forecast(now=_P2_NOW)
+    assert len(computed) == int(prewarmed)
+
+    if servable:  # 1분 뒤 온 손님: 데워 뒀으면 다시 계산하지 않는다
+        later = _P2_NOW + timedelta(minutes=2)
+        near = (LOTS[0][1] + 0.002, LOTS[0][2])
+        await forecast_svc.get_historical_area_demand_forecast(*near, later + timedelta(hours=1), now=later)
+        assert len(computed) == 1

@@ -47,6 +47,10 @@ _WARMUP_BUDGET_SECONDS = 45.0
 # 10~20격자로 준다).
 _AREA_DEMAND_PREFETCH_LIMIT = 24
 
+# 수집 뒤 예열이 단계 사이에 쉬는 시간. 0.1 CPU 를 이어서 붙들지 않고 그 틈에 사용자 요청이 돌게 한다. 그동안 주차 이력의
+# 꼬리 동기화(수집이 깨운다)도 끝난다 — 전망은 새 이력으로 계산해야 다음 손님이 쓴다.
+_COLLECTION_STEP_GAP_SECONDS = 2.0
+
 _state_lock = threading.Lock()
 _running = False
 _last_finished_at: float | None = None
@@ -54,13 +58,13 @@ _last_finished_at: float | None = None
 _tasks: set[asyncio.Task] = set()
 
 
-def _claim_warmup() -> bool:
+def _claim_warmup(*, cooldown: bool = True) -> bool:
     """이번 호출이 실제로 예열을 돌려야 하면 True. 진행 중·최근 완료면 False."""
     global _running
     with _state_lock:
         if _running:
             return False
-        if _last_finished_at is not None and time.monotonic() - _last_finished_at < _RECENTLY_WARMED_SECONDS:
+        if cooldown and _last_finished_at is not None and time.monotonic() - _last_finished_at < _RECENTLY_WARMED_SECONDS:
             return False
         _running = True
         return True
@@ -75,7 +79,7 @@ def _release_warmup() -> None:
 
 
 def _abort_warmup() -> None:
-    """예열을 시작조차 못 했다 — 쿨다운을 걸지 않고 플래그만 푼다(다음 호출이 재시도)."""
+    """쿨다운을 걸지 않고 플래그만 푼다 — 예열을 시작조차 못 했거나(다음 호출이 재시도) 수집 뒤 예열이 끝났을 때."""
     global _running
     with _state_lock:
         _running = False
@@ -173,7 +177,7 @@ async def _warm_all() -> None:
     async def _load_facilities() -> None:
         nonlocal facilities
         # 예열은 공개 지역(경주) 풀 — 캐시 키 ('all',) 를 채운다. 서울 풀(개발자 전용)은 데우지 않는다(S3).
-        facilities = await fetch_all_facilities(with_availability=False, region=PUBLIC_REGION)
+        facilities = await fetch_all_facilities(with_availability=False, copy_rows=False, region=PUBLIC_REGION)
 
     await _step("facilities", _load_facilities())
 
@@ -209,6 +213,32 @@ async def _run_warmup() -> None:
     # 예열이 끝날 때마다 RSS 가 계단식으로 쌓이던 것(2026-09-25 실측 270→335MB, 타임아웃 뒤 +55MB)을
     # 끊는다 — 캐시에 남길 것만 남기고 계산 중 쓴 빈 힙은 OS 에 돌려준다(app.core.memory_guard).
     await asyncio.to_thread(release_memory, "warmup")
+
+
+async def warm_after_collection() -> None:
+    """10분 수집이 새 주차 값을 저장하면 **응답을 보낸 뒤** 한 번 돈다(area_demand.collect_snapshot). 던지지 않는다.
+
+    그 저장으로 낡아진 둘(추정 · 전망 백테스트)만 차례로 채운다. DB 는 읽기만 하고, 하루 144번 도는 일이라 한도가 있는
+    것은 넣지 않는다 — 날씨·축제는 기상청·TourAPI 호출을 하루 수십~백여 번으로 늘리고, 시설 목록은 한 번에 1.6MB 를
+    DB 에서 받는데 3분만 신선하다. 주차는 수집이 방금 채웠다.
+    """
+    if not _claim_warmup(cooldown=False):
+        return
+    started = time.perf_counter()
+    try:
+        from app.services.area_demand_forecast_service import prewarm_single_lot_forecast
+        from app.services.congestion_estimator_service import refresh_current_estimates
+
+        async with asyncio.timeout(_WARMUP_BUDGET_SECONDS):
+            await _step("estimates", refresh_current_estimates())
+            await asyncio.sleep(_COLLECTION_STEP_GAP_SECONDS)
+            await _step("forecast", prewarm_single_lot_forecast())
+    except Exception as exc:  # noqa: BLE001 — 응답은 이미 나갔다. 예열 실패는 로그 한 줄이면 된다.
+        logger.warning("warmup_run_failed", error_type=type(exc).__name__, error=str(exc))
+    finally:
+        # 쿨다운은 걸지 않는다 — 발표 직전의 /warmup(날씨·축제 포함)이 10분 중 5분을 헛돌지 않게.
+        _abort_warmup()
+    logger.info("warmup_after_collection_done", total_ms=round((time.perf_counter() - started) * 1000))
 
 
 @router.get("/warmup")

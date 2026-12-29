@@ -1,3 +1,6 @@
+import asyncio
+
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -8,6 +11,18 @@ from app.core.config import settings
 from app.routers import area_demand
 from app.services.area_demand_snapshot_service import SnapshotPersistenceError
 from app.services.parking_demand_service import ParkingUpstreamError
+
+
+@pytest.fixture(autouse=True)
+def warmups(monkeypatch):
+    """수집 뒤 예열은 기록만 한다(실제로는 시설·추정을 다시 읽는다). 본체는 test_warmup_prefetch.py 가 시험한다."""
+    started: list[str] = []
+
+    async def _record():
+        started.append("warmup")
+
+    monkeypatch.setattr(area_demand, "warm_after_collection", _record)
+    return started
 
 
 def _client():
@@ -216,3 +231,61 @@ def test_public_forecast_uses_the_interactive_lane(monkeypatch):
     assert response.json()["available"] is False and response.json()["forecast"] is None
     assert len(seen) == 1 and seen[0]["interactive"] is True
     assert (seen[0]["lat"], seen[0]["lng"]) == (35.8361, 129.2105) and "now" in seen[0]
+
+
+# ── 수집 뒤 예열 ─────────────────────────────────────────────────────────────
+
+_SNAPSHOT = {
+    "snapshot_id": "snapshot-1", "source": "gyeongju_its",
+    "observed_at": "2026-12-29T12:03:04+00:00", "bucket_at": "2026-12-29T12:00:00+00:00",
+    "total_spaces": 95, "available_spaces": 50, "live_lot_count": 1, "stored": True,
+}
+
+
+def _collect_with(monkeypatch, outcome):
+    async def collect():
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(area_demand, "collect_area_demand_snapshot", collect)
+    return _client().post(
+        "/api/v1/area-demand/snapshots/collect", headers={"X-Service-Token": settings.MACHINE_API_TOKEN},
+    )
+
+
+@pytest.mark.parametrize("outcome,status,expected", [
+    (_SNAPSHOT, 200, ["warmup"]),
+    ({**_SNAPSHOT, "stored": False}, 200, []),  # 더 새 행이 이미 있다 — 바뀐 것이 없다
+    (ParkingUpstreamError("city_its_unavailable"), 503, []),
+    (SnapshotPersistenceError("snapshot_persistence_failed"), 503, []),
+])
+def test_only_a_stored_collection_starts_the_warmup(monkeypatch, warmups, outcome, status, expected):
+    assert _collect_with(monkeypatch, outcome).status_code == status
+    assert warmups == expected
+
+
+def test_the_warmup_starts_after_the_response_has_been_sent(monkeypatch):
+    async def collect():
+        return _SNAPSHOT
+
+    events: list[str] = []
+
+    async def _warm():
+        events.append("warmup")
+
+    monkeypatch.setattr(area_demand, "collect_area_demand_snapshot", collect)
+    monkeypatch.setattr(area_demand, "warm_after_collection", _warm)
+
+    async def _receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def _send(message):
+        events.append(message["type"])
+
+    scope = {
+        "type": "http", "method": "POST", "path": "/api/v1/area-demand/snapshots/collect", "query_string": b"",
+        "headers": [(b"x-service-token", settings.MACHINE_API_TOKEN.encode())],
+    }
+    asyncio.run(_client().app(scope, _receive, _send))
+    assert events == ["http.response.start", "http.response.body", "warmup"]

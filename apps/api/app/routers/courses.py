@@ -754,9 +754,6 @@ async def _build_course(req: CourseRequest, region: str = PUBLIC_REGION) -> Cour
     # 스코어링 전에 오버레이한다(score.py 는 무변경 — calculate_spot_score 입력값만 바꿔친다).
     pool = await apply_merchant_boosts(supabase_admin, pool)
 
-    # 선호 벡터 1회 조회(없으면 Cold Start 생성 후 업서트) — recommendations 라우터와 같은 함수.
-    user_vector = await _resolve_user_vector(req.user_id, user_info.get("preferred_categories", []))
-
     # 영업 근거(availability)는 **여기서** 후보 풀에만 붙인다.
     #
     # 예전에는 fetch_all_facilities() 가 시설 전체분을 통째로 받아 왔다. 시설이 85곳이던
@@ -788,24 +785,27 @@ async def _build_course(req: CourseRequest, region: str = PUBLIC_REGION) -> Cour
     # 구역 관측의 신선도는 실제 벽시계로 잰다(아래 now 는 가정 시각일 수 있다).
     wall_now = datetime.now(timezone.utc)
     zone_readings: dict = {}
+    # 선호 벡터도 함께 받는다 — 1회 조회(없으면 Cold Start 생성 후 업서트), recommendations 라우터와 같은 함수.
     if region == PUBLIC_REGION:
-        congestion_now, availability_by_id, _warmed_grids, estimates = await asyncio.gather(
+        congestion_now, availability_by_id, _warmed_grids, estimates, user_vector = await asyncio.gather(
             fetch_congestion_map(pool_ids),
             fetch_effective_availability_map(pool_ids),
             prefetch_area_demand_points(
                 [(float(f["latitude"]), float(f["longitude"])) for f in pool
                  if f.get("latitude") is not None and f.get("longitude") is not None]
             ),
-            # 추정 묶음(5분 캐시). 실패·지연은 None 으로 삼켜진다 — 코스는 추정 없이도 그대로 짜인다.
+            # 추정 묶음(캐시). 실패·지연은 None 으로 삼켜진다 — 코스는 추정 없이도 그대로 짜인다.
             load_current_estimates(),
+            _resolve_user_vector(req.user_id, user_info.get("preferred_categories", [])),
         )
     else:
         # 다른 지역 — 공개 혼잡 로그(경주 전용)·주변 수요 예열·추정(경주 주차·관광 통계)을 읽지 않는다.
         # 구역 관측은 풀 전체에 대해 **한 번** 받는다(자리마다 다시 읽지 않는다).
         congestion_now, estimates = {}, None
-        availability_by_id, zone_readings = await asyncio.gather(
+        availability_by_id, zone_readings, user_vector = await asyncio.gather(
             fetch_effective_availability_map(pool_ids),
             load_zone_readings(pool_ids, region=region, wall_now=wall_now),
+            _resolve_user_vector(req.user_id, user_info.get("preferred_categories", [])),
         )
     pool = attach_availability_evidence(pool, availability_by_id)
     preferred_categories = user_info.get("preferred_categories", [])

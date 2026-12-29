@@ -1784,6 +1784,20 @@ async def prefetch_area_demand_points(
     )
 
 
+async def prewarm_single_lot_forecast(*, now: datetime | None = None) -> None:
+    """수집이 이력에 한 줄을 더하면 전망 메모가 모두 빈다. 주차장이 한 곳이면 시설 전체가 56일 백테스트 하나를 나눠 쓰므로
+    (_quality_key) 그것만 미리 계산한다. 행렬이 답할 수 없으면 아무것도 하지 않는다 — 예열이 RPC 로 DB 를 읽지 않게."""
+    if parking_history.mode() != "matrix":
+        return
+    # 56일 창의 맨 앞 행도 10분마다 이 무렵 빠진다. 지금 시각의 창으로 채우면 곧 어긋날 수 있어 1분 뒤의 창으로 채운다.
+    now = (now or datetime.now(timezone.utc)) + timedelta(minutes=1)
+    snapshot, _reason = _matrix_servable(now)
+    if snapshot is None or len(snapshot.columns) != 1:
+        return
+    lot = snapshot.columns[0]
+    await get_historical_area_demand_forecast(lot.latitude, lot.longitude, now + timedelta(minutes=30), now=now)
+
+
 # ── shadow(AREA_DEMAND_SOURCE=shadow) — 답은 RPC 경로 그대로, 행렬로도 계산해 차이만 센다 ──────────────────────────────
 # 손님에게 나가는 값은 한 글자도 바뀌지 않는다: 요청 경로는 RPC 경로의 답을 그대로 돌려주고, 비교는 그 뒤에 스레드에서 돈다(응답은
 # 비교를 기다리지 않는다). 비교 쪽의 어떤 예외도 세고 기록할 뿐이다. 승격(shadow → matrix) 판단 기준은 스펙 §5.3.

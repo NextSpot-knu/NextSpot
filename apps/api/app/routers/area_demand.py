@@ -7,10 +7,11 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from app.core.authz import ROLE_ADMIN, require_machine_or_role
+from app.routers.warmup import warm_after_collection
 from app.services.area_demand_snapshot_service import (
     SnapshotPersistenceError,
     collect_area_demand_snapshot,
@@ -150,7 +151,7 @@ async def area_demand_forecast(
     # (RBAC 전환 때 require_role 만 남겨 수집이 401 로 조용히 죽었던 자리다.)
     dependencies=[Depends(require_machine_or_role(ROLE_ADMIN))],
 )
-async def collect_snapshot() -> SnapshotCollectionResponse:
+async def collect_snapshot(background: BackgroundTasks) -> SnapshotCollectionResponse:
     """경주시 ITS 현재값을 조회해 10분 시계열로 한 번 저장한다."""
     try:
         snapshot = await collect_area_demand_snapshot()
@@ -158,4 +159,6 @@ async def collect_snapshot() -> SnapshotCollectionResponse:
         raise HTTPException(status_code=503, detail=exc.code) from exc
     except SnapshotPersistenceError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if snapshot["stored"]:
+        background.add_task(warm_after_collection)  # 응답을 보낸 뒤에 돈다 — pg_cron 은 예열을 기다리지 않는다
     return SnapshotCollectionResponse(**snapshot)

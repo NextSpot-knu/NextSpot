@@ -29,8 +29,7 @@ async def _reload(
     load_generation: int,
 ) -> list[dict]:
     try:
-        rows = await loader()
-        stored = copy.deepcopy(rows)
+        stored = await loader()  # 로더가 방금 만든 행이라 다른 주인이 없다 — 복사하지 않고 그대로 캐시한다
         loaded_at = time.monotonic()
         with _lock:
             if load_generation == _generation:

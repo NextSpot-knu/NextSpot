@@ -87,6 +87,7 @@ HEATMAP_PLACE_CAP = 12
 
 _KST = timezone(timedelta(hours=9))
 _CURRENT_TTL_SECONDS = 300.0
+_SNAPSHOT_BUCKET = timedelta(minutes=10)
 # 추정을 못 만든 결과는 짧게만 캐시한다. 5분을 들고 있으면 DB 순단 한 번이 지도·추천에서
 # 추정을 5분 동안 지운다. 반대로 0 이면 장애 동안 요청마다 전체 계산을 다시 두드린다.
 _CURRENT_FAILURE_TTL_SECONDS = 60.0
@@ -405,15 +406,15 @@ def _load_forecasts(date_iso: str) -> list[dict[str, Any]]:
     return response.data or []
 
 
-def _facilities_for_date(date_iso: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """그 날짜의 관광 기준선을 붙인 시설 **사본**과 그 날의 통계 행."""
+def _facilities_for_date(date_iso: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]] | None]:
+    """그 날짜의 관광 기준선을 붙인 시설 **사본**과 그 날의 통계 행(못 읽었으면 None — 통계가 없는 날의 빈 목록과 다르다)."""
     facilities = [dict(row) for row in _load_base_facilities()]
     try:
         forecasts = _load_forecasts(date_iso)
     except Exception as exc:  # noqa: BLE001 — 통계가 없으면 주차 성분만으로 간다
         logger.warning("estimator_forecasts_unavailable", error=str(exc), date=date_iso)
-        forecasts = []
-    attach_tourism_area_priors(facilities, forecasts)
+        forecasts = None
+    attach_tourism_area_priors(facilities, forecasts or [])
     return facilities, forecasts
 
 
@@ -495,7 +496,7 @@ def _load_latest_snapshot() -> Snapshot | None:
 
 # ── 공개 API ─────────────────────────────────────────────────────────────────
 
-_current_cache: tuple[float, dict[str, Any]] | None = None
+_current_cache: tuple[float, dict[str, Any]] | None = None  # (만료 시각 monotonic, 결과)
 _current_lock = asyncio.Lock()
 
 
@@ -522,33 +523,57 @@ def _empty_current(reason: str, observed_at: datetime | None = None) -> dict[str
 
 
 async def current_estimates(*, now: datetime | None = None) -> dict[str, Any]:
-    """지금 시점의 시설별 추정. 5분 캐시(원본이 10분 버킷이라 더 자주 계산할 이유가 없다).
+    """지금 시점의 시설별 추정. 캐시 수명은 _lifetime_seconds(수집이 새 값을 저장하면 refresh 가 바로 바꾼다).
 
     반환: {available, reason, observed_at, bucket_at, lot_count, estimates: {facility_id: {...}}}
     원본이 60분보다 낡았으면 ``available=False`` — 한 시간 전 주차를 '지금' 으로 팔지 않는다.
     실패해도 예외를 올리지 않는다(추정은 부가 정보다 — 추천·지도를 죽이지 않는다).
     """
-    global _current_cache
-    if _current_fresh(time.monotonic()):
+    if _current_fresh():
         return _current_cache[1]
     async with _current_lock:
-        monotonic_now = time.monotonic()
-        if _current_fresh(monotonic_now):
+        if _current_fresh():
             return _current_cache[1]
-        try:
-            result = await _compute_current(now or datetime.now(timezone.utc))
-        except Exception as exc:  # noqa: BLE001 — 계산 중 어디서 터져도 추천·지도를 죽이지 않는다
-            logger.warning("estimator_compute_failed", error=str(exc))
-            result = _empty_current("compute_failed")
-        _current_cache = (monotonic_now, result)
-        return result
+        return await _recompute_current(now or datetime.now(timezone.utc))
 
 
-def _current_fresh(monotonic_now: float) -> bool:
-    if not _current_cache:
-        return False
-    ttl = _CURRENT_TTL_SECONDS if _current_cache[1].get("available") else _CURRENT_FAILURE_TTL_SECONDS
-    return monotonic_now - _current_cache[0] < ttl
+async def refresh_current_estimates() -> None:
+    """남은 수명과 상관없이 다시 계산한다 — 수집이 새 주차 값을 저장한 직후 예열이 부른다.
+
+    계산하는 동안 온 요청은 아직 살아 있는 앞 값을 기다림 없이 받는다.
+    """
+    async with _current_lock:
+        await _recompute_current(datetime.now(timezone.utc))
+
+
+async def _recompute_current(now: datetime) -> dict[str, Any]:
+    """(_current_lock 을 쥔 채) 계산해 캐시에 넣는다. 실패가 아직 살아 있는 값을 밀어내지는 않는다."""
+    global _current_cache
+    started = time.monotonic()
+    try:
+        result = await _compute_current(now)
+    except Exception as exc:  # noqa: BLE001 — 계산 중 어디서 터져도 추천·지도를 죽이지 않는다
+        logger.warning("estimator_compute_failed", error=str(exc))
+        result = _empty_current("compute_failed")
+    if not result["available"] and _current_fresh():
+        return _current_cache[1]
+    _current_cache = (started + _lifetime_seconds(result, now), result)
+    return result
+
+
+def _lifetime_seconds(result: dict[str, Any], now: datetime) -> float:
+    """새 주차 값은 다음 10분 버킷이 열린 뒤에야 저장되고, 그 뒤에도 최대 5분은 앞 값을 내줘 왔다. 그래서 '버킷 끝 + 5분'
+    까지 들고 있어도 예전보다 낡은 주차 값을 보는 사람은 없다. 수집이 한 번 빠지면 그 시각부터 다시 5분마다 계산한다."""
+    if not result["available"]:
+        return _CURRENT_FAILURE_TTL_SECONDS
+    if not result.get("tourism_loaded", True):
+        return _CURRENT_TTL_SECONDS  # 관광 통계를 못 읽어 주차만으로 냈다 — 다음 수집까지 붙들지 않는다
+    bucket_left = datetime.fromisoformat(result["bucket_at"]) + _SNAPSHOT_BUCKET - now
+    return _CURRENT_TTL_SECONDS + max(0.0, bucket_left.total_seconds())
+
+
+def _current_fresh() -> bool:
+    return _current_cache is not None and time.monotonic() < _current_cache[0]
 
 
 async def _compute_current(now: datetime) -> dict[str, Any]:
@@ -564,7 +589,7 @@ async def _compute_current(now: datetime) -> dict[str, Any]:
         return _empty_current("parking_snapshot_stale", snapshot.observed_at)
     date_iso = snapshot.bucket_at.astimezone(_KST).date().isoformat()
     try:
-        facilities, _forecasts = await asyncio.to_thread(_facilities_for_date, date_iso)
+        facilities, forecasts = await asyncio.to_thread(_facilities_for_date, date_iso)
     except Exception as exc:  # noqa: BLE001
         logger.warning("estimator_facilities_unavailable", error=str(exc))
         return _empty_current("facilities_unavailable", snapshot.observed_at)
@@ -586,6 +611,7 @@ async def _compute_current(now: datetime) -> dict[str, Any]:
         "lot_count": len(snapshot.lots),
         "estimates": estimates,
         "calibration": state.to_dict(),
+        "tourism_loaded": forecasts is not None,
     }
 
 
@@ -640,7 +666,7 @@ def _estimated_day_sync(date_kst: str, *, with_prev: bool) -> dict[str, Any]:
             prev_avg = prev["avgCongestion"]["value"]
             prev_samples = prev["sampleCount"]
     result = aggregate_estimated_day(
-        snapshots, facilities, forecasts,
+        snapshots, facilities, forecasts or [],
         prev_avg=prev_avg, prev_samples=prev_samples, calibration_state=state,
     )
     return {"dateKst": date_kst, **result}

@@ -263,7 +263,8 @@ SessionBootstrap: 익명 세션 자동 발급
 | `/guide` | 서비스 소개 6개 장면·전체 기능·체험 링크 (랜딩/내비게이션 `?`에서도 대화상자로 열림) | 소개 전용 API 없음 | `components/guide/GuideContent.tsx` · `GuideProvider.tsx`, ko/en/ja/zh |
 | `/setup` | 온보딩 Cold Start (카테고리·도보시간·체류시간·음식취향) | `POST /track` (분석) + Supabase 직접 `users.preferred_categories` UPDATE (로그인 상태일 때만, 실패해도 진행) | `lib/travelContext.ts` `lib/analytics.ts` |
 | `/main` | 홈 — 혼잡 지도·날씨·축제·화장실·주차·진행중 여정 | `GET /infrastructures` `/weather` `/events` `/restrooms` `/freshness` `/area-demand/parking-lots` | `facility_cache` `weather_service` `restroom_service` `parking_demand_service` |
-| ″ | **추정 모드 피드**(실측·예측이 없는 시설의 '추정' 혼잡) | `GET /congestion/estimates` (공개·5분 캐시, `routers/infrastructures.py`) | `congestion_estimator_service` ← `area_demand_snapshots`(주차 10분) + 관광 집중률 · 웹은 `lib/congestionEstimate.ts` |
+| ″ | 핀·검색·저장으로 연 카드의 소개글 — 목록(`GET /infrastructures`)은 싣지 않는다(`overview` 는 null) | Supabase 직접 `facilities` 한 행(`overview`·`features->overview_i18n`), 관광공사 장소만 | `lib/usePlaceTexts.ts` · `lib/placeTexts.ts`(앱 공용) — 내부 지역(서울)은 `GET /internal/regions/{region}/infrastructures` 가 글을 함께 준다 |
+| ″ | **추정 모드 피드**(실측·예측이 없는 시설의 '추정' 혼잡) | `GET /congestion/estimates` (공개·캐시는 다음 10분 수집 뒤 5분까지, 수집이 새 값을 저장하면 바로 다시 계산. `routers/infrastructures.py`) | `congestion_estimator_service` ← `area_demand_snapshots`(주차 10분) + 관광 집중률 · 웹은 `lib/congestionEstimate.ts` |
 | ″ | 히트맵 + 시간대별 AI 예측 타임슬라이더 | `POST /predict/batch` | `predict_service` |
 | ″ | 지도 위 추천 바텀시트 (수락·거절) | `POST /recommendations` `/recommendations/by-type` `/recommendations/accept` `/recommendations/reject` | **SPOT 엔진** `feedback_service` — 수락은 `recommendation_id` 가 있으면 노출된 그 추천 행을 수락으로 갱신하고 취향 +10%(응답 `updated_vector`), 없으면 예전처럼 원본=추천 행을 넣는다(2026-10-31) |
 | ″ | 음성 비서 | `POST /voice/turn` | `voice_intent_service` + `lib/voice/voiceCommands.ts` |
@@ -695,7 +696,7 @@ system_settings
 | `collect-area-demand.yml` | 수동 | 주차 실측 수집 수동 복구(정기 수집은 Supabase pg_cron 10분 주기) |
 | (워크플로 아님) Supabase pg_cron — **서울 실시간 도시데이터** | 10분(분 4·14·… 주 호출 / 9·39분 — :00·:30 버킷이 비었을 때만 보충) | `POST /api/v1/engine-validation/seoul/collect` 호출 → `seoul_citydata_snapshots` 적재(+ `zone_crowd_snapshots` 이중 저장). 어느 대상지를 부를지는 API 설정 `SEOUL_CITYDATA_TARGETS` 의 `이름@N+P` 주기가 정한다(§5.3). URL 은 Vault `nextspot_seoul_citydata_api_url`(호스트 = 싱가포르 Render API), 토큰은 경주 수집기와 같은 Vault 비밀을 **공유**한다(회전 한 번이면 둘 다 반영). 마이그레이션 `20260920121000`·보충 예산 `20260920140000` — **둘 다 적용됨**(2026-10-31 S0 점검) |
 | (워크플로 아님) Supabase pg_cron — `nextspot-network-hash-retention` | 매일 03:37 KST(`37 18 * * *` UTC) | 게스트 답 네트워크 키(`recommendation_outcomes.observed_network_hash` · `congestion_logs.reporter_network_hash`)를 30일 지나면 NULL 로 지운다(답은 남는다). 마이그레이션 `20261031130000` — 원격 적용 대기 |
-| `warmup.yml` (API Keep-Warm) | 10분 예약(best-effort — 실측 몇 시간 간격) | `/api/v1/warmup`(무인증 캐시 예열 — P3 배치 A 의 보행 목적지 사전 스냅 포함)·`/health` 호출 |
+| `warmup.yml` (API Keep-Warm) | 10분 예약(best-effort — 실측 몇 시간 간격) | `/api/v1/warmup`(무인증 캐시 예열 — P3 배치 A 의 보행 목적지 사전 스냅 포함)·`/health` 호출. 혼잡 추정과 전망 백테스트는 이와 별개로 10분 주차 수집이 응답을 보낸 뒤 API 가 스스로 데운다(`warm_after_collection`) |
 | `uptime.yml` | 수동 | 헬스체크(장애 진단용) |
 | `deploy-verify.yml` (API Deploy Verify) | 수동(main 푸시 트리거는 Render Auto-Deploy 'On Commit' 확인 뒤 — 'After CI Checks Pass' 면 서로 기다려 배포가 막힌다) | main 에서 apps/api 를 마지막으로 바꾼 커밋(시험·문서·`[skip render]` 제외)이 운영 `/health` 의 `deploy.commit`(Render `RENDER_GIT_COMMIT` 앞 12자리)이거나 그 조상인지 30초마다 25분 확인 — 아니면 실패. Render 는 빌드 실패·Build Filters 건너뜀 때 옛 배포를 조용히 계속 돌린다(10-12) |
 | `region-guard.yml` (Region Isolation Guard) | 30분 예약(main) + 수동 | 서울 격리 감시 — `region_isolation_status()`·anon 탐침·`/health` `capabilities.region_isolation`. 깨지면 `region_guard_contain()` 으로 정책 복구 + 서울 행 비활성화(`REGION_GUARD_AUTO_DEACTIVATE=false` 면 경보만), `app_events` 에 건수만 |

@@ -8,7 +8,7 @@
 import asyncio
 import gc
 import weakref
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -19,6 +19,7 @@ from app.services.parking_derived_congestion_service import RADIUS_M, ParkingLot
 # conftest 의 autouse 픽스처가 모듈 속성을 '추정 없음' 스텁으로 바꾼다. 캐시 자체를 시험하는
 # 테스트는 실물이 필요하므로 **수집 시점(픽스처 이전)** 에 원본을 잡아 둔다.
 _REAL_ESTIMATED_DAY_AGGREGATE = est.estimated_day_aggregate
+_REAL_CURRENT_ESTIMATES = est.current_estimates
 
 # 황리단길 부근. 주차장과 시설을 같은 점 근처에 두어 반경(2km) 안에 확실히 들어오게 한다.
 _LAT, _LNG = 35.8325, 129.2125  # 격자(0.005°) 칸의 한가운데 — ±0.0002 이동이 칸을 넘지 않는다
@@ -658,3 +659,97 @@ def test_estimated_day_aggregate_survives_a_cancelled_waiter(monkeypatch):
 
     assert result == {"dateKst": "2026-09-20"}
     assert calls == ["2026-09-20"], "취소된 기다림 뒤의 요청은 진행 중인 계산에 합류한다"
+
+
+# ── 지금 추정의 캐시 수명과 수집 뒤 갱신 ─────────────────────────────────────
+
+
+def _current(bucket: datetime, tag: str = "") -> dict:
+    return {"available": True, "bucket_at": bucket.isoformat(), "observed_at": tag, "estimates": {}}
+
+
+@pytest.mark.parametrize("computed_after_bucket_s,expected_s", [
+    (190, 710),  # :03 수집 직후 계산 — 버킷 끝(:10) + 5분까지
+    (0, 900),
+    (720, 300),  # 다음 수집이 빠졌다 — 예전처럼 5분
+])
+def test_estimates_live_until_the_bucket_end_plus_five_minutes(computed_after_bucket_s, expected_s):
+    bucket = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)
+    now = bucket + timedelta(seconds=computed_after_bucket_s)
+    assert est._lifetime_seconds(_current(bucket), now) == expected_s
+    # 다음 값은 빨라야 다음 버킷(+600초)에 저장되고 그 뒤 300초까지는 예전에도 앞 값이 보였다 — 그보다 길지 않다.
+    assert computed_after_bucket_s + expected_s <= max(600, computed_after_bucket_s) + 300
+    assert est._lifetime_seconds(est._empty_current("x"), now) == est._CURRENT_FAILURE_TTL_SECONDS
+
+
+def test_an_estimate_without_tourism_statistics_is_retried_after_five_minutes(monkeypatch):
+    bucket = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)
+    lots = est._snapshots_from_rows(
+        [{"id": "s", "bucket_at": bucket.isoformat(), "observed_at": bucket.isoformat()}],
+        [{"snapshot_id": "s", "source_lot_id": "1", "latitude": 35.83, "longitude": 129.22, "total_spaces": 10, "available_spaces": 5}],
+    )
+    monkeypatch.setattr(est, "_load_latest_snapshot", lambda: lots[0])
+    monkeypatch.setattr(est, "_load_base_facilities", lambda: [])
+
+    def _lifetime(load) -> float:
+        monkeypatch.setattr(est, "_load_forecasts", load)
+        return est._lifetime_seconds(asyncio.run(est._compute_current(bucket)), bucket)
+
+    def _down(_date):
+        raise RuntimeError("db down")
+
+    assert _lifetime(_down) == 300
+    assert _lifetime(lambda _date: []) == 900  # 통계가 원래 없는 날은 실패가 아니다
+
+
+def test_refresh_replaces_a_live_value_but_a_failure_does_not_push_it_out(monkeypatch):
+    now = datetime.now(timezone.utc)
+    answers = [_current(now, "first"), _current(now, "second"), RuntimeError("db down"), est._empty_current("snapshot_unavailable")]
+
+    async def _compute(_now):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(est, "_compute_current", _compute)
+    est.reset_caches()
+
+    async def _run() -> list[str]:
+        seen = [(await _REAL_CURRENT_ESTIMATES())["observed_at"]]
+        for _ in range(3):
+            await est.refresh_current_estimates()
+            seen.append((await _REAL_CURRENT_ESTIMATES())["observed_at"])
+        return seen
+
+    try:
+        assert asyncio.run(_run()) == ["first", "second", "second", "second"]
+        assert answers == []
+    finally:
+        est.reset_caches()
+
+
+def test_requests_get_the_live_value_while_a_refresh_is_computing(monkeypatch):
+    now = datetime.now(timezone.utc)
+    est.reset_caches()
+
+    async def _run() -> str:
+        release = asyncio.Event()
+
+        async def _slow(_now):
+            await release.wait()
+            return _current(now, "new")
+
+        est._current_cache = (est.time.monotonic() + 60, _current(now, "live"))
+        monkeypatch.setattr(est, "_compute_current", _slow)
+        refresh = asyncio.create_task(est.refresh_current_estimates())
+        await asyncio.sleep(0)
+        during = (await asyncio.wait_for(_REAL_CURRENT_ESTIMATES(), 1))["observed_at"]
+        release.set()
+        await refresh
+        return during + "," + (await _REAL_CURRENT_ESTIMATES())["observed_at"]
+
+    try:
+        assert asyncio.run(_run()) == "live,new"
+    finally:
+        est.reset_caches()

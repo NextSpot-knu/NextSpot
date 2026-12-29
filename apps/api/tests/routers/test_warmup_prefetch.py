@@ -6,6 +6,7 @@
 누르는 첫 요청이 채점하는 후보는 데모 중심 반경 안뿐이라 그 효과가 거의 없었다.
 """
 
+import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -244,3 +245,82 @@ def test_boot_presnap_only_in_csr(monkeypatch, kernel, expect_presnap):
         assert calls == [[(_LAT, _LNG), (_LAT + 0.001, _LNG)]]
     else:
         assert calls == []
+
+
+# =========================================================================
+# 5. 수집 뒤 예열 — 응답이 나간 뒤에 돌고, 겹치지 않고, 외부 API 를 부르지 않는다
+# =========================================================================
+
+@pytest.fixture
+def after_collection(monkeypatch):
+    """두 단계를 기록기로 바꾸고, 한도가 있는 것(외부 API · 시설 목록 전량)을 부르면 드러나게 한다."""
+    from app.routers import recommendations
+    from app.services import (
+        area_demand_forecast_service,
+        congestion_estimator_service,
+        event_boost,
+        parking_demand_service,
+        weather_service,
+    )
+
+    steps: list[str] = []
+
+    def _recorder(name):
+        async def _run(**_kwargs):
+            steps.append(name)
+        return _run
+
+    async def _external(*_args, **_kwargs):
+        steps.append("한도가 있는 것을 불렀다")
+
+    monkeypatch.setattr(recommendations, "fetch_all_facilities", _external)
+    monkeypatch.setattr(congestion_estimator_service, "refresh_current_estimates", _recorder("estimates"))
+    monkeypatch.setattr(area_demand_forecast_service, "prewarm_single_lot_forecast", _recorder("forecast"))
+    monkeypatch.setattr(event_boost, "get_event_congestion_boost", _external)
+    monkeypatch.setattr(parking_demand_service, "get_nearby_parking_lots", _external)
+    monkeypatch.setattr(weather_service, "get_gyeongju_weather", _external)
+    monkeypatch.setattr(warmup_router, "_COLLECTION_STEP_GAP_SECONDS", 0.0)
+    monkeypatch.setattr(warmup_router, "_running", False)
+    monkeypatch.setattr(warmup_router, "_last_finished_at", None)
+    return steps
+
+
+@pytest.mark.asyncio
+async def test_collection_warmup_fills_what_the_new_snapshot_made_stale(after_collection):
+    await warmup_router.warm_after_collection()
+    assert after_collection == ["estimates", "forecast"]
+    # 쿨다운을 걸지 않는다 — 곧이어 부른 /warmup(날씨·축제 포함)이 실제로 돈다.
+    assert warmup_router._claim_warmup() is True
+
+
+@pytest.mark.asyncio
+async def test_collection_warmup_ignores_the_cooldown_but_never_overlaps(after_collection):
+    warmup_router._release_warmup()  # 방금 /warmup 이 끝났다 — 새 주차 값은 그 뒤에 왔다
+    await warmup_router.warm_after_collection()
+    assert len(after_collection) == 2
+
+    assert warmup_router._claim_warmup(cooldown=False) is True  # 다른 예열이 도는 중
+    await warmup_router.warm_after_collection()
+    assert len(after_collection) == 2
+    assert warmup_router._running is True, "남이 쥔 표시를 풀면 안 된다"
+
+
+@pytest.mark.asyncio
+async def test_collection_warmup_swallows_failures_and_frees_the_flag(after_collection, monkeypatch):
+    from app.services import congestion_estimator_service
+
+    async def _boom():
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(congestion_estimator_service, "refresh_current_estimates", _boom)
+    await warmup_router.warm_after_collection()
+    assert after_collection == ["forecast"]
+    assert warmup_router._running is False
+
+    async def _hang():
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(congestion_estimator_service, "refresh_current_estimates", _hang)
+    monkeypatch.setattr(warmup_router, "_WARMUP_BUDGET_SECONDS", 0.05)
+    await warmup_router.warm_after_collection()
+    assert warmup_router._running is False
