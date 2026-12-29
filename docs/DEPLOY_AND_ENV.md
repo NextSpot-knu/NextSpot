@@ -115,7 +115,7 @@
 
 - 관리자·사장님 콘솔용 env는 없다(앱 계정 로그인 + `users.role`). 토큰·비밀번호를 `NEXT_PUBLIC_*`에 넣지 않는다.
 - Kakao 개발자 콘솔 → 플랫폼 → Web 도메인에 Vercel 도메인(커스텀 도메인 포함)을 등록해야 지도가 렌더링된다.
-- `main` push마다 프로덕션 배포, 다른 브랜치는 프리뷰 배포. 로컬로 값 가져오기: `npx vercel env pull apps/web/.env.local`.
+- `main` push마다 프로덕션 배포, 다른 브랜치는 프리뷰 배포. 단 `yunseong` 은 자동 배포하지 않는다(`vercel.json` 의 `git.deploymentEnabled`) — 프리뷰가 필요하면 그 줄을 지우거나 다른 이름의 브랜치로 올린다. 로컬로 값 가져오기: `npx vercel env pull apps/web/.env.local`.
 
 ## 4. GitHub Actions
 

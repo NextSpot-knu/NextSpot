@@ -5,6 +5,7 @@
   "buildCommand": "npm run build --workspace=apps/web",
   "outputDirectory": "apps/web/out",
   "cleanUrls": true,
+  "git": { "deploymentEnabled": { "yunseong": false } },
   "headers": [
     {
       "source": "/_next/static/(.*)",
