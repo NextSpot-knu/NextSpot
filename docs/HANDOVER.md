@@ -6,8 +6,8 @@
 
 ## 배포 상태
 
-- **2026-12-20 KST — 운영은 그대로다(main `1b117b3` = 재심사 판 · Render `ac52e78`). `yunseong` 에 main 을 합치고 재심사 되돌림 2건을 원상 복귀했다(아래 2026-12-20). main 반영은 사용자 지시 대기.** 올릴 때는 S3 사람 작업(아래 11-01 S3 ①~③)이 먼저다. 올라가면 운영에서 바뀌는 것: 관제 시나리오 값 제거 · 효과 지표 10-31 정의, 게스트 혼잡·영업 제보 403, 리허설(엔진 검증) 화면 developer 전용, 서울 S3·S4. 되돌림 = main 을 `1b117b3` 로(웹) · Render 는 그 전까지 `ac52e78`.
-- **2026-11-25 KST main `fac2df3..`(이 기록 커밋까지 — 웹·문서만, 사용자 지시 "다 되면 푸시해" + 관제 데모 확장).** 업종 사진 표지(`d9c92b5`, Vercel 배포·`/category/*.webp` 200 확인) → 관제 데모 전 화면(아래 2026-11-25b). API·스키마 무변경(Render 재배포 불필요). 되돌림 = Vercel 이전 배포 또는 커밋 revert.
+- **2026-12-29 KST main `1b117b3..`(이 기록 커밋까지 — `yunseong` fast-forward, 사용자 지시. 두 번에 나눠 올렸다).** ① 15:35 `01a7910`(최적화 이전 분 — 12-20 병합 · 서울 S3·S4): Render 자동 배포 1분 30초, Vercel 3분. `/health` 정상 · `region_isolation` 1 · 시설 1,829곳, 웹 9화면 열어 봄(오류 0). ② 이어서 코드 최적화(`OPTIMIZATION_PLAN.md`). 서울 마이그레이션 2개는 그 전에 사용자가 적용했다. 운영에서 바뀐 것: 게스트 혼잡·영업 제보 403 · 관제 효과 지표 10-31 정의 · 리허설(엔진 검증) 화면 developer 전용. 되돌림 = 최적화만이면 main·Render 를 `01a7910` 로, 전부면 웹 `1b117b3` · API `ac52e78`(서울 시설이 들어온 뒤에는 아래 11-01 S3 ③ 의 롤백 규칙 먼저).
+- **2026-11-25 KST main `fac2df3..`(이 기록 커밋까지 — 웹·문서만, 사용자 지시 "다 되면 푸시해" + 관제 데모 확장).** 업종 사진 표지(`d9c92b5`, Vercel 배포·`/category/*.webp` 200 확인) → 관제 데모 전 화면(로그 2026-11-25b). API·스키마 무변경(Render 재배포 불필요). 되돌림 = Vercel 이전 배포 또는 커밋 revert.
 - **2026-11-21 KST main `4301c2f..`(이 기록 커밋까지 — `rejudge` fast-forward, 사용자 지시 두 번. 웹·문서만: 첫 화면 디자인 수정 `773fc35` + 바로가기 판 아랫선을 데이터 띠에 맞춤 `406e449`, 아래 2026-11-21).** Vercel 자동 배포 — 라이브 확인은 사람. API·스키마 무변경(Render 재배포 불필요). 되돌림 = Vercel 이전 배포 또는 두 커밋 revert. 남은 것: 영어·일본어·중국어 낮은 창(1366×650 등)에서 두 판 아래가 돌담 지붕에 걸린다(판은 불투명 — 글자는 읽힌다) — 돌담 높이를 창 높이 기준으로 줄이는 안은 사용자 결정 대기.
 - **2026-11-20 KST main `ac52e78..`(이 기록 커밋까지 — `rejudge` fast-forward, 사용자 지시. API·웹 주석·문서: LLM 키 이름 `LLM_API_KEY` + BizRouter 기록, 아래 2026-11-20).** API 는 옛 키 이름도 읽어 동작 불변 — Render 는 `ac52e78` 그대로 두어도 된다(반영은 사람 작업 대기). 웹은 관제 'AI 브리핑' 꼬리표만.
 - **2026-11-19 KST main `0747801..e745993`(`rejudge` fast-forward, 사용자 지시) + 이어서 PR #13 이식 · 테스트 수정(아래 2026-11-19).** Vercel 웹 자동 배포 — 라이브 확인은 사람. Render `nextspot-t2ib` 는 11-19 사용자 Manual Deploy 로 `ac52e78`(`/health` healthy · 1,779곳, 11-20 확인).
@@ -66,7 +66,7 @@
 
 - **코드 최적화 끝(2026-12-29, main 반영 전)** — 결과·결정·미룬 것은 [`OPTIMIZATION_PLAN.md`](./OPTIMIZATION_PLAN.md) 가 정본이다.
 
-0. **(끝 · 2026-12-20) 관광공모전 재심사 대응** — 주최 측이 기존 시상팀의 시상은 확정한 채 재심사를 진행한다고 공지했다(사용자 전달). 우리 상(우수상)은 결과와 무관해 재심사용 운영 브랜치 `rejudge` 를 접는다. 작업 브랜치는 다시 `yunseong` 하나고, `DEMO_SCENARIO`·`JUDGE_QA` 는 기록물로 돌아갔다(UI 문구 대조 대상 아님). 되돌림 2건은 원상 복귀해 yunseong 에 합쳤다(아래 2026-12-20 · REJUDGE_REVERT §6). 남은 것은 "사람 작업 대기" 12-20 ①~④(main 반영 지시 · 운영 설정 · 행동 기록 처리 · `rejudge` 정리).
+0. **(끝 · 2026-12-20) 관광공모전 재심사 대응** — 주최 측이 기존 시상팀의 시상은 확정한 채 재심사를 진행한다고 공지했다(사용자 전달). 우리 상(우수상)은 결과와 무관해 재심사용 운영 브랜치 `rejudge` 를 접는다. 작업 브랜치는 다시 `yunseong` 하나고, `DEMO_SCENARIO`·`JUDGE_QA` 는 기록물로 돌아갔다(UI 문구 대조 대상 아님). 되돌림 2건은 원상 복귀해 yunseong 에 합쳤다(아래 2026-12-20 · REJUDGE_REVERT §6). 남은 것은 "사람 작업 대기" 12-20 ②·③(운영 설정 · 행동 기록 처리).
 1. **실서비스 창업 방향(2026-10-31~) — 지금 초점.** 공모전은 우수상으로 끝났고(11-05 시상), 모두의 창업 **2라운드에 진출했다(12-20 사용자 전달 — 제출물 · 마감 · 협약 의무는 공지로 확인한다)**.
    작업 기준은 '진짜 서비스할 수 있는 앱'이다. 순서는 [`PRODUCT_EVALUATION_PLAN.md`](./PRODUCT_EVALUATION_PLAN.md) §5(진행 §7),
    경주 통신사 데이터 전에 서울로 실시간 유동인구 시스템을 미리 구축하는 계획은 [`SEOUL_TESTBED_PLAN.md`](./SEOUL_TESTBED_PLAN.md)(10-31 S0·S1·S2·S5·S6 · 11-01 S3·S4 구현 끝, main 미반영 — **S4 는 홍대 CSV 반출(사람 작업) 대기**, 받으면 홍대 1차(예비) 결과 · 종로는 수집 쌓인 뒤 재실행만. 게스트 답 실시간 전환(D3)은 그림자 모드 2주 측정 뒤).
@@ -86,11 +86,9 @@
 
 - [ ] **(12-29 모바일) Z Fold7 에 새 빌드를 깔고 확인** — 접고 펴기 · 추천 카드 넘기기(TalkBack 켜고도) · 대기 → 홈 2분 → 대기의 시각 · 10분 뒤 돌아왔을 때 위치 · 점검 화면이 풀리는지 · 애니메이션 끄기. 추천·코스가 채워진 화면은 에뮬레이터에서 못 봤다.
 - [ ] **(12-29) 최적화 배포 뒤 눈으로 확인** — `/main` 카드의 전화·주소와 지도 핀 · `/course` 지도 · 추천 미니맵(실제 카카오 키) · 관제 통계 리포트 주별 차트 · 이용 현황 7일/30일 · 앱에서 제외 켜기 → 방문 확인 → 추천 갱신. `curl -I <주소>/_next/static/none.js` 의 404 에 1년 캐시가 붙으면 `vercel.json` 규칙을 다시 본다.
-- [ ] **(12-20 재심사 종료 ①) main 반영 지시** — `yunseong`(12-20 병합 포함)을 main 으로 올릴지 · 언제 올릴지. 올리기 전에 아래 11-01 S3 ①~③ 이 먼저다. 올리면 심사 당시로 되돌려 둔 관제 지표 · 게스트 제보 허용이 10-31 판으로 돌아간다. 재심사 자체는 계속 진행되므로, 심사위원이 우리 웹을 다시 볼 수 있는지는 공지로 확인하고 정한다.
 - [ ] **(12-20 재심사 종료 ②) 운영 설정 되돌리기** — Supabase Auth 익명 로그인 300 → 30/h(11-12 에 재심사용으로 올렸다) · LLM(`LLM_ENABLED`)은 비용을 보고 유지할지 정한다. 재심사용 점검(배치 D 의 D3·D6·D7 · 제출 서류 API 주소)은 더 하지 않는다.
 - [ ] **(12-20 재심사 종료 ③) 행동 기록(`action_logs`) 처리 결정** — 심사위원 이용 확인용으로 만든 기록(모든 방문 · 계정 연결 · IP 원본 1년)을 계속 둘지, 범위를 줄일지, 끌지. 정하기 전까지 운영 웹은 계속 기록한다. 두면 아래 11-12 법무 확인이 그대로 필요하고, 안내의 목적 문구('평가·심사 포함 이용 확인')도 다시 본다.
-- [ ] **(12-20 재심사 종료 ④) `rejudge` 브랜치 정리** — 12-29 에 워크트리와 `docs/contest/REJUDGE_REVERT.md` 를 지웠다(사용자 지시. 내용은 `git show 130103d:docs/contest/REJUDGE_REVERT.md`). 남은 것: 원격·로컬 `rejudge` 와 로컬 `return/rejudge-undo`(모두 yunseong 에 들어 있다). 태그 `pre-rejudge-main` 은 남긴다.
-- [ ] **(11-20) Render `nextspot-t2ib` LLM 키 이름 옮기기** — main 머리 Manual Deploy → `/health` `deploy.commit` 이 새 커밋인지 확인 **한 뒤에만** `LLM_API_KEY` 에 BizRouter 키를 넣고 `UPSTAGE_API_KEY` 를 지운다(순서가 바뀌면 옛 코드가 키를 못 읽어 LLM 이 조용히 꺼진다). 저장 뒤 `/api/v1/travel-context/parse` 한 번으로 `llm_status: "llm"` 확인.
+- [ ] **(11-20) Render `nextspot-t2ib` LLM 키 이름 옮기기** — 새 이름을 읽는 코드는 12-29 부터 운영에 있다. 이제 `LLM_API_KEY` 에 BizRouter 키를 넣고 `UPSTAGE_API_KEY` 를 지운다(순서가 바뀌면 옛 코드가 키를 못 읽어 LLM 이 조용히 꺼진다). 저장 뒤 `/api/v1/travel-context/parse` 한 번으로 `llm_status: "llm"` 확인.
 - [ ] **(11-12) 행동 기록 확인** — SQL Editor 에서 `20261112090000` 파일 끝 확인 쿼리(트리거 5개)와 "마이그레이션 확인" 23번. 개발자 계정으로 운영 사이트를 몇 번 눌러 `/dev/activity` 에 기기 · 계정 · IP 가 맞게 찍히는지, IP 가 어느 헤더로 오는지(`ip_chain`) 본다.
 - [ ] **(11-12) 개인정보 안내 '접속·조작 기록' 절 법무 확인** — IP 원본 1년 · 계정 연결 · 검색어·음성 문장 · 추적 거부와 무관 · '평가·심사 포함 이용 확인' 목적(`/mypage/privacy`, 4로케일). 10-31c ⑥ 과 함께 본다.
 - [ ] **(11-11) Expo 개발 빌드 다시 만들기 + Z Fold7 확인** — F1 이 네이티브 모듈 `expo-notifications` 를 더했다. `eas build --profile development --platform android` 로 새 개발 빌드를 깔고 `npx expo start --dev-client`. 확인 목록은 `MOBILE_WEB_PARITY.md` §8.2 + 묶음 보고(첫 탭에만 알림 권한 창, 예약됨 유지·재부팅, 시트 빠른 열고 닫기, 안드로이드 유리 흐림 D14 시험, 탭 막대 뒤로 키·콜드 딥링크, 지도 패딩·기본 핀·내 위치 점 탭, 첫 실행 OAuth 복귀). 재빌드 전 앱은 알림 버튼만 숨는다.
@@ -115,9 +113,7 @@ asyncio.run(main())"
 - [ ] **(10-31c ⑥) 개인정보처리방침 + 앱 안 개인정보 안내 — 출시 전 전문가 확인** — 게스트 방문 확인 답에 네트워크 대역 해시를 남긴다(목적: 악용 방지·답 품질, 보관 30일, 원본 IP 는 서버 메모리에만 최대 30분). Turnstile 을 켜면 Cloudflare 를 제3자 처리자로 적는다. 앱 안 안내(`/mypage/privacy` '부정 이용 방지' 절, 4로케일, 갱신일 2026-10-31)는 넣었다 — 법률 검토는 따로 필요하다.
 - [ ] **(10-31c ⑦ · ④ 적용 2주 뒤) 게스트 답 실시간 전환 결정** — `GET /api/v1/admin/metrics/guest-answers?days=14` 의 일치율·공유 네트워크 비율을 보고 정한다. 켜기 전에 운영 로그로 `client_ip`(XFF 마지막 값)가 Render 뒤에서 실제 손님 IP 인지 확인한다(프록시 hop 이 붙으면 전원이 한 IP — "보안 진단" 중 항목과 같은 관측). 켜려면 Render `GUEST_CROWD_ANSWERS_LIVE=true`(재시작) **와** 웹 문구 `visit.guestCongestionNote`(4로케일) 변경을 함께.
 - [ ] **(10-31c ⑧) '인사동·익선동' → '인사동' 확인(사용자)** — 서울시 공식 목록에 한 곳으로 없어 인사동(POI078)만 넣었다(익선동은 POI116). 익선동을 `@3+1` 로 10번째에 더해도 주 768 · 최악 912회/일로 한도 안이다(`SEOUL_TESTBED_PLAN.md` §6 S2).
-- [ ] **(11-01 S3 ① · main 반영 전) 격리 사전 확인(읽기 전용)** — `select id, name, latitude, longitude from public.facilities where latitude between 37.41 and 37.72 and longitude between 126.76 and 127.19;` 가 **0행**이어야 한다. **12-29 공개 키로 읽어 0행 확인**(아니면 `20261101090000` 이 23514 로 통째 롤백된다).
-- [ ] **(11-01 S3 ② · 12-29 확인: 두 파일 모두 운영에 미적용)** **순서: API 배포 → `20261101090000_facility_region_isolation.sql` → `20261101091000_zone_population_baseline.sql` → `NOTIFY pgrst, 'reload schema';` → 웹.** `20261031120000`(10-31c ②)이 먼저다. 090000 은 끝에서 `region_isolation_status()` 가 1 이 아니면 스스로 실패한다. 확인은 "마이그레이션 확인" 21·22번과 그 아래 쿼리. 마이그레이션 전 API 는 지역 열이 없으면(42703) 경주만 그대로 돈다.
-- [ ] **(11-01 S3 ③) region-guard** — 변수 `BACKEND_HEALTH_URL` 이 있는지 확인하고 `REGION_GUARD_AUTO_DEACTIVATE` 는 **두지 않는다**(사용자 결정: 자동 비활성화). main 반영 뒤 `region-guard.yml` 을 한 번 수동 실행 — 기대 `ok`(적용 전이면 `not_applied`). **롤백 규칙**: `/health` 에 `capabilities.region_isolation` 이 없는 커밋으로 API·main 을 되돌리기 전에 `update public.facilities set is_active=false where region<>'gyeongju';`. `containment_failed` 면 090000 을 SQL Editor 에서 다시 적용한다.
+- [ ] **(11-01 S3 ③) region-guard** — 서울 시설을 넣기 전(④)까지 GitHub 변수 `BACKEND_HEALTH_URL`(운영 `/health` 전체 주소)이 있는지 저장소 관리자가 확인하고(Settings → Secrets and variables → Actions → Variables. 서울 시설이 없으면 쓰이지 않는다) `REGION_GUARD_AUTO_DEACTIVATE` 는 **두지 않는다**(사용자 결정: 자동 비활성화). main 에 올라갔으니 30분마다 저절로 돈다 — 기대 `ok`. **롤백 규칙**: `/health` 에 `capabilities.region_isolation` 이 없는 커밋으로 API·main 을 되돌리기 전에 `update public.facilities set is_active=false where region<>'gyeongju';`. `containment_failed` 면 090000 을 SQL Editor 에서 다시 적용한다.
 - [ ] **(11-01 S3 ④) 서울 장소 적재** — 시험용 관광객 계정(일반 tourist, 다른 용도 금지)을 만들고 GitHub Secrets `REGION_PROBE_TOURIST_EMAIL`·`REGION_PROBE_TOURIST_PASSWORD` 등록(없으면 실제 실행이 exit 3). ② 뒤 `ingest-seoul.yml` 을 `dry_run=true` 로 돌려 TourAPI 호출 수를 보고, `dry_run=false` 로 다시 — 매핑 단계 `active_unmapped_count = 0` 확인. region-guard 가 한 번 끊었다면 격리 복구 뒤 `reactivate=true`.
 - [ ] **(11-01 S3 ⑤ · 선택) 서울 구역 경계** — OA-21285 '서울시 주요 121장소 영역.zip' 을 빈 폴더에 받아 `python -I apps/api/scripts/build_seoul_zone_polygons.py <zip>` → 생긴 GeoJSON 커밋 → `ingest-seoul` `map_zones=true`. 그 전에는 반경 원으로 매핑한다.
 - [ ] **(11-01 S3 ⑥) 개발자 계정 서울 리허설** — 실기기에서 지역 전환 → 지도 구역 원·라벨(e2e 는 카카오 SDK 를 대역으로 써 못 봤다) · 카드·코스·대기판의 구역 줄 · 서울에서 공유·제보·체감 혼잡 질문·쿠폰함이 없는지.
@@ -125,7 +121,7 @@ asyncio.run(main())"
 - [ ] **(11-01 S4 ② · 종로 수집 4주쯤 뒤) 종로 확인 실행** — 같은 반출(`--cluster jongno`)을 받아 깨끗한 체크아웃에서 `run --cluster jongno --label confirmatory --expect-criteria <홍대 검토 뒤 고정한 해시>`. 코드 변경 없음(커밋 안 된 변경이 있으면 종료 4). 종로 수집은 10-31c 배포(Render)부터 쌓인다.
 - [ ] **(11-01 모바일 ② · 웹에도 해당) 위치정보법 확인** — 웹은 이미 로그인 사용자 id 와 함께 좌표를 API 로 보내고, 추천 기록에 후보별 거리를 남긴다. 위치기반서비스사업 신고(소상공인은 개시 1개월 안)·위치기반서비스 이용약관 동의·이용 확인자료 보존·만 14세 미만 처리가 필요한지 법무 확인. 근거 조문과 앱 설계 반영은 [`MOBILE_APP_PLAN.md`](./MOBILE_APP_PLAN.md) §8.2·M20.
 - [ ] **(11-01 모바일 ①) 앱 계획 검토 + 스토어 권한 준비** — [`MOBILE_APP_PLAN.md`](./MOBILE_APP_PLAN.md) 남은 것: Expo 조직 만들기(M6) · Google Cloud 프로젝트 + 결제 계정 + 'Maps SDK for Android' 키(A21 — 제한은 1단계 SHA-1 뒤) · 진석 님 권한은 §8.1(App Store Connect 팀·API 키, Play Console 초대·서비스 계정, Expo 조직, 안드로이드 Google Maps 키). 키 파일(.p8·서비스 계정 JSON)은 저장소·채팅에 올리지 않는다.
-- [ ] **Render API 자동 배포 고치기(10-22 재확인 — API 변경 `a9ecd92` 가 자동 배포되지 않아 PM Manual Deploy, 10-14 `f80454c` 도 수동)** — 원인 후보는 아래 ② Build Filters 경로 또는 ④ Auto-Deploy 'After CI Checks Pass'(그날 main CI 가 인프라·밤 e2e 로 실패). 가장 간단한 길: `nextspot-t2ib` Settings → **Deploy Hook** URL 을 GitHub Secret `RENDER_DEPLOY_HOOK` 으로 등록 → 에이전트가 main API 변경 뒤 배포·확인까지 한다. 기존 점검 항목: 대시보드에서 ① 실패한 서비스가 싱가포르 `nextspot-t2ib` 인지 오리건 `nextspot-api` 인지 · 그 커밋과 로그 첫 오류 줄(Events) ② `nextspot-t2ib` Settings → Branch `main` · **Build Filters 포함 경로가 저장소 루트 기준 `apps/api/**`**(서비스 폴더 기준 `app/**` 이면 API 변경이 영원히 배포되지 않는다) ③ 워크스페이스 Integrations → Notifications 가 '실패만'이면 성공 메일은 원래 오지 않는다 ④ `nextspot-t2ib` Settings → Auto-Deploy 가 **'On Commit'** 인지(→ 확인되면 `deploy-verify.yml` 의 push 트리거를 켠다 — 'After CI Checks Pass' 면 켜지 않는다) · Build Filters 에 무시 경로를 두었다면 알려 줄 것(워크플로 대상과 맞춘다). 실패가 싱가포르였고 원인이 남아 있으면 #13 병합 전에 Manual Deploy → "Deploy latest commit" 로 통과 확인. 코드 쪽 재현은 통과(아래 2026-10-12).
+- [ ] **Render 자동 배포가 되면 `deploy-verify.yml` 의 push 트리거 켜기** — 10월에는 API 변경이 자동 배포되지 않아 손으로 했는데, 12-29 main 푸시는 CI 가 끝나기 전에 `nextspot-t2ib` 가 스스로 배포했다(Auto-Deploy 가 'On Commit' 이고 경로 필터가 `apps/api/**` 를 포함한다는 뜻). 몇 번 더 그대로면 켠다. 워크스페이스 알림은 '실패만'이면 성공 메일이 오지 않는다.
 - [ ] **음식 카드 사진 — GitHub → Settings → Variables `GYEONGJU_CITY_PHOTO_ENABLED=true`**(10-10 PM 지적 "음식 카드에 사진이 안 뜬다"). 운영 음식점 1,121곳 중 1,082곳·카페 556곳 중 538곳이 사진이 없다 — 거의 전부 카카오 로컬 행이고 카카오 장소 API 는 사진을 주지 않는다. 경주시 「메뉴별음식점」 사진 보강은 이 변수가 꺼져 있어 `features.city_photo` 0행. 전제(웹 '사진: 경주시' 출처)는 main 에 있다(`lib/photoCredit.ts`). 켜면 다음 04:00 적재부터 매칭된 사진 없는 행에 들어간다(10-02 시뮬레이션 첫 밤 약 39곳 — 전체를 덮지는 못한다). 나머지는 카드의 '카카오맵에서 사진 보기'(PR #17)가 받는다.
 - [ ] **(선택) 휠체어·유모차 필터 데이터 — data.go.kr '한국관광공사_무장애 여행 정보'(15101897, KorWithService2) 활용신청**(10-10 PM "무장애 필터가 안 와닿는다"). 지금 판정은 TourAPI 상세 글에 '휠체어·엘리베이터' 같은 낱말이 있는지뿐이라 운영 1,728곳 중 2곳(김유신묘·천마총, 음식점·카페 0곳)이다. 신청되면 공식 항목(휠체어 대여·승강기·장애인 화장실 등)으로 적재·필터를 바꾼다(API — 밤 배포, 경주 표본 수는 적재 전엔 모름). 칩 이름은 10-10 '무장애' → '휠체어·유모차' 로 바꿨다(PR #17).
 - [ ] **심사 대비 배치 D(아래 2026-10-06) — D1 끝(2026-10-06 사용자 설정: Supabase Auth Rate Limits 익명 로그인 30 → **300/h per IP**, `DEPLOY_AND_ENV.md` 1-2)**: D2 끝(10-07 사용자 '계속' = 권장안 그대로 — ① 유지 ② 승인 ③ 34회 수용 ④ 데이터만 — ④ 숨기기 SQL 은 10-08 ~19:25 KST PM 적용, 아래 2026-10-09) — 당시 결정 4가지: ① 밤의 첫 화면 자동 칩 전환(계획 밖) 유지/끄기 ② 앞면 취향 일치율 규칙(60% 이상·후보마다 다를 때만, 50% 문턱 질문과 함께) ③ 차가운 심사 여정 Render 호출 수(계획 12회 — 잰 값은 아래) 수용 여부와 배포 직후 밤 5세션 스모크 ④ 관광지 1위가 교육청 체험관·상점가·먹자골목인 것(데이터·순위 — 21번 미룸, 데이터만 재분류 / 관광지 후보에서 제외 / I28 열린 관광지 단계 중 택1) · D3 심사 가게(이풍녀 구로쌈밥·맥심가옥) `coupon_rate` < 15% 와 `system_settings`(점검 꺼짐·공지 빔) 읽기 확인 — 심사 예상 주 아침마다 · D4 월정교 시드 연결만(PM_STEPS 6·7) · D5 반려동물 API 활용신청(🐾 원할 때) · D6 배포 뒤 `openapi@naver.com`·`openapi@gmail.com` 로그인 첫 화면 확인 · D7(선택) 심사일 전날 밤 API Keep-Warm 수동 1회.
@@ -327,6 +323,14 @@ from checks order by seq;
 
 최신이 위. 10개를 넘으면 가장 오래된 항목을 `archive/HANDOVER_LOG.md` 맨 위로 옮긴다.
 
+## 2026-12-29c — main 반영(서울 격리 · 최적화) · 재심사 정리 · 밤 배포 규칙 폐기
+
+- 도구·브랜치: Claude Code / yunseong → main
+- 커밋: `b1c8815` · `130103d` · `af48c32` · 이 기록(문서만 — 코드는 앞 두 항목)
+- 한 것: ① 주변 수요 전망을 `matrix` 로 전환 ② 'API 는 KST 밤에만' 규칙 폐기 ③ 서울 마이그레이션 2개 적용 확인 뒤 main 을 두 번에 나눠 반영(위 "배포 상태") ④ `rejudge` 브랜치·폴더와 `REJUDGE_REVERT.md` 삭제(내용은 `git show 130103d:docs/contest/REJUDGE_REVERT.md`).
+- 검증: 최적화 코드 `ef5f952` CI 전부 통과 · check-docs · 운영 화면은 쓰기 요청을 막고 열어 봤다(로그인한 화면과 대기·코스 결과는 못 봄).
+- 다음·미결: `matrix` 하루 지켜보기 · 최적화 배포 뒤 눈으로 확인할 것(둘 다 "사람 작업 대기").
+
 ## 2026-12-29b — 모바일 앱 최적화 — 시작·지도·통신·저장 목록 (2차 끝)
 
 - 도구·브랜치: Claude Code / yunseong(시작 전 태그 `pre-optimize-mobile-20261229`)
@@ -357,27 +361,6 @@ from checks order by seq;
 - 검증: api ruff · pytest 4037 통과(1 skip) · web lint(0 error) · typecheck · build · test 137 중 136(`engineValidation.test.ts` 는 이 PC 의 CRLF 체크아웃에서만 실패 — 저장소 내용(LF)으로는 통과하는 것을 따로 확인) · 스키마 파리티(yunseong 과 같음) · check-docs · e2e 9개 스펙 155 통과(3 skip — `admin-dashboard-first-screen`·`demo-consoles`·`admin-mobile`·`photo-fallback`·`journey-loop`·`landing`·`console-entries`·`doc-crosswalk`·`judge-surfaces`), 전체 e2e 는 CI. 렌즈가 다른 독립 검토 1회 — 병합이 깬 곳은 없고 아래 미결 ①~③ 을 찾았다.
 - 다음·미결: main 반영(사용자 지시 · S3 사람 작업 먼저) · 운영 설정 · `action_logs` 처리 · `rejudge` 정리. 검토가 찾은 것(병합 탓은 아니다): ① 모바일 AI 동의 · 개인정보 문구(`app.aiConsent.*`·`app.settings.aiConsentDesc`·`app.privacy.*` 4로케일, `aiConsentCore.ts` 주석, `MOBILE_PRIVACY_DRAFT.md`)가 받는 곳을 Upstage 로 적는다 — 11-20 부터 운영 제공자는 BizRouter(Claude Haiku 4.5)다. 문구를 고치면 `AI_CONSENT_VERSION` 을 올려 다시 동의받아야 하므로 법무 확인과 함께 사용자 결정 ② 모바일 여정 카드는 해석 한도(429 · `gated`)에도 '표현을 바꿔 보세요'로 안내한다(웹은 칩 선택 안내 `trip.pickBelow`) ③ 전역 `LLM_DAILY_BUDGET`(기본 2000)이 배치 스크립트(`tag_cuisines`·`translate_overviews`)에도 걸린다 — 한 번에 2000건을 넘기는 실행이 있는지는 미확인. 모두의 창업 2라운드 제출물 · 마감은 공지 확인 뒤 `PRODUCT_EVALUATION_PLAN.md` 에 적는다. 11-21 의 돌담 지붕 겹침(영·일·중 낮은 창)과 Expo 첫 화면을 새 디자인에 맞출지는 여전히 사용자 결정 대기.
 - 사람 작업: "사람 작업 대기" 12-20 ①~④.
-
-## 2026-11-25b — 관제 데모를 사이드바 전 화면으로 — 통계 리포트·SPOT 시뮬레이터 등 '안 열림' 해소
-
-- 도구·브랜치: Claude Code / `feat/admin-demo-pages`(main `d9c92b5` 위)
-- 커밋: 웹 1건 + 이 기록
-- 한 것: 관제 데모(`/admin/dashboard?demo=1`, 로그인 없음)의 사이드바 메뉴가 토스트만 띄워 통계 리포트·SPOT 시뮬레이터 등이 안 열리는 것으로 읽혔다(사용자 지적). 장소 관리·SPOT 시뮬레이터·통계 리포트·안전 경보·성과 리포트·문의 관리·시스템 설정 7화면에 데모 분기 + 고정값(`lib/demo/admin*.ts`, 합성값 — 실존 상호·개인정보 없음, 대시보드 데모 숫자 468명·37.9%·3건과 맞춤). 허용 화면·컨텍스트는 `lib/adminDemo.ts` 단일 출처, 레이아웃이 그 화면에서만 `?demo=1` 을 받고, 사이드바는 데모를 유지한 채 이동한다.
-- 동작 변화: 데모 중에는 `lib/admin-api.ts` 가 요청을 보내기 전에 거절한다(화면 분기가 빠져도 실 DB 로 가는 길 없음 — 관리자 세션으로 데모 주소를 열어도 같다). 데모의 쓰기 버튼(저장·승인·혼잡도 입력·답변·내보내기·알림 받기)은 '데모에서는 저장되지 않아요' 토스트만. 통계 리포트 데모는 'DB 실시간 반영' 배지를 그리지 않는다. 휴대폰 폭 대시보드 데모에도 관제 메뉴 상단 바가 생긴다(다른 데모 화면으로 가는 길). 관제 레이아웃은 경로의 데모 판정을 읽은 뒤에 화면을 그린다(한 프레임).
-- 검증: web lint · typecheck · test(124 파일) 로컬 · build·e2e(`demo-consoles.spec.ts` 관제 데모 화면 7 + 사이드바 이동 + 저장 토스트) 는 CI.
-- 이어서(사용자 지적 — 장소 관리 데모의 사장님 사진 1장이 업종 사진이라 인위적): 검토 대기열을 가게 5곳의 실사진(외관·실내·대표 메뉴, `public/demo/merchant/*.webp`, Unsplash — 실존 간판 글자는 지움)으로, 'A·B' 붙은 가게 이름을 지어낸 상호로 바꿨다.
-- 다음·미결: 엔진 검증(메뉴에서 감춤)·개발자 콘솔은 데모 없음(토스트 그대로).
-- 사람 작업: 없음.
-
-## 2026-11-25 — 가게 사진은 반드시 — 경주시 사진 켜기 + 사진 없는 음식점·카페에 업종 사진 표지
-
-- 도구·브랜치: Claude Code / `feat/category-photo`(main `fac2df3` 위)
-- 커밋: 웹 2건(기능 + 독립 검토 반영) + 이 기록
-- 한 것: 운영 DB 실측 음식점·카페 1,748곳 중 1,690곳이 사진 0장(카카오로 찾은 1,675곳은 카카오 API 가 사진을 주지 않아 전부). ① Repository Variable `GYEONGJU_CITY_PHOTO_ENABLED=true`(09-29 승인분, 웹 출처 '사진: 경주시'는 이미 배포돼 있었다) + 수동 적재 1회 → 경주시 사진 44곳 추가(`city_photo_added: 44`). ② 실사진(사장님·TourAPI·경주시)이 없거나 다 깨지면 업종 사진(20종, `public/category/*.webp` 약 1MB, Unsplash·Pexels 라이선스 — 출처 표기 의무 없음, 원본 목록은 `lib/categoryPhoto.ts` 끝)을 `PlacePhotoFallback` 의 배경 그림(`cover`, `<img>` 아님)으로 깐다. 업종은 `features.cuisine_tags`, 없으면 유형. 다섯 자리 모두(추천 카드·탐색 추천·대기 보드 카드·썸네일·코스). 관광지·문화시설은 그대로.
-- 동작 변화: 업종 사진은 실사진 후보가 아니다 — 대기 보드 '같은 대기면 사진 있는 곳 먼저'·출처 판정은 그대로 실사진만 본다. 저장 목록의 음식점·카페 카드에 표지가 생긴다(전에는 사진 없으면 표지 없음). '카카오맵에서 사진 보기' 버튼은 그대로. 실사진을 받는 중에는 업종 사진을 깔지 않는다(받는 동안 문양 판, 실패·없음일 때만 업종 사진). 탐색 추천·코스도 사장님 사진을 첫 후보로(전에는 두 화면만 빠져 있었다). 사장님 콘솔 ⑤ 가게 사진은 사진이 하나도 없는 가게에 '지금은 업종 대표 사진이 보여요' 안내.
-- 검증: `lib/categoryPhoto.test.ts`(로컬) · 나머지 web 게이트·e2e 는 PR CI.
-- 다음·미결: 실제 가게 사진을 늘리려면 Google Places 사진(유료·저장 제한) 검토는 사용자 결정 대기(이번엔 보류).
-- 사람 작업: 없음.
 
 ## 기록 규칙
 
