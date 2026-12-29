@@ -128,7 +128,7 @@ asyncio.run(main())"
 - [ ] **음식 카드 사진 — GitHub → Settings → Variables `GYEONGJU_CITY_PHOTO_ENABLED=true`**(10-10 PM 지적 "음식 카드에 사진이 안 뜬다"). 운영 음식점 1,121곳 중 1,082곳·카페 556곳 중 538곳이 사진이 없다 — 거의 전부 카카오 로컬 행이고 카카오 장소 API 는 사진을 주지 않는다. 경주시 「메뉴별음식점」 사진 보강은 이 변수가 꺼져 있어 `features.city_photo` 0행. 전제(웹 '사진: 경주시' 출처)는 main 에 있다(`lib/photoCredit.ts`). 켜면 다음 04:00 적재부터 매칭된 사진 없는 행에 들어간다(10-02 시뮬레이션 첫 밤 약 39곳 — 전체를 덮지는 못한다). 나머지는 카드의 '카카오맵에서 사진 보기'(PR #17)가 받는다.
 - [ ] **(선택) 휠체어·유모차 필터 데이터 — data.go.kr '한국관광공사_무장애 여행 정보'(15101897, KorWithService2) 활용신청**(10-10 PM "무장애 필터가 안 와닿는다"). 지금 판정은 TourAPI 상세 글에 '휠체어·엘리베이터' 같은 낱말이 있는지뿐이라 운영 1,728곳 중 2곳(김유신묘·천마총, 음식점·카페 0곳)이다. 신청되면 공식 항목(휠체어 대여·승강기·장애인 화장실 등)으로 적재·필터를 바꾼다(API — 밤 배포, 경주 표본 수는 적재 전엔 모름). 칩 이름은 10-10 '무장애' → '휠체어·유모차' 로 바꿨다(PR #17).
 - [ ] **심사 대비 배치 D(아래 2026-10-06) — D1 끝(2026-10-06 사용자 설정: Supabase Auth Rate Limits 익명 로그인 30 → **300/h per IP**, `DEPLOY_AND_ENV.md` 1-2)**: D2 끝(10-07 사용자 '계속' = 권장안 그대로 — ① 유지 ② 승인 ③ 34회 수용 ④ 데이터만 — ④ 숨기기 SQL 은 10-08 ~19:25 KST PM 적용, 아래 2026-10-09) — 당시 결정 4가지: ① 밤의 첫 화면 자동 칩 전환(계획 밖) 유지/끄기 ② 앞면 취향 일치율 규칙(60% 이상·후보마다 다를 때만, 50% 문턱 질문과 함께) ③ 차가운 심사 여정 Render 호출 수(계획 12회 — 잰 값은 아래) 수용 여부와 배포 직후 밤 5세션 스모크 ④ 관광지 1위가 교육청 체험관·상점가·먹자골목인 것(데이터·순위 — 21번 미룸, 데이터만 재분류 / 관광지 후보에서 제외 / I28 열린 관광지 단계 중 택1) · D3 심사 가게(이풍녀 구로쌈밥·맥심가옥) `coupon_rate` < 15% 와 `system_settings`(점검 꺼짐·공지 빔) 읽기 확인 — 심사 예상 주 아침마다 · D4 월정교 시드 연결만(PM_STEPS 6·7) · D5 반려동물 API 활용신청(🐾 원할 때) · D6 배포 뒤 `openapi@naver.com`·`openapi@gmail.com` 로그인 첫 화면 확인 · D7(선택) 심사일 전날 밤 API Keep-Warm 수동 1회.
-- [ ] **P2a shadow 게이트** — Render `AREA_DEMAND_SOURCE=shadow` 는 **2026-09-30 01:37 KST 가동**(사용자 설정, `/health`: ready·rows 5,352·lots 4·failures 0·동기화 31초). **10-01 01:37 이후**(재시작 1회 포함) 게이트와 go/no-go 측정 → `matrix`.
+- [ ] **P2a shadow 게이트** — Render `AREA_DEMAND_SOURCE=shadow` 는 **2026-09-30 01:37 KST 가동**(사용자 설정, `/health`: ready·rows 5,352·lots 4·failures 0·동기화 31초). **12-29 `/health` 확인**: 비교 6,547 · 행·값·전망 어긋남 0 · 탐침 실패 0 — 통과. **`edge` 150(2.3%)은 기준 2% 초과**, 표본 종류별 수·`failed` 는 로그로만 보인다. go/no-go 측정도 아직이다. 남은 것: Render 로그 `area_demand_shadow_diff`(kind=edge)·`area_demand_shadow_summary` 확인 → 측정 → `matrix`. 코드는 이미 운영에 있어 main 반영과 순서가 없다.
       순서·게이트·되돌림(`rpc`, 재시작 1~2분)·볼 것은 [`API_ARCHITECTURE_PLAN.md`](./API_ARCHITECTURE_PLAN.md) "P2a 전환 절차".
 - [ ] **P3 배치 A Render 로그 확인**(09-29 `f0f440b` 로 반영) — 예열은 Keep-Warm 워크플로가 이미 부른다(반영 뒤 06:53Z·10:36Z 실행). Render 로그에서 `walking_graph_presnap`·`warmup_run_done` 이 보이는지, `merchant_boost_timesale_fetch_failed`·`availability_evidence_unavailable`(추천·by-type·지도)이 늘지 않았는지. 되돌림 env `WALKING_ROUTE_KERNEL=legacy`(재시작) — 아래 2026-09-28e. 반영 전 PM 확인으로 적었던 두 가지(영업 근거 한 번 조회의 실패 범위가 `/infrastructures` 지도에도 적용 · 기존 테스트 두 곳 변경)는 이미 운영에 있다.
 - [ ] **P3 배치 B csr 로그 확인** — Render `WALKING_ROUTE_KERNEL=csr` 는 **2026-09-30 01:37 KST 설정**(shadow 와 같은 저장·재시작). `/health` 에는 커널 칸이 없어 로그로만 본다. 로그 `walking_graph_csr_loaded origin=bin`(적재 수십 ms)·`walking_graph_presnap kernel=csr`(시설 ~1,684곳) 확인, Render Metrics 메모리가 전보다 ~20MB 낮은지. 되돌림 `memo`(재시작). 아래 2026-09-29c.
@@ -204,6 +204,7 @@ asyncio.run(main())"
 
 ## 알려진 이슈
 
+- **경주 ITS 실시간 주차장이 4곳 → 1곳(12-29 확인)** — 경주시 공개 목록(`selectPisListAjax.do`)이 봉황대공영주차장(95면) 한 곳만 준다. 우리 코드가 거른 것이 아니다. 저장된 최근 56일에도 1곳뿐이다. 주차 기반 권역 수요·추정이 이 한 곳에 기댄다. 문서의 '4곳'·'880면'은 옛 값.
 결정이 필요한 것(①~③)과 알고 있지만 지금은 두는 것.
 
 - ① **집중률 상대지수를 절대 점유율처럼 섞는다** — `app/services/area_demand_service.py`의 0.7/0.3 블렌딩.
@@ -334,7 +335,7 @@ from checks order by seq;
 - 측정(처음 받는 JS gzip): 관제 대시보드 507→386KB · 사장님 콘솔 478→348KB · 저장 387→359KB. `/main` 은 410KB 그대로. 체감 속도와 운영 서버는 재지 않았다.
 - 검증: api ruff · pytest 4065 통과(1 skip) · web lint(0 error) · typecheck · build · test 138 중 137(`engineValidation` 은 이 PC 의 CRLF 문제) · e2e 573 통과(6 skip) · mobile typecheck · check:shared · test 100 · 스키마 파리티 · check-docs.
 - 다음·미결: main 반영은 사용자 지시(API 는 KST 밤). 'N시간 뒤' 첫 추천이 서버를 1초쯤 멈추는 문제는 코드로 고치지 않았다 — P2a `matrix` 전환으로 푼다. '오늘 방문한 곳 제외'는 사용자 결정으로 오늘(한국 날짜) 방문만 빼게 고쳤다(웹·앱).
-- 사람 작업: "사람 작업 대기" 12-29. 조회 인덱스 4개(`20261228090000`)는 12-29 사용자가 운영 DB 에 적용했다(확인 쿼리 24번 결과는 아직 못 받음).
+- 사람 작업: "사람 작업 대기" 12-29. 조회 인덱스 4개(`20261228090000`)는 12-29 사용자가 운영 DB 에 적용했다(4개 모두 있는 것까지 확인).
 
 ## 2026-12-20 — 재심사 대응 종료 · `rejudge` 원상 복귀를 `yunseong` 에 합침 · 초점은 모두의 창업 2라운드
 
