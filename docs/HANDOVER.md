@@ -75,7 +75,7 @@
 2. **사람 작업 대기** 처리 — 특히 오늘 밤 배포 전 10-31c 작업(Render 서울 대상지 변수·종로 이름 확인·마이그레이션 2개), `JWT_SECRET` 시크릿(주간 학습), 배치 D 의 D3·D6, 실사진 DB 정리 ①~③ 적용 여부(아래).
 3. **심사 화면 3차 남은 PM 결정** — 웹 수정(PR #14)은 10-09 main 반영. 남은 것은 순위·데이터 쪽 결정(아래 2026-10-09 "다음·미결").
 4. ~~PR #13 병합~~ — 11-19 `rejudge` 에 API·웹 커밋 둘을 옮겼다(e2e 수정은 PR #21 로 이미 main). 운영 반영은 Render Manual Deploy 때.
-5. 심사 뒤: "알려진 이슈" ①·② 결정 · 보안 진단 상·중 항목 · `ingest.yml` 리포트 artifact 보존 ·
+5. 심사 뒤: "알려진 이슈" ①·② 결정 · 보안 진단 중 항목 · `ingest.yml` 리포트 artifact 보존 ·
    `apps/web/lib`·`apps/api/app/services` 점진 이동(`AGENTS.md` "새 파일은 어디에") ·
    [`archive/IMPROVEMENT_PLAN.md`](./archive/IMPROVEMENT_PLAN.md) "2026-08-21 갱신" 절 미완 항목 재확인.
 
@@ -83,6 +83,7 @@
 
 외부 콘솔 접근이 필요해 코드로 못 하는 일. 끝나면 줄을 지우고 "최근 세션"에 한 줄 남긴다.
 
+- [ ] **(12-30) SQL 1건 적용** — 사용자 PC 의 `.claude/pending-sql/`(git 제외 — 상세는 로컬 메모). 적용한 뒤 그 파일을 `supabase/migrations/` 로 옮기고 `build_reset` 결과와 함께 커밋한다. 빠뜨리면 DB 를 다시 만들 때 사라진다.
 - [ ] **(12-29 모바일) Z Fold7 에 새 빌드를 깔고 확인** — 접고 펴기 · 추천 카드 넘기기(TalkBack 켜고도) · 대기 → 홈 2분 → 대기의 시각 · 10분 뒤 돌아왔을 때 위치 · 점검 화면이 풀리는지 · 애니메이션 끄기. 추천·코스가 채워진 화면은 에뮬레이터에서 못 봤다.
 - [ ] **(12-29) 최적화 배포 뒤 눈으로 확인** — `/main` 카드의 전화·주소와 지도 핀 · `/course` 지도 · 추천 미니맵(실제 카카오 키) · 관제 통계 리포트 주별 차트 · 이용 현황 7일/30일 · 앱에서 제외 켜기 → 방문 확인 → 추천 갱신. 
 - [ ] **(12-20 재심사 종료 ②) LLM 유지 여부** — Supabase 익명 로그인 한도는 12-29 에 30/h 로 되돌렸다(사용자). LLM(`LLM_ENABLED`)은 비용을 보고 유지할지 정한다. 재심사용 점검(배치 D 의 D3·D6·D7 · 제출 서류 API 주소)은 더 하지 않는다.
@@ -201,18 +202,11 @@ asyncio.run(main())"
 ## 알려진 이슈
 
 - **경주 ITS 실시간 주차장이 4곳 → 1곳(12-29 확인)** — 경주시 공개 목록(`selectPisListAjax.do`)이 봉황대공영주차장(95면) 한 곳만 준다. 우리 코드가 거른 것이 아니다. 저장된 최근 56일에도 1곳뿐이다. 주차 기반 권역 수요·추정이 이 한 곳에 기댄다. 문서의 '4곳'·'880면'은 옛 값.
-결정이 필요한 것(①~③)과 알고 있지만 지금은 두는 것.
+결정이 필요한 것(①·②)과 알고 있지만 지금은 두는 것.
 
 - ① **집중률 상대지수를 절대 점유율처럼 섞는다** — `app/services/area_demand_service.py`의 0.7/0.3 블렌딩.
   관광공사 집중률은 지점별 기준선 대비 상대값이라 "100 = 만석"이 아니다. 사용자에게 보이는 숫자가 바뀌는 문제라 데이터를 놓고 결정.
 - ② **developer의 좌석 방송이 `verified`로 학습에 들어간다** — 소유자가 아닌 사람의 방송은 `single_report`로 낮추는 안.
-- ③ **인증 없는·게스트 LLM/쓰기 경로에 유량 제한이 없다** — 순서는 아래 "보안 진단"대로: `travel-context/parse`·
-  `preferences/parse`(상) → `/voice/turn`·`events/track`·`search/ingest-request`. (`/reports/*` 는 2026-10-30 게스트 차단 + IP 쿨다운.)
-- **일요일 휴무 오판(버그, 10-31 재현) — `yunseong` 에서 고침(`9f3c77f` · `9b65fbe`, 아래 2026-10-31b), main 반영 전까지 운영은 그대로** — "매주 월요일 휴무"처럼 요일이 적힌 휴무 문구의 가게가 일요일마다 `closed_confirmed` 가 된다(운영 정규식이 '요일'의 '일'에 걸린다).
-  웹(`lib/restDate.ts`)도 같은 판정이라 **API·웹을 함께** 반영해야 고쳐진다(API 먼저 — 옛 API 는 새 웹의 `stroller` 요청을 거절한다). 상세는 [`PRODUCT_EVALUATION_PLAN.md`](./PRODUCT_EVALUATION_PLAN.md) §7 P0-1.
-- **게스트 차단 빈틈 — `yunseong` 에서 그림자 모드로 막음(`c1daf72`, 아래 2026-10-31c), main 반영 + `20261031130000` 적용 전까지 운영은 그대로** — 방문 확인의 체감 혼잡(`PATCH /recommendations/{id}/outcome` 의 `observed_congestion`)은 아직 게스트를 받는다.
-  DB 트리거가 `user_report` 로 옮겨 계정 둘이 일치하면 corroborated 가 된다(`20260820123000:83-95`). 같은 문서 P0-2 · D3. `c1daf72` 보안 검토 지적은 후속 커밋에서 고쳤다(모든 로그인 경로 CAPTCHA 토큰 · 옛 RPC 폴백은 게스트 평가만 · 등록 사용자 방문 답은 예전처럼 제한 없음 · 게스트 30분 쿨다운 · 앱 안 개인정보 안내).
-- **main 의 e2e 가 KST 23:29 이후 CI 에서 실패한다(PR #13 병합 전까지)** — e2e 고정 장소가 '하루 종일'을 `'00:00~23:59'` 로 적어, 앱의 '도착 뒤 30분 안 마감 제외'(`lib/restDate.ts` `isRecommendationOpen`)에 밤마다 걸린다. 앱 버그가 아니라 시험 고정값 문제. 고침은 #13 의 `c678db4`(`'24시간'`). 그 전에 밤 main CI 가 빨가면 rec-card·category-chips·doc-crosswalk 음성부터 의심.
 - 스테이징이 없다 — **실 DB는 읽기만**, 쓰기 검증은 로컬 대역으로(08-28에 실 DB에 가짜 verified 3행을 쓴 전례).
 - 프로필 캐시가 프로세스 내부(30초) — 워커 1개라 지금은 무해, `--workers N`을 붙이면 공유 무효화 필요.
 - 메인 지도 `/infrastructures` 응답이 2.5초 경계에 걸려 폴백 경로로 돌던 문제는 타임아웃을 4초로 올려 완화(08-28).
@@ -227,10 +221,6 @@ asyncio.run(main())"
 
 결정·구현이 필요한 순서. 각 항목은 코드 근거가 있고, 고치기 전 재검증할 것.
 
-- **상 — 비인증·게스트 LLM 호출이 무제한.** `POST /travel-context/parse`(인증·제한 없음, `routers/travel_context.py`)와
-  `POST /preferences/parse`(익명 JWT 허용, 제한 없음)는 요청마다 Upstage 호출을 낼 수 있다. 일일 예산은 검색 재작성에만 있다
-  (`config.py` `SEARCH_REWRITE_DAILY_BUDGET`). 조치: `routers/search.py`의 `_check_rate_limit`를 두 경로에 재사용 +
-  `services/llm_client.py`에 전역 일일 예산 + `preferences/parse`는 `is_anonymous` 거부.
 - **중 — X-Forwarded-For 해석 방향 미검증.** 모든 IP 리미터(검색·추적·음성·실시간 상세, 2026-10-30 부터 제보 쿨다운도)가
   `app/core/client_ip.py` 한 함수로 마지막 항목을 쓴다. Render가 hop을 덧붙이면 전원이 한 키(자기 DoS — 제보는 같은 장소 30분에
   한 계정만), 아니면 첫 항목이 위조 가능. 조치: Render에서 원 헤더를 1회 로깅해 모양을 확인한 뒤 그 함수에서
@@ -238,8 +228,7 @@ asyncio.run(main())"
 - **중 — 토큰 회전**: 위 "사람 작업 대기"의 `ADMIN_API_TOKEN` 회전. (CORS 는 2026-11-10 엄격 모드 확인 — `ALLOWED_ORIGINS`
   에 든 출처만 그 이름으로 응답 + credentials. Vercel·`nextspot.expo.app`·`localhost:3000` 200.)
 - **하** — `bvr_insert_own` RLS에 `document_path` 접두 검사가 없다(API만 검사) → 마이그레이션에
-  `document_path IS NULL OR document_path LIKE auth.uid()::text || '/%'` 추가 · `LEGACY_CONSOLE_TOKENS=true`인데 토큰이 코드
-  기본값이면 부팅 거부 · Dockerfile 비루트 `USER` · 운영에서 `/docs` 노출 유지 여부 결정 · JWT `issuer` 검증 추가와
+  `document_path IS NULL OR document_path LIKE auth.uid()::text || '/%'` 추가 · Dockerfile 비루트 `USER` · 운영에서 `/docs` 노출 유지 여부 결정 · JWT `issuer` 검증 추가와
   `compare_digest`에 bytes(비ASCII 헤더 500 방지) · 파이썬 의존성 잠금 파일 + `pip-audit` CI · Actions 액션 SHA 고정.
 - **양호 — 건드리지 말 것**: 추적 파일·이력에 시크릿 없음 · 전 테이블 RLS + `users.role` 상승 이중 차단(정책+트리거) ·
   SECURITY DEFINER RPC 전부 PUBLIC/anon/authenticated에서 REVOKE · 버킷 비공개·서명 URL 300초·심사 후 증빙 삭제 ·
@@ -322,13 +311,14 @@ from checks order by seq;
 
 최신이 위. 10개를 넘으면 가장 오래된 항목을 `archive/HANDOVER_LOG.md` 맨 위로 옮긴다.
 
-## 2026-12-30b — 코드 점검 뒤 수정 여덟 가지 — 적재 승인·장소 숨기기·공유 방문·모바일 테스트 · 동시 저장 충돌
+## 2026-12-30b — 코드 점검 뒤 수정 — 적재 승인·장소 숨기기·공유 방문·모바일 테스트 · 동시 저장 충돌 · 안 쓰는 코드
 
 - 도구·브랜치: Claude Code / yunseong
 - 한 것: ① 적재 승인은 없는 장소만 넣는다(있는 장소는 그대로 두고 요청만 닫는다). ② 관제의 장소 '삭제'는 '숨기기'가 됐다 — 행·쿠폰·소유권·혼잡 기록이 남고 밤 적재가 다시 켜지 않는다. ③ 공유 링크 방문 기록을 서버가 받는다. ④ CI 가 모바일 단위 테스트를 돌린다.
 - 이어서 한 것(동시 저장): ⑤ 사업자 신청 — 심사자가 권한을 주기 전에 신청을 잡고(`reviewed_by`), 잡힌 신청은 신청자가 수정·철회할 수 없다(409). 승인이 도중에 실패하면 심사자가 **다시 승인**해야 풀린다. ⑥ 쿠폰은 먼저 누른 기기의 사용 시각만 남는다. ⑦ 좌석 상태와 숨기기는 `merge_facility_features` 로 쓴다(읽은 뒤 바뀐 행이면 다시 읽어 합친다). ⑧ 이용 기록에 목록·객체 값이 오면 500 대신 422.
+- 마지막 묶음: ⑨ 권한 조회가 다른 사람의 조회를 기다리지 않고, 조회하는 사이에 바뀐 권한은 캐시하지 않는다. ⑩ 아무도 안 부르던 `POST /coupons/issue` 와 폐지한 `X-Merchant-Token` 코드·설정을 지웠다(발급은 추천 수락·제보 보상 경로 그대로, 기계 토큰도 그대로). ⑪ IP 제한 표에서 지난 항목을 1분마다 지운다. ⑫ 이 문서의 끝난 이슈를 지웠다.
 - 숨긴 장소: 추천·지도·공유 코스에서 빠지고 새 쿠폰이 나가지 않는다. 되돌리는 화면은 없다 — `update public.facilities set is_active = true, features = features - 'manual_hidden' where id = '…';`
-- 검증: pytest 4,134 · ruff · web lint/typecheck/test/build · 관제·코스 e2e 60 · 모바일 typecheck·테스트 104 파일 · check-docs. 운영 DB 에는 쓰지 않았다.
+- 검증: pytest 4,124 · ruff · web lint/typecheck/test/build · 관제·코스 e2e 60 · 모바일 typecheck·테스트 104 파일 · check-docs. 운영 DB 에는 쓰지 않았다.
 - 다음·미결: main 반영 전(사용자 지시 때). 모바일 공유 코스의 변경은 새 앱 빌드부터.
 
 ## 2026-12-30 — 3차 최적화 — 첫 화면·칩·추천 시간, 켜 둔 화면과 음성 버그 (묶음 1·2 끝)
