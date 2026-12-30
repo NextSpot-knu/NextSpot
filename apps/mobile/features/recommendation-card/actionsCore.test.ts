@@ -57,8 +57,8 @@ async function main() {
   assert.equal(nextCandidateAfter(list, 'c', new Set(['a', 'b'])), null);
   assert.equal(nextCandidateAfter([], 'a', new Set()), null);
 
-  // 거절은 오늘 휴무 '확정' 곳을 건너뛴다 — 킵은 거르지 않는다 (G3-24)
-  const todayRest = `매주 ${'일월화수목금토'[new Date().getDay()]}요일`;
+  // 거절은 오늘 휴무 '확정' 곳을 건너뛴다 — 킵은 거르지 않는다 (G3-24). 오늘은 경주 시간 기준이라 CI(UTC)에서도 KST 요일로 만든다
+  const todayRest = `매주 ${'일월화수목금토'[new Date(Date.now() + 9 * 3600_000).getUTCDay()]}요일`;
   const withClosed = [cand('a'), cand('b', { facility: { ...cand('b').facility, features: { rest_date_raw: todayRest } } }), cand('c')];
   assert.equal(nextCandidateAfter(withClosed, 'a', new Set(), { skipClosedToday: true })?.facility.id, 'c');
   assert.equal(nextCandidateAfter(withClosed, 'a', new Set())?.facility.id, 'b');
