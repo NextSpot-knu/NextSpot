@@ -396,9 +396,7 @@ a.shortcutRow:hover {
   height: 40px;
   display: grid;
   place-items: center;
-  border-radius: 12px;
   color: var(--color-gold-deep);
-  background: color-mix(in srgb, var(--color-gold) 18%, transparent);
 }
 
 .shortcutText {

@@ -25,14 +25,13 @@ const ICONS: Record<FeatureShortcutKey, LucideIcon> = {
   console: Building2,
 };
 
-/** 줄 머리 — 아이콘 상자 40 · 번호 13 · 이름 15/750 · 설명 13. */
+/** 줄 머리 — 아이콘 칸 40(바탕 없음) · 번호 13 · 이름 15/750 · 설명 13. */
 function RowText({ keyName, index }: { keyName: FeatureShortcutKey; index: number }) {
   const t = useT();
   return (
     <>
       <View
-        className="h-[40px] w-[40px] items-center justify-center rounded-xl"
-        style={{ backgroundColor: 'rgba(193, 154, 62, 0.18)' }}
+        className="h-[40px] w-[40px] items-center justify-center"
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
