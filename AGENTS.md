@@ -48,6 +48,7 @@ SPOT(Smart Place Optimization for Tourism) 점수로 분산·재배치하는 AI 
 |---|---|
 | web | `npm run lint && npm run typecheck && npm run test && npm run build` (`apps/web`) |
 | api | `python -m ruff check . && python -m pytest -q` (`apps/api`, Python **3.11**, `PYTHONUTF8=1`) |
+| mobile | `npm run typecheck && npm run check:shared && npm test` (`apps/mobile`) |
 | 스키마 파리티 | `node scripts/build_reset.mjs && git diff --exit-code supabase/RESET_AND_SETUP.sql` (루트) |
 | 문서 | `node scripts/check-docs.mjs` (루트) — 색인 · 링크 · HANDOVER 형식 |
 | e2e (CI에서 자동) | `npm run test:e2e` (`apps/web`, Playwright Chromium 390px · 4로케일) |
