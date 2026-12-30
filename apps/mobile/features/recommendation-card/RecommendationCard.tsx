@@ -985,7 +985,7 @@ function AcceptButton({ label, aria, confirmed, onPress, peek = false }: { label
           <Icon icon={Check} size={14} color="white" />
         </View>
       )}
-      <Text className="shrink text-center text-[12px] leading-[15px] text-white" weight="bold">{label}</Text>
+      <Text className="shrink text-center text-[12px] leading-[15px] text-white" weight="bold" textBreakStrategy="balanced">{label}</Text>
     </Pressable>
   );
 }
@@ -1182,11 +1182,11 @@ function FullBody(p: FullBodyProps) {
             <View
               className={cn(
                 'rounded-md border px-[8px] py-[2px]',
-                model.chipArrivalAction === 'choose_calmer' ? 'border-jade/30 bg-jade/10' : 'border-sky-500-web/25 bg-sky-500-web/10',
+                model.chipArrivalAction === 'choose_calmer' ? 'border-jade/30 bg-jade/10' : 'border-gold/30 bg-gold/10',
               )}
             >
               <Text
-                className={cn('text-[11px] leading-[16.5px]', model.chipArrivalAction === 'choose_calmer' ? 'text-jade' : 'text-sky-700-web')}
+                className={cn('text-[11px] leading-[16.5px]', model.chipArrivalAction === 'choose_calmer' ? 'text-jade' : 'text-gold-deep')}
                 weight="bold"
                 numberOfLines={1}
               >
@@ -1584,24 +1584,14 @@ function WhyPanel(p: FullBodyProps) {
   return (
     <View className="gap-[12px] border-t border-line px-[12px] pb-[12px] pt-[12px]">
       {p.comparisonReason && !spotReasonOnFace && (
-        <View className="rounded-xl border border-jade/20 bg-jade/5 px-[12px] py-[8px]">
+        <View>
           <Text className="text-[10px] leading-[15px] text-jade" weight="extrabold">{t('recommend.spotComparison.current')}</Text>
           <Text className="mt-[2px] text-[11px] leading-[15.125px]" weight="semibold">{p.comparisonReason}</Text>
         </View>
       )}
 
       <View className="flex-row gap-[8px]">
-        <View className="min-w-0 flex-1 justify-center overflow-hidden rounded-2xl border border-gold/20 p-[12px]">
-          <Gradient
-            colors={['rgba(193, 154, 62, 0.10)', 'rgba(193, 154, 62, 0.05)']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-            pointerEvents="none"
-          />
-          <View className="absolute right-0 top-0 p-[8px] opacity-20" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Icon icon={Clock} size={24} color="gold" />
-          </View>
+        <View className="min-w-0 flex-1">
           <Text className="mb-[4px] text-[10px] leading-[15px] text-muk-soft" weight="semibold">{t(times.waitMin !== null ? 'card.totalTime' : 'card.walkTime')}</Text>
           <View className="mb-[6px] flex-row items-baseline gap-[4px]">
             <Text className="text-[24px] leading-[32px]" weight="black">{times.totalMin}</Text>
@@ -1624,13 +1614,13 @@ function WhyPanel(p: FullBodyProps) {
             </Text>
           )}
         </View>
-        <View className="w-[110px] items-center justify-center rounded-2xl border border-line bg-hanji-deep p-[12px]">
-          <Text className="mb-[4px] text-center text-[10px] leading-[15px] text-muk-soft" weight="semibold">{t('card.prefMatch')}</Text>
+        <View className="w-[110px]">
+          <Text className="mb-[4px] text-[10px] leading-[15px] text-muk-soft" weight="semibold">{t('card.prefMatch')}</Text>
           <View className="mb-[4px] flex-row items-baseline gap-[2px]">
             <Text className="text-[20px] leading-[28px] text-jade" weight="black">{model.preferencePercent !== null ? <CountUpText target={model.preferencePercent} rollKey={p.countKey} /> : '–'}</Text>
             <Text className="text-[12px] leading-[16px] text-jade/80" weight="bold">%</Text>
           </View>
-          <Text className="mt-[2px] text-center text-[10px] leading-[15px] text-muk-soft" numberOfLines={2}>{t('card.prefBasis')}</Text>
+          <Text className="mt-[2px] text-[10px] leading-[15px] text-muk-soft" numberOfLines={2}>{t('card.prefBasis')}</Text>
         </View>
       </View>
 
@@ -1665,31 +1655,31 @@ function WhyPanel(p: FullBodyProps) {
       {model.licenseLine && <Text className="text-[10px] leading-[15px] text-muk-soft">{model.licenseLine}</Text>}
 
       {a && (
-        // 주변 붐빔 근거 — 하늘색 상자(주차) · 남색 상자(관광), 웹 Tailwind v4 sky/indigo(G3-17).
-        <View className="rounded-xl border border-sky-500-web/20 bg-sky-500-web/10 px-[12px] py-[8px]">
+        // 주변 붐빔 근거 — 한지 진 상자 하나, 주차 · 관광은 선으로만 나눈다(웹과 같음).
+        <View className="rounded-xl bg-hanji-deep px-[12px] py-[8px]">
           <View className="flex-row items-center justify-between gap-[8px]">
-            <Text className="min-w-0 flex-1 text-[11px] leading-[13.75px] text-sky-800-web" weight="bold">{a.title}</Text>
-            {a.mode && <Text className="text-[10px] leading-[13.75px] text-sky-700-web">{a.mode}</Text>}
+            <Text className="min-w-0 flex-1 text-[11px] leading-[13.75px]" weight="bold">{a.title}</Text>
+            {a.mode && <Text className="text-[10px] leading-[13.75px] text-muk-soft">{a.mode}</Text>}
           </View>
-          {a.action && <Text className="mt-[6px] text-[11px] leading-[13.75px] text-sky-900-web" weight="extrabold">{a.action}</Text>}
-          {a.rank && <Text className="mt-[4px] text-[11px] leading-[13.75px] text-sky-800-web">{a.rank}</Text>}
-          {a.delayed && <Text className="mt-[4px] text-[11px] leading-[13.75px] text-sky-800-web">{a.delayed}</Text>}
-          {a.compositeHint && <Text className="mt-[4px] text-[11px] leading-[13.75px] text-sky-800-web/80">{t('recommend.areaDemandCompositeHint')}</Text>}
+          {a.action && <Text className="mt-[6px] text-[11px] leading-[13.75px]" weight="extrabold">{a.action}</Text>}
+          {a.rank && <Text className="mt-[4px] text-[11px] leading-[13.75px]">{a.rank}</Text>}
+          {a.delayed && <Text className="mt-[4px] text-[11px] leading-[13.75px]">{a.delayed}</Text>}
+          {a.compositeHint && <Text className="mt-[4px] text-[11px] leading-[13.75px] text-muk-soft">{t('recommend.areaDemandCompositeHint')}</Text>}
           {a.parking && (
-            <View className="mt-[8px] rounded-lg border border-sky-500-web/20 bg-white/55 px-[10px] py-[8px]">
-              <Text className="text-[11px] leading-[13.75px] text-sky-900-web" weight="bold">{a.parking.title}</Text>
-              <Text className="mt-[2px] text-[10px] leading-[13.75px] text-sky-700-web">{a.parking.sub}</Text>
+            <View className="mt-[8px] border-t border-line pt-[8px]">
+              <Text className="text-[11px] leading-[13.75px]" weight="bold">{a.parking.title}</Text>
+              <Text className="mt-[2px] text-[10px] leading-[13.75px] text-muk-soft">{a.parking.sub}</Text>
             </View>
           )}
           {a.tourism && (
-            <View className="mt-[8px] rounded-lg border border-indigo-500-web/20 bg-white/55 px-[10px] py-[8px]">
-              <Text className="text-[11px] leading-[13.75px] text-indigo-900-web" weight="bold">{a.tourism.title}</Text>
-              <Text className="mt-[2px] text-[10px] leading-[13.75px] text-indigo-700-web">{a.tourism.sub}</Text>
-              <Text className="mt-[4px] text-[10px] leading-[13.75px] text-indigo-700-web/90">{a.tourism.disclaimer}</Text>
+            <View className="mt-[8px] border-t border-line pt-[8px]">
+              <Text className="text-[11px] leading-[13.75px]" weight="bold">{a.tourism.title}</Text>
+              <Text className="mt-[2px] text-[10px] leading-[13.75px] text-muk-soft">{a.tourism.sub}</Text>
+              <Text className="mt-[4px] text-[10px] leading-[13.75px] text-muk-soft">{a.tourism.disclaimer}</Text>
             </View>
           )}
-          {a.sources && <Text className="mt-[4px] text-[10px] leading-[13.75px] text-sky-700-web">{a.sources}</Text>}
-          {a.confidence && <Text className="mt-[4px] text-[10px] leading-[13.75px] text-sky-700-web">{a.confidence}</Text>}
+          {a.sources && <Text className="mt-[4px] text-[10px] leading-[13.75px] text-muk-soft">{a.sources}</Text>}
+          {a.confidence && <Text className="mt-[4px] text-[10px] leading-[13.75px] text-muk-soft">{a.confidence}</Text>}
         </View>
       )}
       {model.eventLine && (
@@ -1724,7 +1714,7 @@ function Timeline({ t, now, times, type }: { t: TFn; now: Date; times: CardModel
     </View>
   );
   return (
-    <View className="rounded-2xl border border-line bg-hanji-deep px-[16px] py-[12px]">
+    <View className="rounded-2xl bg-hanji-deep px-[16px] py-[12px]">
       <View className="mt-[4px] flex-row items-start justify-between">
         <View className="absolute left-[16px] right-[16px] top-[3px] h-[2px] bg-line" />
         {stop(now, t('card.depart'), 'bg-gold')}

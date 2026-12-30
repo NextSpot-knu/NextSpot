@@ -129,8 +129,9 @@ export function spotComparisonsById(visibleRecs: readonly RecommendationResponse
 /**
  * 카드의 '추천 이유'(1위 대비) — 비교 문장의 순위가 카드의 목록 순위와 같을 때만(웹 :4788-4791, I05 j).
  * 직접 고른 곳(userPicked)은 목록 순위가 없어 넘기지 않는다.
+ * 1위는 할인이 있을 때만 — 취향 · 도보만이면 '추천 근거 자세히' 의 두 숫자와 같은 말이다(웹과 같음).
  */
-export function comparisonFor<T extends { rank: number }>(
+export function comparisonFor<T extends { rank: number; couponPercent: number }>(
   comparisons: ReadonlyMap<string, T>,
   candidate: SheetCandidate | null,
   visibleRecs: readonly RecommendationResponse[],
@@ -139,7 +140,7 @@ export function comparisonFor<T extends { rank: number }>(
   const id = String(candidate.facility.id);
   const index = visibleRecs.findIndex((r) => String(r.facility.id) === id);
   const comparison = comparisons.get(id);
-  return comparison && index >= 0 && comparison.rank === index + 1 ? comparison : null;
+  return comparison && index >= 0 && comparison.rank === index + 1 && (index > 0 || comparison.couponPercent >= 1) ? comparison : null;
 }
 
 export type CardStatus = 'ready' | 'loading' | 'error';

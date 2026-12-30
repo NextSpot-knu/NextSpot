@@ -141,7 +141,7 @@ function ParkingCard({ lot, onClose }: { lot: ParkingLot; onClose: () => void })
     >
       <View className="flex-row items-start justify-between gap-[12px]">
         <View className="min-w-0 flex-1">
-          <Text className="text-[10px] text-sky-700-web" weight="bold">
+          <Text className="text-[10px] text-gold-deep" weight="bold">
             {t('map.parkingEyebrow')}
           </Text>
           <Text role="heading" className="mt-[4px] text-lg text-muk" weight="bold">

@@ -89,6 +89,9 @@ assert.equal(comparisonFor(comparisons, visible[1], visible)?.rank, 2);
 assert.equal(comparisonFor(comparisons, { ...visible[1], userPicked: true }, visible), null);
 assert.equal(comparisonFor(comparisons, visible[1], [visible[0], visible[2], visible[1]]), null, '순위가 어긋나면 넘기지 않는다');
 assert.equal(comparisonFor(comparisons, null, visible), null);
+assert.equal(comparisonFor(comparisons, visible[0], visible), null, '할인 없는 1위는 두 숫자와 같은 말이라 넘기지 않는다');
+const withCoupon = { ...visible[0], facility: { ...visible[0].facility, couponRate: 0.1 } };
+assert.equal(comparisonFor(spotComparisonsById([withCoupon, visible[1]]), withCoupon, [withCoupon, visible[1]])?.couponPercent, 10);
 
 // 카드 자리 상태 — 로딩(G3-25) · 오류(G3-26) · 0곳은 ready(제안 상자 G3-27)
 const base = { hasFacilities: true, recsLoaded: false, recsFailed: false, hasSelection: false, searching: false };

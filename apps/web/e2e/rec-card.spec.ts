@@ -270,6 +270,8 @@ test('추천 근거 자세히 stays closed until asked and holds the tiles and t
   await expect(panel.getByText('도보 시간', { exact: true })).toBeVisible();
   await expect(panel).toContainText('공영주차 실측 수요');
   await expect(panel).toContainText('관광 인기도');
+  // 할인 없는 1위의 '추천 이유'(취향 · 도보)는 두 숫자와 같은 말이라 되풀이하지 않는다.
+  await expect(panel.getByText('추천 이유', { exact: true })).toHaveCount(0);
 });
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -629,6 +631,11 @@ for (const viewport of PHONES) {
       expect(peekText.match(/도보 \d+분/g)?.length ?? 0, peekText).toBe(1);
       await expandPeek(page);
       await expect(card(page).getByText(/대릉원 혼잡 → 경주 계림 한산/)).toBeVisible();
+      // 음성 알약은 펼쳐도 손잡이 줄에 있다 — 가치 문장 상자 안에서 빈 줄을 만들지 않는다.
+      await expect.poll(async () => {
+        const [pill, box] = await Promise.all([card(page).getByRole('button', { name: 'AI 음성 추천 듣기' }).boundingBox(), card(page).getByTestId('value-box').boundingBox()]);
+        return pill!.y + pill!.height - box!.y;
+      }).toBeLessThanOrEqual(1);
       await expect(card(page).getByTestId('card-photo')).toBeVisible();
       const details = card(page).getByRole('button', { name: '상세 정보 펼치기' });
       await details.scrollIntoViewIfNeeded();

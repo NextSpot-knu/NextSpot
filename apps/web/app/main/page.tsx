@@ -1120,7 +1120,7 @@ export default function MainPage() {
     }));
     return new Map(comparisons.map((comparison) => [
       comparison.id,
-      { rank: comparison.rank, text: formatSpotComparison(t, comparison) },
+      { rank: comparison.rank, couponPercent: comparison.couponPercent, text: formatSpotComparison(t, comparison) },
     ]));
   }, [rankedFacilities, rejectedIds, savedIds, t]);
 
@@ -4706,7 +4706,7 @@ export default function MainPage() {
           <div className="pointer-events-auto rounded-3xl border border-line bg-white/95 p-5 shadow-[0_8px_30px_rgba(43,35,32,0.16)] backdrop-blur">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-bold text-sky-700">{t('map.parkingEyebrow')}</p>
+                <p className="text-[10px] font-bold text-gold-deep">{t('map.parkingEyebrow')}</p>
                 <h3 className="mt-1 text-lg font-bold text-muk">{selectedParkingLot.name}</h3>
                 <p className="mt-1 text-xs text-muk-soft">
                   {t('map.parkingDistance', { n: Math.ceil(selectedParkingLot.distanceM).toLocaleString() })}
@@ -4826,9 +4826,10 @@ export default function MainPage() {
                 const listIndex = visibleList.findIndex((f) => String(f.id) === String(selectedFacility.id));
                 const forcedSelected = selectedFacility.pickKind === 'search' || selectedFacility.pickKind === 'place';
                 const listRank = forcedSelected || listIndex < 0 ? null : listIndex + 1;
-                // '추천 이유'(베스트 대비 차이)는 그 문장의 순위가 카드의 순위와 같을 때만(I05 j).
+                // '추천 이유'(베스트 대비 차이)는 그 문장의 순위가 카드의 순위와 같을 때만(I05 j). 1위는 할인이 있을 때만 —
+                // 취향 · 도보만이면 '추천 근거 자세히' 의 두 숫자와 같은 말이다.
                 const comparison = spotComparisonById.get(String(selectedFacility.id));
-                const spotComparisonReason = comparison && listRank !== null && comparison.rank === listRank
+                const spotComparisonReason = comparison && listRank !== null && comparison.rank === listRank && (listRank > 1 || comparison.couponPercent >= 1)
                   ? comparison.text
                   : undefined;
                 // 카드 첫 상자의 '🕒 … 기준' — 혼잡 예측 +N시간이면 '+N시간 후', 요일 프리셋이면 그 라벨.

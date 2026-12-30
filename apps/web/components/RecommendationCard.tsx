@@ -1317,7 +1317,7 @@ export function RecommendationCard({
               {t(isMinimized ? 'card.peek.expand' : 'card.peek.collapse')}
             </span>
           </button>
-          {voiceSlot && isMinimized && <div className="shrink-0 pt-1">{voiceSlot}</div>}
+          {voiceSlot && <div className="shrink-0 pt-1">{voiceSlot}</div>}
         </div>
       ) : (
       <div
@@ -1474,7 +1474,7 @@ export function RecommendationCard({
               {t('card.arrivalLine', { depart: formatTime(currentTime), arrive: formatTime(arrivalTime) })}
             </span>
           )}
-          {voiceSlot && <div className="ml-auto shrink-0">{voiceSlot}</div>}
+          {voiceSlot && !peekMode && <div className="ml-auto shrink-0">{voiceSlot}</div>}
         </div>
         {foodHeadline || compareHeaderText ? (
           <p className="mt-0.5 break-keep text-[16px] md:text-[17px] xl:text-[18px] font-extrabold leading-snug text-muk" data-testid="value-sentence">
@@ -1507,10 +1507,10 @@ export function RecommendationCard({
           </div>
         )}
       </div>
-      ) : (conditionChips || voiceSlot) ? (
+      ) : (conditionChips || (voiceSlot && !peekMode)) ? (
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">{conditionChips}</div>
-          {voiceSlot && <div className="shrink-0">{voiceSlot}</div>}
+          {voiceSlot && !peekMode && <div className="shrink-0">{voiceSlot}</div>}
         </div>
       ) : null}
 
@@ -1608,7 +1608,7 @@ export function RecommendationCard({
               <span className={`whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-bold ${
                 chipArrivalAction === 'choose_calmer'
                   ? 'bg-jade/10 border-jade/30 text-jade'
-                  : 'bg-sky-500/10 border-sky-500/25 text-sky-700'
+                  : 'bg-gold/10 border-gold/30 text-gold-deep'
               }`}>
                 {t(chipArrivalAction === 'choose_calmer'
                   ? 'recommend.alternativeBasis.crowd'
@@ -1929,9 +1929,9 @@ export function RecommendationCard({
               {whyOpen && (
               <div id={whyPanelId} className="space-y-3 border-t border-line px-3 pb-3 pt-3" data-testid="why-panel">
 
-              {/* 1위의 '추천 이유'(가치 문장과 같은 말이라 얼굴에서 뺐다). */}
+              {/* 1위의 '추천 이유' — 할인이 있을 때만 온다(취향 · 도보만이면 바로 아래 두 숫자와 같은 말이라 화면이 넘기지 않는다). */}
               {spotComparisonReason && !spotReasonOnFace && (
-                <div className="rounded-xl border border-jade/20 bg-jade/5 px-3 py-2">
+                <div>
                   <p className="text-[10px] font-extrabold text-jade">{t('recommend.spotComparison.current')}</p>
                   <p className="mt-0.5 text-[11px] font-semibold leading-snug text-muk">{spotComparisonReason}</p>
                 </div>
@@ -1939,10 +1939,7 @@ export function RecommendationCard({
 
               {/* SPOT 타일 — 보여 줄 대기가 있으면 '총 소요 시간 = 대기 + 이동', 없으면 '도보 시간' 하나. */}
               <div className="flex gap-2">
-                <div className="flex-1 bg-gradient-to-br from-gold/10 to-gold/5 border border-gold/20 rounded-2xl p-3 flex flex-col justify-center relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-2 opacity-20">
-                    <Clock size={24} className="text-gold" />
-                  </div>
+                <div className="flex-1 flex flex-col">
                   <span className="text-muk-soft text-[10px] font-semibold mb-1">{t(waitMins !== null ? 'card.totalTime' : 'card.walkTime')}</span>
                   <div className="flex items-baseline gap-1 mb-1.5">
                     <span className="text-2xl font-black text-muk">{times.totalMin}</span>
@@ -1961,7 +1958,7 @@ export function RecommendationCard({
                     </span>
                   )}
                 </div>
-                <div className="w-[110px] bg-hanji-deep border border-line rounded-2xl p-3 flex flex-col justify-center items-center text-center">
+                <div className="w-[110px] flex flex-col">
                   <span className="text-muk-soft text-[10px] font-semibold mb-1">{t('card.prefMatch')}</span>
                   <div className="flex items-baseline gap-0.5 mb-1">
                     <span className="text-xl font-black text-jade">{preferencePercent}</span>
@@ -1973,7 +1970,7 @@ export function RecommendationCard({
 
               {/* 출발 → 도착 → (대기 뒤) 이용 타임라인 */}
               {currentTime && arrivalTime && (
-                <div className="bg-hanji-deep border border-line rounded-2xl px-4 py-3 flex flex-col gap-3">
+                <div className="bg-hanji-deep rounded-2xl px-4 py-3 flex flex-col gap-3">
                   <div className="flex items-start justify-between relative mt-1">
                     <div className="absolute top-[3px] left-4 right-4 h-[2px] bg-line z-0" />
                     <div className={`absolute top-[-10px] ${serviceTime ? 'left-[25%]' : 'left-1/2'} -translate-x-1/2 z-10`}>
@@ -2058,7 +2055,7 @@ export function RecommendationCard({
 
               {/* 주변 붐빔 근거(공영주차 실측 · 관광 수요 전망) — 근거를 보고 싶은 사람만 여기서 본다. */}
               {typeof areaDemandLevel === 'number' && (
-                <div className="text-[11px] leading-snug text-sky-800 bg-sky-500/10 border border-sky-500/20 rounded-xl px-3 py-2">
+                <div className="text-[11px] leading-snug text-muk bg-hanji-deep rounded-xl px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold">
                       {areaDemandTourismEvidence
@@ -2069,7 +2066,7 @@ export function RecommendationCard({
                             : 'recommend.parkingEvidenceLive')}: ${congestionLabel(areaDemandParkingEvidence.level)}`
                           : `${t('recommend.areaDemand')}: ${congestionLabel(areaDemandLevel)}`}
                     </span>
-                    {demandDisclosure.showQualitativeLevel && <span className="text-[10px] text-sky-700">
+                    {demandDisclosure.showQualitativeLevel && <span className="text-[10px] text-muk-soft">
                       {t(areaDemandMode === 'live'
                         ? 'recommend.areaDemandLive'
                         : areaDemandMode === 'forecast'
@@ -2078,14 +2075,14 @@ export function RecommendationCard({
                     </span>}
                   </div>
                   {demandDisclosure.showQualitativeLevel && arrivalAction && (
-                    <p className="mt-1.5 font-extrabold text-sky-900">
+                    <p className="mt-1.5 font-extrabold">
                       {t(`recommend.arrivalAction.${arrivalAction}`, {
                         n: recommendedDepartureDelayMinutes ?? 30,
                       })}
                     </p>
                   )}
                   {demandDisclosure.showQualitativeLevel && areaDemandDistinguishable && areaDemandRank && areaDemandComparableCount && (
-                    <p className="mt-1 text-sky-800">
+                    <p className="mt-1">
                       {t(areaDemandRank === 1 ? 'recommend.areaDemandRankTop' : 'recommend.areaDemandRank', {
                         rank: areaDemandRank,
                         total: areaDemandComparableCount,
@@ -2096,7 +2093,7 @@ export function RecommendationCard({
                     </p>
                   )}
                   {demandDisclosure.showQualitativeLevel && arrivalAction === 'wait_then_go' && typeof delayedAreaDemandLevel === 'number' && (
-                    <p className="mt-1 text-sky-800">
+                    <p className="mt-1">
                       {t('recommend.delayedDemand', {
                         n: recommendedDepartureDelayMinutes ?? 30,
                         level: congestionLabel(delayedAreaDemandLevel),
@@ -2104,16 +2101,16 @@ export function RecommendationCard({
                     </p>
                   )}
                   {areaDemandTourismEvidence && (
-                    <p className="mt-1 text-sky-800/80">{t('recommend.areaDemandCompositeHint')}</p>
+                    <p className="mt-1 text-muk-soft">{t('recommend.areaDemandCompositeHint')}</p>
                   )}
                   {areaDemandParkingEvidence && (
-                    <div className="mt-2 rounded-lg border border-sky-500/20 bg-white/55 px-2.5 py-2">
-                      <p className="font-bold text-sky-900">
+                    <div className="mt-2 border-t border-line pt-2">
+                      <p className="font-bold">
                         {t(areaDemandParkingEvidence.mode === 'live'
                           ? 'recommend.parkingEvidenceLive'
                           : 'recommend.parkingEvidenceForecast')}: {congestionLabel(areaDemandParkingEvidence.level)}
                       </p>
-                      <p className="mt-0.5 text-[10px] text-sky-700">
+                      <p className="mt-0.5 text-[10px] text-muk-soft">
                         {typeof areaDemandParkingEvidence.radiusM === 'number'
                           ? t('recommend.parkingEvidenceRadius', { n: areaDemandParkingEvidence.radiusM.toLocaleString() })
                           : t('recommend.parkingEvidenceArea')}
@@ -2122,13 +2119,13 @@ export function RecommendationCard({
                     </div>
                   )}
                   {areaDemandTourismEvidence && (
-                    <div className="mt-2 rounded-lg border border-indigo-500/20 bg-white/55 px-2.5 py-2 text-indigo-900">
+                    <div className="mt-2 border-t border-line pt-2">
                       <p className="font-bold">
                         {typeof areaDemandTourismEvidence.relativeIndex === 'number'
                           ? t('recommend.tourismEvidenceIndex', { n: Math.round(areaDemandTourismEvidence.relativeIndex) })
                           : t('recommend.tourismEvidenceTitle')}
                       </p>
-                      <p className="mt-0.5 text-[10px] text-indigo-700">
+                      <p className="mt-0.5 text-[10px] text-muk-soft">
                         {t('recommend.tourismEvidenceBasis', {
                           name: areaDemandTourismEvidence.referenceName ?? t('recommend.tourismReferenceUnknown'),
                           distance: typeof areaDemandTourismEvidence.distanceM === 'number'
@@ -2137,20 +2134,20 @@ export function RecommendationCard({
                           date: areaDemandTourismEvidence.forecastDate ?? '-',
                         })}
                       </p>
-                      <p className="mt-1 text-[10px] text-indigo-700/90">
+                      <p className="mt-1 text-[10px] text-muk-soft">
                         {t('recommend.tourismEvidenceDisclaimer')}
                       </p>
                     </div>
                   )}
                   {!!areaDemandSources?.some((source) => source === 'festival' || source === 'weather') && (
-                    <p className="mt-1 text-[10px] text-sky-700">
+                    <p className="mt-1 text-[10px] text-muk-soft">
                       {areaDemandSources
                         .filter((source) => source !== 'parking' && source !== 'parking_history' && source !== 'tourism')
                         .map((source) => t(`recommend.areaSource.${source}`)).join(' · ')}
                     </p>
                   )}
                   {areaDemandConfidence && areaDemandConfidence !== 'none' && (
-                    <p className="mt-1 text-[10px] text-sky-700">
+                    <p className="mt-1 text-[10px] text-muk-soft">
                       {t(`recommend.areaConfidence.${areaDemandConfidence}`)}
                     </p>
                   )}
@@ -2290,7 +2287,7 @@ export function RecommendationCard({
           >
             <span className="inline-flex items-center justify-center gap-1.5">
               {confirmedAction === 'accepted' && <Check size={14} aria-hidden />}
-              {t('card.accept')}
+              <span className="text-balance break-keep">{t('card.accept')}</span>
             </span>
           </motion.button>
         </div>
