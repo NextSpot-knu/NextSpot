@@ -16,12 +16,15 @@ export function CourseMapView({
   stops,
   userLocation,
   height,
+  coveredRight = 0,
   onUnavailable,
   onLive,
 }: {
   stops: readonly CourseStop[];
   userLocation: CourseCoords;
   height: number | '100%';
+  /** 카드가 가린 오른쪽 폭 — 코스를 가려지지 않은 쪽에 맞춘다. */
+  coveredRight?: number;
   /** 지도를 못 그린다(폴백 그라데이션은 지도 래퍼가 그린다). */
   onUnavailable?: () => void;
   /** 지도가 준비됐다 — 늦게 받은 SDK 로 복구된 경우도 이쪽으로 온다. */
@@ -68,14 +71,14 @@ export function CourseMapView({
     if (!ready) return;
     const user = { latitude: userLocation.lat, longitude: userLocation.lng };
     if (valid.length === 0) {
-      mapRef.current?.animateTo(user, { level: 6, duration: 0 });
+      mapRef.current?.animateTo(user, { level: 6, duration: 0, insets: { right: coveredRight } });
       return;
     }
     mapRef.current?.fitToCoordinates(
       [user, ...valid.map((s) => ({ latitude: s.facility.latitude, longitude: s.facility.longitude }))],
-      { padding: COURSE_FIT_PADDING, minLevel: COURSE_FIT_MIN_LEVEL, duration: 0 },
+      { padding: { ...COURSE_FIT_PADDING, right: COURSE_FIT_PADDING.right + coveredRight }, minLevel: COURSE_FIT_MIN_LEVEL, duration: 0 },
     );
-  }, [ready, valid, userLocation.lat, userLocation.lng]);
+  }, [ready, valid, userLocation.lat, userLocation.lng, coveredRight]);
 
   // 지도는 장식이다(웹 CourseMap.tsx:239 — 라벨 없음). 같은 이름의 '코스 순서 미리보기' 는 스텝퍼 하나만 갖는다(G4b-29).
   return (

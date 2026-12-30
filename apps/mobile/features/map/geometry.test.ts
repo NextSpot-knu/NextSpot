@@ -91,9 +91,9 @@ near(googleZoomForKakaoLevel(5, center.latitude), 14.95, 0.05);
 
 // ── 영역 맞춤 ──
 assert.equal(fitRegion([], size), null);
-{
+// 둘째 = 오른쪽을 카드가 가린 펼친 코스 화면(CourseMapView coveredRight).
+for (const pad of [{ top: 80, right: 40, bottom: 40, left: 40 }, { top: 80, right: 200, bottom: 40, left: 40 }]) {
   const pts = REGION.presets.map((p) => ({ latitude: p.lat, longitude: p.lng }));
-  const pad = { top: 80, right: 40, bottom: 40, left: 40 };
   const r = fitRegion(pts, size, pad, { minLevel: 1 })!;
   for (const p of pts) {
     const pt = projectToView(p, r, size);

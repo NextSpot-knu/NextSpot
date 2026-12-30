@@ -1,7 +1,7 @@
 // 분산 코스(/course) — 웹 apps/web/app/course/page.tsx 이식(기준 커밋 0d145a1).
 // 폰: 한 ScrollView 안에 지도(38% 높이)와 흰 시트가 함께 스크롤된다(웹은 문서 스크롤). 시트가 지도 아래 24 를 덮되, **실제 지도가 그려진 동안만**
 // 지도가 시트 윗부분 위에 온다(웹 렌더 결과 — 카카오 내부 층이 시트 위에 칠해진다. 구글·카카오 로고가 시트 밑에 숨지 않는다, 약관).
-// 폭이 600pt 이상(Z Fold 펼침·태블릿)이면 지도와 판을 좌우로 나눈다.
+// 폭이 600pt 이상(Z Fold 펼침·태블릿)이면 지도와 카드를 좌우로 나누고, 카드는 손잡이로 접는다(SplitCourseLayout).
 // 상태·요청은 features/course 의 훅이 맡고, 이 파일은 짜 맞추기만 한다.
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -30,6 +30,7 @@ import {
 } from '~/features/course/components/CourseSections';
 import { OrderPicker } from '~/features/course/components/OrderPicker';
 import { RotatingChevron } from '~/features/course/components/RotatingChevron';
+import { SHEET_SHADOW, SplitCourseLayout } from '~/features/course/components/SplitCourseLayout';
 import { StopRows } from '~/features/course/components/StopRows';
 import { hhmm } from '~/features/course/model';
 import { useCourseLocation } from '~/features/course/useCourseLocation';
@@ -47,7 +48,6 @@ const SHEET_OVERLAP = 24;
 /** 웹 지도 38dvh · 지도 폴백 22dvh. */
 const MAP_HEIGHT_RATIO = 0.38;
 const MAP_FALLBACK_HEIGHT_RATIO = 0.22;
-const SHEET_SHADOW = '0px -8px 30px rgba(43, 35, 32, 0.12)';
 
 type MapState = 'loading' | 'live' | 'unavailable';
 
@@ -156,8 +156,11 @@ export default function CourseScreen() {
   const phoneMapHeight = Math.round(height * (mapState === 'unavailable' ? MAP_FALLBACK_HEIGHT_RATIO : MAP_HEIGHT_RATIO));
   const mapHeight = split ? '100%' : phoneMapHeight;
 
-  // 지도 + 떠 있는 버튼(뒤로·공유). 첫 로딩에는 지도·버튼 없이 자리표시만(웹 :857-859).
-  const map = firstLoad ? (
+  // 카드는 가장 좁은 폰(360)보다 좁히지 않는다.
+  const cardWidth = split ? Math.min(460, Math.max(360, Math.round(width * 0.45))) : 0;
+
+  // 지도 + 떠 있는 버튼(뒤로·공유). 첫 로딩에는 지도·버튼 없이 자리표시만(웹 :857-859). shareRight = 카드가 펼쳐져 가린 폭.
+  const renderMap = (shareRight: number) => firstLoad ? (
     <View style={split ? { flex: 1 } : undefined}>
       <MapPlaceholder height={split ? '100%' : Math.round(height * MAP_HEIGHT_RATIO)} />
     </View>
@@ -167,6 +170,7 @@ export default function CourseScreen() {
         stops={stops}
         userLocation={coords}
         height={mapHeight}
+        coveredRight={cardWidth}
         onUnavailable={() => setMapState('unavailable')}
         onLive={() => setMapState('live')}
       />
@@ -177,7 +181,7 @@ export default function CourseScreen() {
         onPress={goMap}
         style={{ position: 'absolute', top: 16, left: 16 }}
       />
-      <View style={{ position: 'absolute', top: 16, right: 16 }}>
+      <View style={{ position: 'absolute', top: 16, right: 16 + shareRight }}>
         <ShareButton onShare={onShare} url={shareUrl} floating />
       </View>
     </View>
@@ -322,37 +326,23 @@ export default function CourseScreen() {
     </>
   );
 
-  const sheetInner = (
-    <>
-      {/* 손잡이 — 웹 w-12 h-1.5 rounded-full bg-line mt-3. 실제 지도가 있으면 지도 밑에 가려진다(웹 렌더 결과와 같다).
-          좌우로 나눈 판은 내릴 곳이 없어 그리지 않는다. */}
-      {split ? null : (
-        <View className="mt-[12px] h-[6px] w-[48px] self-center rounded-full bg-line" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-      )}
-      <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: nav.gap, gap: firstLoad ? 24 : 20 }}>{content}</View>
-    </>
+  const sheetBody = (
+    <View style={{ paddingHorizontal: 16, paddingTop: split ? 4 : 16, paddingBottom: nav.gap, gap: firstLoad ? 24 : 20 }}>{content}</View>
   );
 
   return (
     <View className="flex-1 bg-hanji" style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
       {split ? (
-        <View className="flex-1 flex-row">
-          {map}
-          <ScrollView
-            ref={scrollRef}
-            // 가장 좁은 폰(360)보다 좁히지 않는다. ScrollView 는 기본이 flexGrow 1 이라 0 을 주지 않으면 지도 몫까지 늘어난다.
-            style={{ width: Math.min(460, Math.max(360, Math.round(width * 0.45))), flexGrow: 0 }}
-            contentContainerStyle={{ flexGrow: 1 }}
-            className="rounded-t-3xl bg-white"
-          >
-            {sheetInner}
-          </ScrollView>
-        </View>
+        <SplitCourseLayout renderMap={renderMap} cardWidth={cardWidth} scrollRef={scrollRef}>
+          {sheetBody}
+        </SplitCourseLayout>
       ) : (
         <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
-          {map}
+          {renderMap(0)}
           <View style={{ flexGrow: 1, marginTop: -SHEET_OVERLAP, boxShadow: SHEET_SHADOW }} className="rounded-t-3xl bg-white">
-            {sheetInner}
+            {/* 손잡이 — 웹 w-12 h-1.5 rounded-full bg-line mt-3. 실제 지도가 있으면 지도 밑에 가려진다(웹 렌더 결과와 같다). */}
+            <View className="mt-[12px] h-[6px] w-[48px] self-center rounded-full bg-line" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+            {sheetBody}
           </View>
         </ScrollView>
       )}

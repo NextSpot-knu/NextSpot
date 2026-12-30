@@ -1,4 +1,15 @@
 # HANDOVER 로그 (2026-06-30 ~ 2026-08-28)
+## 2026-12-20 — 재심사 대응 종료 · `rejudge` 원상 복귀를 `yunseong` 에 합침 · 초점은 모두의 창업 2라운드
+
+- 도구·브랜치: Claude Code / `yunseong`(병합 커밋 — main `1b117b3` + 되돌림 2건 revert)
+- 커밋: 병합 1건(이 기록 포함)
+- 한 것: 사용자 전달 — 주최 측이 기존 시상팀의 시상은 확정한 채 재심사를 진행한다고 공지했고, 모두의 창업 2라운드에 진출했다. `rejudge` 가 필요 없어져 REJUDGE_REVERT §6 대로 했다. ① main 머리에서 `5ab3bf4`·`04af414` 를 revert(로컬 임시 브랜치 `return/rejudge-undo`. 관제 'AI 브리핑' 꼬리표만 손으로 합쳤다 — LLM 이 쓴 문장에만 표시(10-31) + 제공자 중립 이름(11-20)) ② 그 결과를 yunseong 에 merge. main 에만 있던 것이 들어왔다 — LLM 키 `LLM_API_KEY`·BizRouter(11-20), PR #13 LLM 호출 제한(11-19), 업종 사진 표지 · 관제 데모 전 화면(11-25), supabase 2.33.0 고정. 코드 충돌 3곳: `search.py`(리미터 import + 지역 격리 import 둘 다) · `course/page.tsx`(업종 사진 + 지역 컨텍스트) · `AdminSidebar.tsx`(developer 전용 + 데모 이동). ③ 재심사 이름 '엔진 검증'(`3ae0c1b`·`4e33da4`)을 '실시간 데이터 리허설'로 되돌리고, 병합이 다시 지운 `landing.badge`(Expo 랜딩이 쓴다)를 살렸다. DEMO_SCENARIO·JUDGE_QA 는 yunseong 판(10-31 화면 기준) + 12-20 머리말, SYSTEM_MAP 의 게스트 제보 줄은 403 으로.
+- 동작 변화(yunseong — 운영 main 은 그대로): 관제 시나리오 값 없음 · 효과 지표 10-31 정의, 게스트 혼잡·영업 제보 403, 리허설 화면 developer 전용이 그대로고, 그 위에 11-25 관제 데모(`?demo=1`, 고정값) 7화면과 업종 사진 표지가 얹혔다.
+- 서울 수집 확인(운영 DB 읽기만): 12-01 18:10 의 서울시 API 빈 응답 장애는 같은 날 21:00 버킷부터 복구됐다. 12-01~12-20 채움 99.1%(13,684/13,810행). 빠진 구간은 12-01 18:10~18:20 · 19:10~20:50, 12-14 15:20~16:20(70분), 12-04·12-07 낱개 6버킷. 12-15 이후 매일 720행.
+- 검증: api ruff · pytest 4037 통과(1 skip) · web lint(0 error) · typecheck · build · test 137 중 136(`engineValidation.test.ts` 는 이 PC 의 CRLF 체크아웃에서만 실패 — 저장소 내용(LF)으로는 통과하는 것을 따로 확인) · 스키마 파리티(yunseong 과 같음) · check-docs · e2e 9개 스펙 155 통과(3 skip — `admin-dashboard-first-screen`·`demo-consoles`·`admin-mobile`·`photo-fallback`·`journey-loop`·`landing`·`console-entries`·`doc-crosswalk`·`judge-surfaces`), 전체 e2e 는 CI. 렌즈가 다른 독립 검토 1회 — 병합이 깬 곳은 없고 아래 미결 ①~③ 을 찾았다.
+- 다음·미결: main 반영(사용자 지시 · S3 사람 작업 먼저) · 운영 설정 · `action_logs` 처리 · `rejudge` 정리. 검토가 찾은 것(병합 탓은 아니다): ① 모바일 AI 동의 · 개인정보 문구(`app.aiConsent.*`·`app.settings.aiConsentDesc`·`app.privacy.*` 4로케일, `aiConsentCore.ts` 주석, `MOBILE_PRIVACY_DRAFT.md`)가 받는 곳을 Upstage 로 적는다 — 11-20 부터 운영 제공자는 BizRouter(Claude Haiku 4.5)다. 문구를 고치면 `AI_CONSENT_VERSION` 을 올려 다시 동의받아야 하므로 법무 확인과 함께 사용자 결정 ② 모바일 여정 카드는 해석 한도(429 · `gated`)에도 '표현을 바꿔 보세요'로 안내한다(웹은 칩 선택 안내 `trip.pickBelow`) ③ 전역 `LLM_DAILY_BUDGET`(기본 2000)이 배치 스크립트(`tag_cuisines`·`translate_overviews`)에도 걸린다 — 한 번에 2000건을 넘기는 실행이 있는지는 미확인. 모두의 창업 2라운드 제출물 · 마감은 공지 확인 뒤 `PRODUCT_EVALUATION_PLAN.md` 에 적는다. 11-21 의 돌담 지붕 겹침(영·일·중 낮은 창)과 Expo 첫 화면을 새 디자인에 맞출지는 여전히 사용자 결정 대기.
+- 사람 작업: "사람 작업 대기" 12-20 ①~④.
+
 ## 2026-11-25b — 관제 데모를 사이드바 전 화면으로 — 통계 리포트·SPOT 시뮬레이터 등 '안 열림' 해소
 
 - 도구·브랜치: Claude Code / `feat/admin-demo-pages`(main `d9c92b5` 위)
