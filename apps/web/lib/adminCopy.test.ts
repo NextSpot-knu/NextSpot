@@ -8,7 +8,7 @@
 //       시뮬레이터의 혜택 축은 SPOT 인센티브 항 그대로 '혜택·혼잡 분산'(쿠폰 강도 + 혼잡 분산)이고,
 //       추천 신뢰도 패널은 검증 관측 수를 아래 격자와 같은 이름('검증·상호확인')으로 부른다.
 //   (4) 안전 경보의 두 슬라이더는 같은 0–100 눈금이다(같은 % 가 두 트랙에서 같은 자리에 선다).
-//   (5) 서버가 403 으로 쓰기를 거절하면 서버가 준 사유 문장이 그대로 보인다(설정 저장·장소 삭제).
+//   (5) 서버가 403 으로 쓰기를 거절하면 서버가 준 사유 문장이 그대로 보인다(설정 저장·장소 숨기기).
 //       설정 폼은 저장돼 있는 값으로 되돌아간다(거절된 값이 남으면 사유 문장이 사라진 뒤 저장된 것처럼 보인다).
 //       계정 판정은 서버가 한다 — 화면은 이메일을 보고 미리 막지 않는다.
 import assert from 'node:assert/strict';
@@ -93,7 +93,7 @@ const stripComments = (s: string) => s.replace(/^\s*\/\/.*$/gm, '').replace(/\{?
 // ── (5) 서버가 거절한 쓰기는 서버의 사유 문장으로 ─────────────────────────────
 {
   const SETTINGS_DETAIL = '심사용 계정에서는 전체 설정을 바꿀 수 없어요.';
-  const DELETE_DETAIL = '심사용 계정에서는 장소를 삭제할 수 없어요.';
+  const DELETE_DETAIL = '심사용 계정에서는 장소를 숨길 수 없어요.';
   const generic = '관제 데이터를 다시 불러오는 중입니다. 잠시 후 자동으로 표시됩니다.';
   assert.equal(adminApiForbiddenDetail(new AdminApiError(generic, 'http', 403, SETTINGS_DETAIL)), SETTINGS_DETAIL);
   assert.equal(adminApiForbiddenDetail(new AdminApiError(generic, 'http', 403, DELETE_DETAIL)), DELETE_DETAIL);
@@ -119,7 +119,7 @@ const stripComments = (s: string) => s.replace(/^\s*\/\/.*$/gm, '').replace(/\{?
   // 저장된 값은 조회 성공과 저장 성공 두 곳에서만 바뀐다(거절·실패에서는 안 바뀐다).
   assert.equal(settings.split('storedRef.current =').length - 1, 2, '저장된 값(storedRef)이 조회·저장 성공 밖에서 바뀐다');
   const table = stripComments(read('components/admin/FacilityTable.tsx'));
-  assert.match(table, /toast\.error\(adminApiForbiddenDetail\(err\) \?\? '삭제를/, '장소 삭제 실패가 서버의 거절 사유를 보이지 않는다');
+  assert.match(table, /toast\.error\(adminApiForbiddenDetail\(err\) \?\? '숨기기를/, '장소 숨기기 실패가 서버의 거절 사유를 보이지 않는다');
   // 계정 판정은 서버 몫 — 화면이 이메일로 미리 막으면 서버 가드와 갈라진다.
   for (const [name, src] of [['settings/page.tsx', settings], ['FacilityTable.tsx', table]] as const) {
     assert.doesNotMatch(src, /openapi@|JUDGE_ACCOUNTS|judgeAccounts/, `${name} 가 클라이언트에서 계정 이메일로 판정한다`);

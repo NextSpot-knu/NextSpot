@@ -21,6 +21,7 @@ from app.routers import admin as admin_router
 from app.routers import lab as lab_router
 from app.routers import reports as reports_router
 from app.services import coupon_service
+from app.services.batch.facility_visibility import is_manually_hidden
 from tests.conftest import DEVELOPER_USER_ID, TOURIST_USER_ID, admin_headers, role_headers
 from tests.scripts.test_ingest_tourapi_seoul import FakeDB
 
@@ -348,6 +349,23 @@ def test_admin_delete_on_a_seoul_facility_is_404(client):
         res = client.delete(f"/api/v1/admin/facilities/{SEOUL_ID}", headers=admin_headers())
     assert res.status_code == 404
     assert any(r["id"] == SEOUL_ID for r in db.tables["facilities"])
+
+
+def test_admin_delete_hides_the_place_and_keeps_its_row(client):
+    """지우면 쿠폰·소유권·혼잡 기록이 함께 사라지고, 장소는 밤 적재가 새 id 로 다시 넣는다. 그래서 숨긴다."""
+    db = _db(facilities=[_facility(GJ_ID, PUBLIC_REGION, features={"kakao_place_id": "77"})])
+    with patch.object(admin_router, "supabase_admin", new=db):
+        first = client.delete(f"/api/v1/admin/facilities/{GJ_ID}", headers=admin_headers())
+        row = db.tables["facilities"][0]
+        mark = row["features"].get("manual_hidden")
+        row["features"]["manual_hidden"] = {"reason": "PM 결정"}
+        client.delete(f"/api/v1/admin/facilities/{GJ_ID}", headers=admin_headers())
+    assert first.status_code == 200
+    assert row["is_active"] is False
+    assert is_manually_hidden({"manual_hidden": mark})  # 밤 적재 셋이 다시 켜지 않는 표시
+    features = db.tables["facilities"][0]["features"]
+    assert features["kakao_place_id"] == "77"  # 쌓인 값은 그대로
+    assert features["manual_hidden"] == {"reason": "PM 결정"}  # 먼저 남긴 사유는 덮지 않는다
 
 
 def test_admin_manual_congestion_on_a_seoul_facility_is_404(client):

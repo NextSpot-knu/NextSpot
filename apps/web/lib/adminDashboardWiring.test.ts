@@ -237,7 +237,7 @@ const estimateView = stripComments(read('lib/adminEstimateView.ts'));
   assert.match(table, /<th className="sticky right-0[^"]*">관리<\/th>/, "'관리' 열 머리가 오른쪽에 고정되지 않는다");
   assert.match(table, /<td className="sticky right-0/, "'관리' 열 칸이 오른쪽에 고정되지 않는다");
   assert.match(table, /<Edit2[^>]*\/> 수정/, "수정 버튼에 '수정' 글자가 없다");
-  assert.match(table, /<Trash2[^>]*\/> 삭제/, "삭제 버튼에 '삭제' 글자가 없다");
+  assert.match(table, /<EyeOff[^>]*\/> 숨기기/, "숨기기 버튼에 '숨기기' 글자가 없다");
   assert.match(table, /min-\[1800px\]:col-span-2/, '장소 관리 카드가 넓은 화면의 2칸을 쓰지 않는다');
 
   // 추천 수락 결과(P1-1, 2026-10-31) — 최근 30일 창. '재배치' 는 원본 ≠ 목적지 · 도착 확인이고, 수락의 나머지 갈래를

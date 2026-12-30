@@ -59,6 +59,7 @@ export function useSharedCourse(shareParam: string | null): SharedCourseState {
       const { data, error: queryError } = await createPublicClient()
         .from('facilities')
         .select('id, name, type, latitude, longitude')
+        .eq('is_active', true) // 폐업·숨긴 장소는 뺀다
         .in('id', ids);
       if (queryError) throw queryError;
       if (stale()) return;

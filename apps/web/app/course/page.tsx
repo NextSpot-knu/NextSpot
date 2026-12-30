@@ -660,6 +660,7 @@ function CourseContent() {
       const { data, error: qError } = await supabase
         .from("facilities")
         .select("id, name, type, latitude, longitude")
+        .eq("is_active", true) // 폐업·숨긴 장소는 뺀다
         .in("id", ids);
       if (qError) throw qError;
       const byId = new Map<string, any>((data || []).map((f: any): [string, any] => [f.id, f]));

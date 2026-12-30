@@ -397,8 +397,8 @@ def _same_record_name(name: str, other: str) -> bool:
 def find_probable_duplicates(rows: list[dict], facilities: list[dict]) -> dict[str, dict]:
     """새 contentid 행 가운데 같은 가게가 이미 다른 행으로 있는 것 → {contentid: 그 시설 요약}(순수 함수).
 
-    facilities 는 DB 전량(id·name·type·latitude·longitude·contentid·is_active). DB 에 이미 있는 contentid 는 평소처럼
-    갱신되므로 보지 않는다. 판정: 같은 부류(음식점·카페 / 그 밖), 살아 있는 행(is_active 가 false 가 아님), 이름이
+    facilities 는 DB 전량(id·name·type·latitude·longitude·contentid·is_active·features). DB 에 이미 있는 contentid 는 평소처럼
+    갱신되므로 보지 않는다. 판정: 같은 부류(음식점·카페 / 그 밖), 살아 있거나 사람이 숨긴 행, 이름이
     같은 가게로 보임(_same_place_name — 둘 다 2글자 이상), 거리 DUPLICATE_GUARD_MAX_M 이하. 가장 가까운 시설을 돌려준다.
     관광지 새 행은 거리 ATTRACTION_DUPLICATE_GUARD_MAX_M 까지 보고, 다른 TourAPI 레코드와는 같은 이름일 때만 겹친다
     (_same_record_name — 위 상수 주석). 요약의 manual 은 겹친 행이 TourAPI 레코드가 아닌(시드·Kakao) 행인지다.
@@ -406,7 +406,8 @@ def find_probable_duplicates(rows: list[dict], facilities: list[dict]) -> dict[s
     known = {str(f.get("contentid")) for f in facilities if f.get("contentid") not in (None, "")}
     pool = []
     for facility in facilities:
-        if facility.get("is_active") is False:
+        # 사람이 숨긴 행은 겹침으로 본다 — 빼면 같은 가게가 새 행으로 들어와 숨긴 장소가 다시 보인다.
+        if facility.get("is_active") is False and not is_manually_hidden(facility.get("features")):
             continue
         name = _normalize_name(facility.get("name"))
         try:
@@ -506,7 +507,7 @@ def _load_guard_facilities() -> list[dict]:
     return fetch_all_rows(
         supabase_admin,
         "facilities",
-        "id, name, type, latitude, longitude, contentid, is_active",
+        "id, name, type, latitude, longitude, contentid, is_active, features",
         apply_filters=lambda q: q.order("id"),
     )
 

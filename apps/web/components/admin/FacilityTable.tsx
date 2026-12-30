@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Settings, Plus, Edit2, Trash2, X, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { Settings, Plus, Edit2, EyeOff, X, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { createPublicClient } from '@/lib/supabase';
 import { adminApi, adminApiForbiddenDetail } from '@/lib/admin-api';
@@ -149,24 +149,24 @@ export function FacilityTable() {
     }
   };
 
-  const handleDelete = (id: string, name: string) => {
-    // 파괴적 동작이므로 네이티브 confirm() 대신 전역 sonner 토스트의 action/cancel 로 인페이지 확인.
-    toast(`'${name}' 시설을 삭제할까요?`, {
-      description: '삭제된 시설은 되돌릴 수 없습니다.',
+  const handleHide = (id: string, name: string) => {
+    // 손님 화면이 바뀌는 동작이므로 네이티브 confirm() 대신 전역 sonner 토스트의 action/cancel 로 인페이지 확인.
+    toast(`'${name}' 시설을 숨길까요?`, {
+      description: '손님 화면에서 사라집니다. 쿠폰·소유권·혼잡 기록은 남습니다. 다시 보이게 하려면 개발자에게 요청해 주세요.',
       duration: 8000,
       action: {
-        label: '삭제',
+        label: '숨기기',
         onClick: () => {
           adminApi
             .delete(`/api/v1/admin/facilities/${id}`)
             .then(() => {
-              setFacilities(prev => prev.filter(f => f.id !== id));
-              toast.success('시설이 삭제되었습니다.');
+              void fetchFacilities(); // 저장과 같다 — 숨긴 행은 '비활성' 으로 남는다
+              toast.success('시설을 숨겼습니다.');
             })
             .catch((err: unknown) => {
-              console.error('Failed to delete facility:', err);
-              // 서버가 이 계정의 삭제를 거절한 경우(403)는 서버가 준 사유 문장을 그대로 보인다.
-              toast.error(adminApiForbiddenDetail(err) ?? '삭제를 잠시 후 다시 시도해 주세요.');
+              console.error('Failed to hide facility:', err);
+              // 서버가 이 계정의 숨기기를 거절한 경우(403)는 서버가 준 사유 문장을 그대로 보인다.
+              toast.error(adminApiForbiddenDetail(err) ?? '숨기기를 잠시 후 다시 시도해 주세요.');
             });
         },
       },
@@ -289,7 +289,7 @@ export function FacilityTable() {
                     <th className="p-4 font-semibold whitespace-nowrap">수용 인원</th>
                     <th className="p-4 font-semibold">운영 시간</th>
                     <th className="p-4 font-semibold whitespace-nowrap">상태</th>
-                    {/* 관리 열은 오른쪽에 붙여 둔다 — 표가 가로로 밀려도 수정·삭제가 화면 밖으로 나가지 않는다(I70). */}
+                    {/* 관리 열은 오른쪽에 붙여 둔다 — 표가 가로로 밀려도 수정·숨기기가 화면 밖으로 나가지 않는다(I70). */}
                     <th className="sticky right-0 z-[1] bg-hanok-panel p-4 font-semibold text-right whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(37,29,21,0.18)]">관리</th>
                   </tr>
                 </thead>
@@ -324,11 +324,11 @@ export function FacilityTable() {
                             <Edit2 size={14} aria-hidden="true" /> 수정
                           </button>
                           <button
-                            onClick={() => handleDelete(fac.id, fac.name)}
-                            aria-label={`${fac.name} 삭제`}
+                            onClick={() => handleHide(fac.id, fac.name)}
+                            aria-label={`${fac.name} 숨기기`}
                             className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-hanok-muted hover:text-rose-600 transition-colors bg-hanok-panel border border-hanok-line rounded-md"
                           >
-                            <Trash2 size={14} aria-hidden="true" /> 삭제
+                            <EyeOff size={14} aria-hidden="true" /> 숨기기
                           </button>
                         </div>
                       </td>

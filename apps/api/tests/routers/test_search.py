@@ -601,7 +601,7 @@ def test_approve_happy_path_ingests_and_marks_approved(client):
     }
     spy = SpySupabase({
         "admin_ingest_requests": [pending_row],
-        "facilities": [{"id": "f-new", "contentid": "500001"}],
+        "facilities": [],
     })
     with patch("app.routers.search.supabase_admin", new=spy), \
          patch.object(search.tourapi, "detail_common", AsyncMock(return_value=_payload([_common_item()]))), \
@@ -616,11 +616,13 @@ def test_approve_happy_path_ingests_and_marks_approved(client):
     assert body["contentid"] == "500001"
     assert body["name"] == "테스트 관광지"
 
-    # facilities upsert 가 실제로 호출됐는지(contentid 기준)
-    fac_upserts = [c for c in spy.calls if c[0] == "facilities" and c[1] == "upsert"]
-    assert len(fac_upserts) == 1
-    assert fac_upserts[0][2]["contentid"] == "500001"
-    assert fac_upserts[0][2]["type"] == "attraction"  # contenttypeid=12
+    assert body["already_exists"] is False
+
+    # facilities 에 새 행이 들어갔는지
+    fac_inserts = [c for c in spy.calls if c[0] == "facilities" and c[1] == "insert"]
+    assert len(fac_inserts) == 1
+    assert fac_inserts[0][2]["contentid"] == "500001"
+    assert fac_inserts[0][2]["type"] == "attraction"  # contenttypeid=12
 
     # admin_ingest_requests 상태가 approved 로 갱신됐는지
     status_updates = [
@@ -629,6 +631,27 @@ def test_approve_happy_path_ingests_and_marks_approved(client):
     assert len(status_updates) == 1
     assert status_updates[0][2]["status"] == "approved"
     assert status_updates[0][2]["approved_at"] is not None
+
+
+def test_approve_of_an_existing_place_leaves_its_row_alone(client):
+    """이미 있는 장소를 덮으면 features 에 쌓인 값(사장님 사진·카카오 장소 번호·숨김 표시)이 사라진다."""
+    spy = SpySupabase({
+        "admin_ingest_requests": [{"id": "req-1", "contentid": "500001", "name": "테스트 관광지", "status": "pending"}],
+        "facilities": [{"contentid": "500001"}],
+    })
+    with patch("app.routers.search.supabase_admin", new=spy), \
+         patch.object(search.tourapi, "detail_common", AsyncMock(return_value=_payload([_common_item()]))), \
+         patch.object(search.tourapi, "detail_intro", AsyncMock(return_value=_payload([_intro_item()]))), \
+         patch.object(search, "_contentid_outside_public_region", lambda _contentid: False):
+        res = client.post(
+            "/api/v1/search/ingest-requests/approve", headers=_admin_headers(), json={"id": "req-1"}
+        )
+
+    assert res.status_code == 200
+    assert res.json()["already_exists"] is True
+    assert not [c for c in spy.calls if c[0] == "facilities" and c[1] in ("insert", "update", "upsert")]
+    # 요청은 처리된 것으로 닫힌다.
+    assert [c[2]["status"] for c in spy.calls if c[0] == "admin_ingest_requests" and c[1] == "update"] == ["approved"]
 
 
 def test_approve_already_approved_is_idempotent_no_tourapi_call(client):

@@ -110,7 +110,7 @@ async def issue_coupon(
     # 1) 시설의 현재 제휴 할인율 조회 — 발급 시점 값을 스냅샷으로 굳힌다.
     #    공개 지역(경주) 시설만 — 서울(개발자 전용) 시설은 없는 시설과 같은 404(쿼리 안에서 거른다).
     def _read(with_region: bool) -> list[dict]:
-        query = supabase_admin.table("facilities").select("id, name, coupon_rate").eq("id", req.facility_id)
+        query = supabase_admin.table("facilities").select("id, name, coupon_rate, is_active").eq("id", req.facility_id)
         if with_region:
             query = apply_region(query, PUBLIC_REGION)
         return query.execute().data or []
@@ -121,7 +121,7 @@ async def issue_coupon(
         logger.error("coupon_issue_facility_fetch_failed", facility_id=req.facility_id, error=str(e))
         raise HTTPException(status_code=500, detail="시설 정보 조회에 실패했습니다.")
 
-    if not fac_rows:
+    if not fac_rows or fac_rows[0].get("is_active") is False:
         raise HTTPException(status_code=404, detail="해당 시설을 찾을 수 없습니다.")
     facility = fac_rows[0]
     coupon_rate = facility.get("coupon_rate") or 0

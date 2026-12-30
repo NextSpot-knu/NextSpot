@@ -9769,7 +9769,7 @@
   },
   "/api/v1/search/ingest-requests/approve": {
    "post": {
-    "description": "적재 요청 승인 — detailCommon2/Intro2 조회 → facilities upsert → status='approved'.\n\nfacilities 적재가 실패하면 admin_ingest_requests 상태는 갱신하지 않는다(pending 유지 + 에러 반환).",
+    "description": "적재 요청 승인 — detailCommon2/Intro2 조회 → 없는 장소면 facilities 추가 → status='approved'.\n\nfacilities 적재가 실패하면 admin_ingest_requests 상태는 갱신하지 않는다(pending 유지 + 에러 반환).",
     "operationId": "approve_ingest_request_api_v1_search_ingest_requests_approve_post",
     "requestBody": {
      "content": {

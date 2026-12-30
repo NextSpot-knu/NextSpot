@@ -9,7 +9,7 @@ import { stubExternalServices } from './support/stubs';
 //     가장 키가 큰 실제 조합(추정 모드 + 오늘의 브리핑, 1366 에서는 두 줄 브리핑 + 표본 절단 칩)으로 잰다.
 //   · 산식은 '산식 보기' 를 열어야 보이고, 추천 신뢰도 패널은 맨 아래에 그대로 보인다.
 //   · 사이드바는 한국어이고 '엔진 검증' 은 메뉴에 없다(화면은 URL 로 열린다).
-//   · 심사용 계정의 쓰기를 서버가 403 으로 거절하면 서버의 사유 문장이 그대로 보인다(설정 저장·장소 삭제).
+//   · 심사용 계정의 쓰기를 서버가 403 으로 거절하면 서버의 사유 문장이 그대로 보인다(설정 저장·장소 숨기기).
 //     설정 폼은 저장돼 있는 값으로 돌아간다.
 //
 // 실계정·실서버는 쓰지 않는다. 관리자 판정(/account/me)과 관리자 API·Supabase REST 는 전부 스텁이다.
@@ -19,7 +19,7 @@ const iso = (minutesAgo: number) => new Date(NOW - minutesAgo * 60_000).toISOStr
 const todayKst = new Date(NOW + 9 * 3_600_000).toISOString().slice(0, 10);
 
 const SETTINGS_DENIED = '심사용 계정에서는 전체 설정을 바꿀 수 없어요.';
-const DELETE_DENIED = '심사용 계정에서는 장소를 삭제할 수 없어요.';
+const DELETE_DENIED = '심사용 계정에서는 장소를 숨길 수 없어요.';
 
 const FACILITIES = [
   { id: '2001', name: '교리김밥', type: 'restaurant', capacity: 46, operating_hours: '10:00~21:00', is_active: true, coupon_rate: 0.1 },
@@ -255,17 +255,17 @@ test('심사용 계정 — 설정 저장을 서버가 거절하면 서버의 사
   await expect(noticeInput).toHaveValue('');
 });
 
-test('심사용 계정 — 장소 삭제를 서버가 거절하면 서버의 사유 문장이 보인다', async ({ page }) => {
+test('심사용 계정 — 장소 숨기기를 서버가 거절하면 서버의 사유 문장이 보인다', async ({ page }) => {
   await page.setViewportSize({ width: 1536, height: 730 });
   await openDashboard(page);
-  // 장소 관리 표의 행(수정·삭제 버튼이 있는 행) — 쿠폰 정책 표에도 같은 이름의 행이 있다.
+  // 장소 관리 표의 행(수정·숨기기 버튼이 있는 행) — 쿠폰 정책 표에도 같은 이름의 행이 있다.
   const row = page.locator('tr').filter({ hasText: '교리김밥' }).filter({ has: page.locator('button') });
   await row.scrollIntoViewIfNeeded();
   await row.locator('button').last().click();
-  await page.getByRole('button', { name: '삭제', exact: true }).click();
+  await page.getByRole('button', { name: '숨기기', exact: true }).click();
   await expect(page.getByText(DELETE_DENIED)).toBeVisible();
-  // 거절됐으니 표에서 지워지지 않는다.
-  await expect(row).toBeVisible();
+  // 거절됐으니 상태가 그대로다.
+  await expect(row.getByText('비활성')).toHaveCount(0);
 });
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -374,16 +374,16 @@ test('1536×730 — 머리글에 엔진 상태 칩이 없고, 히트맵은 관�
 });
 
 for (const width of [1366, 1536]) {
-  test(`${width}px — 장소 관리 표의 수정·삭제가 가로 스크롤 없이 화면 안에 있다`, async ({ page }) => {
+  test(`${width}px — 장소 관리 표의 수정·숨기기가 가로 스크롤 없이 화면 안에 있다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 730 });
     await openDashboard(page);
-    const row = page.locator('tr').filter({ hasText: '교리김밥' }).filter({ has: page.getByRole('button', { name: '교리김밥 삭제' }) });
+    const row = page.locator('tr').filter({ hasText: '교리김밥' }).filter({ has: page.getByRole('button', { name: '교리김밥 숨기기' }) });
     await row.scrollIntoViewIfNeeded();
-    const del = row.getByRole('button', { name: '교리김밥 삭제' });
+    const del = row.getByRole('button', { name: '교리김밥 숨기기' });
     await expect(del).toBeVisible();
-    await expect(del).toHaveText(/삭제/);
+    await expect(del).toHaveText(/숨기기/);
     await expect(row.getByRole('button', { name: '교리김밥 수정' })).toHaveText(/수정/);
     const box = await del.boundingBox();
-    expect(box!.x + box!.width, '삭제 버튼이 화면 오른쪽 밖에 있다').toBeLessThanOrEqual(width);
+    expect(box!.x + box!.width, '숨기기 버튼이 화면 오른쪽 밖에 있다').toBeLessThanOrEqual(width);
   });
 }

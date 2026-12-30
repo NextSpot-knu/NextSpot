@@ -58,7 +58,7 @@ async def issue_coupon_if_partner(
         coupon_rate<=0(제휴 없음)이면 발급 없이 issued=False, rate=0.0, expires_at=None.
     """
     facility_id = facility.get("id")
-    if not facility_id:
+    if not facility_id or facility.get("is_active") is False:  # 숨긴 장소 — 열어 둔 화면에서 수락해도 발급하지 않는다
         return {"coupon_issued": False, "coupon_rate": 0.0, "expires_at": None}
     if region is not None and region != PUBLIC_REGION:
         logger.info("coupon_skipped_non_public_region", user_id=user_id, facility_id=facility_id)

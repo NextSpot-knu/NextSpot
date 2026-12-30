@@ -4,7 +4,7 @@
 '검색 결과 없음'으로 막히므로, 0건일 때만 TourAPI 키워드 검색(searchKeyword2)으로 폴백해
 후보를 보여준다. 다만 그 자리에서 즉시 facilities 에 적재하지 않고 admin_ingest_requests 에
 "다음 배치 추가 요청"만 큐잉한다(운영자 검수 게이트 — 오탐/남용 방지). 관리자가 승인하면
-detailCommon2/Intro2 를 조회해 단건 인제스트한다(scripts/ingest_tourapi.py 의 upsert 패턴 재사용).
+detailCommon2/Intro2 를 조회해 단건 인제스트한다(이미 있는 장소는 덮지 않는다).
 
 엔드포인트:
   - GET  /api/v1/search/keyword            : 무인증, IP 당 분당 12회. TourAPI 실패/키 없음 → 무해 폴백.
@@ -12,7 +12,7 @@ detailCommon2/Intro2 를 조회해 단건 인제스트한다(scripts/ingest_tour
                                              SOLAR_LLM_EXPANSION — 재작성 전용 리밋·일일 예산 캡).
   - POST /api/v1/search/ingest-request     : 무인증, IP 당 분당 3회. contentid 중복은 조용히 무시.
   - GET  /api/v1/search/ingest-requests    : 관리자 전용. 대기(기본 pending) 목록.
-  - POST /api/v1/search/ingest-requests/approve : 관리자 전용. 단건 인제스트 → facilities upsert → approved.
+  - POST /api/v1/search/ingest-requests/approve : 관리자 전용. 단건 인제스트 → 없는 장소만 facilities 추가 → approved.
 
 admin_ingest_requests 테이블이 아직 없는 환경(마이그레이션 미적용)에서는 500 대신
 503 + 안내 메시지로 흡수한다(_ingest_table_error).
@@ -435,41 +435,24 @@ async def _enrich_and_transform(contentid: str) -> dict:
     return row
 
 
-def _upsert_facility(row: dict) -> None:
-    """facilities 에 contentid 기준 upsert(scripts/ingest_tourapi.py upsert_facilities 단건 버전).
+def _insert_facility_if_new(row: dict) -> bool:
+    """없는 장소만 facilities 에 넣고 True. 이미 있으면 건드리지 않고 False.
 
-    1차: on_conflict='contentid' upsert. 실패 시(부분 유니크 인덱스를 거부하는 버전 등)
-    2차: SELECT 후 신규는 INSERT, 기존은 UPDATE 로 폴백한다.
+    덮어쓰면 features 에 쌓인 값(사장님 사진·카카오 장소 번호·숨김 표시)이 사라진다. 있는 행의 갱신은 병합 규칙을
+    가진 밤 적재(scripts/ingest_tourapi.py upsert_facilities)가 맡는다.
     관제 적재는 공개 지역(경주) 행만 다룬다 — 다른 지역 행이 가진 contentid 는 승인 전에 422 로 끊는다
-    (_contentid_outside_public_region). 폴백의 읽기·갱신도 경주 행에만 건다(S3).
+    (_contentid_outside_public_region).
     """
-    contentid = row["contentid"]
-    try:
-        supabase_admin.table("facilities").upsert(row, on_conflict="contentid").execute()
-        return
-    except Exception as e:
-        if _region_rejected(e):
-            raise
-        logger.warning("ingest_approve_upsert_fallback", contentid=contentid, error=str(e))
-
     def _existing(with_region: bool) -> list[dict]:
-        query = supabase_admin.table("facilities").select("contentid").eq("contentid", contentid)
+        query = supabase_admin.table("facilities").select("contentid").eq("contentid", row["contentid"])
         if with_region:
             query = apply_region(query, PUBLIC_REGION)
         return query.limit(1).execute().data or []
 
     if run_region_scoped(_existing, region=PUBLIC_REGION):
-        payload = {k: v for k, v in row.items() if k != "contentid"}
-
-        def _update(with_region: bool):
-            query = supabase_admin.table("facilities").update(payload).eq("contentid", contentid)
-            if with_region:
-                query = apply_region(query, PUBLIC_REGION)
-            return query.execute().data or []
-
-        run_region_scoped(_update, region=PUBLIC_REGION)
-    else:
-        supabase_admin.table("facilities").insert(row).execute()
+        return False
+    supabase_admin.table("facilities").insert(row).execute()
+    return True
 
 
 # 지역 격리 DB 가드(마이그레이션 20261101090000)의 거절 표식 — 서울 좌표 CHECK(23514)·지역 고정 트리거(P0001).
@@ -510,7 +493,7 @@ def _contentid_outside_public_region(contentid: str) -> bool:
 
 @router.post("/ingest-requests/approve", dependencies=[Depends(require_role(ROLE_ADMIN))])
 async def approve_ingest_request(req: IngestApproveRequest):
-    """적재 요청 승인 — detailCommon2/Intro2 조회 → facilities upsert → status='approved'.
+    """적재 요청 승인 — detailCommon2/Intro2 조회 → 없는 장소면 facilities 추가 → status='approved'.
 
     facilities 적재가 실패하면 admin_ingest_requests 상태는 갱신하지 않는다(pending 유지 + 에러 반환).
     """
@@ -547,7 +530,7 @@ async def approve_ingest_request(req: IngestApproveRequest):
         raise _region_not_public_error()
 
     try:
-        await asyncio.to_thread(_upsert_facility, row)
+        created = await asyncio.to_thread(_insert_facility_if_new, row)
     except Exception as e:
         if _region_rejected(e):
             # 서울 좌표의 장소 — 공개 지역 밖이라 관제 적재 대상이 아니다(입력 문제 → 422).
@@ -568,5 +551,5 @@ async def approve_ingest_request(req: IngestApproveRequest):
         # 다음 목록 조회 시 상태 불일치가 보이면 재승인(멱등) 클릭으로 정리 가능.
         logger.error("ingest_approve_status_update_failed", contentid=contentid, error=str(e))
 
-    logger.info("ingest_request_approved", contentid=contentid, request_id=req.id)
-    return {"success": True, "contentid": contentid, "name": row.get("name")}
+    logger.info("ingest_request_approved", contentid=contentid, request_id=req.id, created=created)
+    return {"success": True, "contentid": contentid, "name": row.get("name"), "already_exists": not created}

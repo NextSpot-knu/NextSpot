@@ -276,7 +276,7 @@ async def report_congestion(
 
     # 1. 시설 존재 검증 (없는 facility_id 로의 FK 위반/유령 로그 방지). coupon_rate 는 제보 보상 발급 판정용.
     #    공개 지역(경주) 시설만 — 서울(개발자 전용) 시설은 없는 시설과 같은 404 다(쿼리 안에서 거른다).
-    facility_row = await _public_facility(req.facility_id, "id, capacity, coupon_rate")
+    facility_row = await _public_facility(req.facility_id, "id, capacity, coupon_rate, is_active")
     if not facility_row:
         raise HTTPException(status_code=404, detail="시설 정보를 찾을 수 없습니다.")
 
@@ -333,7 +333,7 @@ async def report_congestion(
         issue = await issue_coupon_if_partner(
             supabase_admin,
             current_user["id"],
-            {"id": req.facility_id, "coupon_rate": facility_row.get("coupon_rate")},
+            {"id": req.facility_id, "coupon_rate": facility_row.get("coupon_rate"), "is_active": facility_row.get("is_active")},
             region=PUBLIC_REGION,  # facility_row 는 _public_facility(경주로 거른 읽기)에서 왔다
         )
         coupon_issued = issue["coupon_issued"]

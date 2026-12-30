@@ -174,19 +174,21 @@ def test_new_row_matching_an_existing_kakao_row_is_a_probable_duplicate():
         _facility("70231629", "신라고분정보센터", type_="culture", contentid="3442528"),   # 다른 contentid 로 이미 있음
         _facility("kakao-hidden", "숨긴가게"),
         _facility("tour-existing", "백년손님", contentid="2906690"),
+        {**_facility("kakao-hidden-by-admin", "관제숨김", is_active=False), "features": {"manual_hidden": {"reason": "관제에서 숨김"}}},
     ]
     facilities[2]["is_active"] = False
     rows = [
         _row("2907353", "동양백반 경주황리단길 본점"),
         _row("3532127", "신라고분정보센터", type_="culture"),
-        _row("9000001", "숨긴가게"),                                    # 숨긴 행과만 겹친다 — 넣는다
+        _row("9000001", "숨긴가게"),                                    # 꺼진 행과만 겹친다 — 넣는다
+        _row("9000005", "관제숨김"),                                    # 사람이 숨긴 곳 — 새 행으로 되살리지 않는다
         _row("9000002", "동양백반", type_="culture"),                   # 부류가 다르다 — 넣는다
         _row("9000003", "동양백반", lat=35.8380),                       # 200m 떨어짐 — 넣는다
         _row("2906690", "백년손님"),                                    # 이미 DB 에 있는 contentid — 평소처럼 갱신
         _row("9000004", "시골쌈밥"),                                    # 겹치는 곳 없음
     ]
     duplicates = ingest_tourapi.find_probable_duplicates(rows, facilities)
-    assert set(duplicates) == {"2907353", "3532127"}
+    assert set(duplicates) == {"2907353", "3532127", "9000005"}
     assert duplicates["2907353"]["id"] == "kakao-dongyang"
     assert duplicates["2907353"]["distance_m"] <= ingest_tourapi.DUPLICATE_GUARD_MAX_M
     assert duplicates["3532127"]["contentid"] == "3442528"

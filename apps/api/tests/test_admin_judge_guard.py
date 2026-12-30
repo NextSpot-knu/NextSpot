@@ -1,6 +1,6 @@
-"""심사용 관리자 계정(openapi@gmail.com) 가드 — 전체 설정 저장·장소 삭제만 막고 쿠폰 슬라이더는 그대로 둔다.
+"""심사용 관리자 계정(openapi@gmail.com) 가드 — 전체 설정 저장·장소 숨기기만 막고 쿠폰 슬라이더는 그대로 둔다.
 
-심사위원 여러 명이 같은 계정으로 실서비스를 본다. 한 명이 점검 공지를 켜거나 장소를 지우면 뒤에 오는
+심사위원 여러 명이 같은 계정으로 실서비스를 본다. 한 명이 점검 공지를 켜거나 장소를 숨기면 뒤에 오는
 심사위원 모두가 바뀐 화면을 보고, 되돌릴 화면도 없다. 쿠폰 정책 슬라이더(PATCH /admin/facilities/{id})는
 기능설명서 F5 ⑤ 시연 경로라 열어 둔다. 판정은 인증된 토큰의 이메일로 한다(역할 가드는 그대로 먼저 돈다).
 """
@@ -19,7 +19,7 @@ from app.core.config import settings
 from app.routers import admin
 
 SETTINGS_DETAIL = "심사용 계정에서는 전체 설정을 바꿀 수 없어요."
-DELETE_DETAIL = "심사용 계정에서는 장소를 삭제할 수 없어요."
+DELETE_DETAIL = "심사용 계정에서는 장소를 숨길 수 없어요."
 
 SETTINGS_BODY = {
     "maintenance_mode": True,
@@ -97,7 +97,7 @@ def _writes(spy: _SpySupabase) -> list:
     return [c for c in spy.calls if c[1] in ("update", "delete")]
 
 
-# --- 막는 것: 전체 설정 저장 · 장소 삭제 -------------------------------------------------
+# --- 막는 것: 전체 설정 저장 · 장소 숨기기 -------------------------------------------------
 
 def test_judge_admin_cannot_save_global_settings(client, db):
     res = client.put("/api/v1/admin/settings", headers=_headers(JUDGE_ADMIN_EMAIL), json=SETTINGS_BODY)
@@ -142,7 +142,7 @@ def test_other_admin_can_save_settings_and_delete(client, db):
     headers = _headers("ops@example.com")
     assert client.put("/api/v1/admin/settings", headers=headers, json=SETTINGS_BODY).status_code == 200
     assert client.delete("/api/v1/admin/facilities/f-1", headers=headers).status_code == 200
-    assert [c[:2] for c in _writes(db)] == [("system_settings", "update"), ("facilities", "delete")]
+    assert [c[:2] for c in _writes(db)] == [("system_settings", "update"), ("facilities", "update")]
 
 
 def test_admin_token_without_email_is_not_the_judge(client, db):

@@ -227,9 +227,11 @@ export default function InfrastructurePage() {
     }
     setApprovingIngestId(req.id);
     try {
-      await adminApi.post('/api/v1/search/ingest-requests/approve', { id: req.id });
+      const res = await adminApi.post('/api/v1/search/ingest-requests/approve', { id: req.id });
       toast.success('적재 요청 승인 완료', {
-        description: `'${req.name || req.contentid}'을(를) 적재했습니다.`,
+        description: res?.already_exists
+          ? `'${req.name || req.contentid}'은(는) 이미 있는 장소라 그대로 두었습니다.`
+          : `'${req.name || req.contentid}'을(를) 적재했습니다.`,
       });
       setIngestRequests(prev => prev.filter(r => r.id !== req.id));
     } catch (err) {
