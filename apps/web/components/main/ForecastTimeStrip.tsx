@@ -188,8 +188,8 @@ export default function ForecastTimeStrip({
           {shown !== null && (
             <span
               aria-hidden
-              className="absolute inset-y-0.5 rounded-full bg-muk shadow-sm transition-[left] duration-150"
-              style={{ left: `calc(${shown * 25}% + 2px)`, width: 'calc(25% - 4px)' }}
+              className="absolute inset-y-0.5 left-0.5 rounded-full bg-muk shadow-sm transition-transform duration-150"
+              style={{ width: 'calc(25% - 4px)', transform: `translateX(calc(${shown} * (100% + 4px)))` }}
             />
           )}
           {FORECAST_STOPS.map((h) => (

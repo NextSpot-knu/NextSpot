@@ -53,8 +53,16 @@ test('landing guide is keyboard accessible, traps focus and Escape restores its 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
+  // 열 때는 창 자체에 초점(닫기 단추가 눌린 것처럼 보이지 않게), Tab 한 번이면 닫기 단추.
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: '소개 닫기' })).toBeFocused();
+  // 브라우저 모달은 끝에서 한 번 브라우저 쪽(body)으로 나갔다가 창 안으로 돌아온다 — 뒤 화면의 요소에는 닿지 않는다.
+  const focusAt = () => page.evaluate(() => document.activeElement === document.body ? 'browser' : document.activeElement?.closest('dialog') ? 'dialog' : 'page behind');
   await page.keyboard.press('Shift+Tab');
-  expect(await page.evaluate(() => Boolean(document.activeElement?.closest('dialog')))).toBe(true);
+  expect(await focusAt()).not.toBe('page behind');
+  await page.keyboard.press('Shift+Tab');
+  expect(await focusAt()).toBe('dialog');
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
   await expect(launcher).toBeFocused();

@@ -28,7 +28,6 @@ export default function GuideProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const [openedPath, setOpenedPath] = useState<string | null>(null);
   const opened = openedPath !== null && openedPath === pathname;
 
@@ -42,7 +41,8 @@ export default function GuideProvider({ children }: { children: ReactNode }) {
     const dialog = dialogRef.current;
     const previousOverflow = document.body.style.overflow;
     dialog?.showModal();
-    closeRef.current?.focus();
+    // showModal 은 X 단추에 초점을 준다 — 눌린 것처럼 테두리가 생겨 창 자체로 옮긴다.
+    dialog?.focus();
     document.body.style.overflow = 'hidden';
     return () => {
       dialog?.close();
@@ -57,12 +57,12 @@ export default function GuideProvider({ children }: { children: ReactNode }) {
       setOpenedPath(pathname);
     }}>
       {children}
-      <dialog ref={dialogRef} aria-label={t('guide.title')}
+      <dialog ref={dialogRef} tabIndex={-1} aria-label={t('guide.title')}
         onCancel={close} onClose={() => setOpenedPath(null)}
-        className="fixed inset-0 m-auto h-[100dvh] max-h-[100dvh] w-screen max-w-none overflow-y-auto overscroll-contain border-0 bg-hanji p-0 text-muk backdrop:bg-hanok/65 md:h-[92dvh] md:max-w-[1180px] md:rounded-[28px] md:shadow-2xl">
+        className="fixed inset-0 m-auto h-[100dvh] max-h-[100dvh] w-screen max-w-none overflow-y-auto overscroll-contain border-0 bg-hanji p-0 text-muk outline-none backdrop:bg-hanok/65 md:h-[92dvh] md:max-w-[1180px] md:rounded-[28px] md:shadow-2xl">
         <div className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-hanji/95 px-5 py-3 backdrop-blur-xl">
           <span className="text-sm font-semibold">NextSpot <span className="ml-2 font-normal text-muk-soft">{t('guide.label')}</span></span>
-          <button ref={closeRef} type="button" onClick={close} aria-label={t('guide.close')}
+          <button type="button" onClick={close} aria-label={t('guide.close')}
             className="flex h-11 w-11 items-center justify-center rounded-full border border-line hover:bg-hanji-deep focus-visible:outline-2 focus-visible:outline-gold-deep"><X size={20} /></button>
         </div>
         {opened && <GuideContent onNavigate={close} />}
