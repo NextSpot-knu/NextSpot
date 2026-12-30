@@ -324,8 +324,11 @@ export default function CourseScreen() {
 
   const sheetInner = (
     <>
-      {/* 손잡이 — 웹 w-12 h-1.5 rounded-full bg-line mt-3. 실제 지도가 있으면 지도 밑에 가려진다(웹 렌더 결과와 같다). */}
-      <View className="mt-[12px] h-[6px] w-[48px] self-center rounded-full bg-line" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+      {/* 손잡이 — 웹 w-12 h-1.5 rounded-full bg-line mt-3. 실제 지도가 있으면 지도 밑에 가려진다(웹 렌더 결과와 같다).
+          좌우로 나눈 판은 내릴 곳이 없어 그리지 않는다. */}
+      {split ? null : (
+        <View className="mt-[12px] h-[6px] w-[48px] self-center rounded-full bg-line" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+      )}
       <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: nav.gap, gap: firstLoad ? 24 : 20 }}>{content}</View>
     </>
   );
@@ -337,7 +340,8 @@ export default function CourseScreen() {
           {map}
           <ScrollView
             ref={scrollRef}
-            style={{ width: Math.min(460, Math.round(width * 0.45)) }}
+            // 가장 좁은 폰(360)보다 좁히지 않는다. ScrollView 는 기본이 flexGrow 1 이라 0 을 주지 않으면 지도 몫까지 늘어난다.
+            style={{ width: Math.min(460, Math.max(360, Math.round(width * 0.45))), flexGrow: 0 }}
             contentContainerStyle={{ flexGrow: 1 }}
             className="rounded-t-3xl bg-white"
           >
