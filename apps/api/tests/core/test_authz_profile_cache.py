@@ -6,6 +6,8 @@
 
 프런트에서 같은 모양의 버그를 이미 겪었다(lib/account.tsx 의 sticky null).
 """
+import asyncio
+
 import pytest
 from unittest.mock import AsyncMock, patch
 
@@ -124,3 +126,41 @@ def test_an_anonymous_session_holds_no_elevated_role(role):
 @pytest.mark.parametrize("role", ["merchant", "admin", "developer"])
 def test_a_real_account_still_passes(role):
     authz.assert_role(_profile(role, anonymous=False), "merchant", "admin")
+
+
+@pytest.mark.asyncio
+async def test_a_slow_lookup_does_not_hold_up_other_users():
+    release = asyncio.Event()
+
+    async def _load(user_id: str) -> dict:
+        if user_id == "slow":
+            await release.wait()
+        return {"role": "tourist", "facility_ids": frozenset()}
+
+    with patch.object(authz, "_load_profile", new=_load):
+        slow = asyncio.create_task(authz._build_profile("slow", None, PAYLOAD))
+        await asyncio.sleep(0)
+        other = await asyncio.wait_for(authz._build_profile("other", None, PAYLOAD), timeout=1)
+        release.set()
+        assert (await slow)["id"] == "slow"
+    assert other["id"] == "other"
+
+
+@pytest.mark.asyncio
+async def test_expired_profiles_are_dropped():
+    authz._profile_cache["gone"] = (0.0, {"role": "tourist", "facility_ids": frozenset()})
+    good = {"role": "tourist", "facility_ids": frozenset()}
+    with patch.object(authz, "_load_profile", new=AsyncMock(return_value=good)):
+        await authz._build_profile(UID, None, PAYLOAD)
+    assert set(authz._profile_cache) == {UID}
+
+
+@pytest.mark.asyncio
+async def test_a_role_revoked_during_the_lookup_is_not_cached():
+    async def _load(user_id: str) -> dict:
+        authz.invalidate_profile_cache(user_id)  # 옛 역할을 읽은 뒤, 저장하기 전에 회수가 끝났다
+        return {"role": "merchant", "facility_ids": frozenset({"f-1"})}
+
+    with patch.object(authz, "_load_profile", new=_load):
+        await authz._build_profile(UID, None, PAYLOAD)
+    assert UID not in authz._profile_cache, "회수된 역할이 30초 동안 되살아난다"

@@ -57,7 +57,8 @@ _PROFILE_TTL_SECONDS = 30.0
 
 # {user_id: (expires_at, profile)}
 _profile_cache: dict[str, tuple[float, dict]] = {}
-_cache_lock = asyncio.Lock()
+# 무효화 횟수 — 조회하는 사이에 무효화가 있었으면 그 결과(옛 권한일 수 있다)를 캐시하지 않는다.
+_invalidations = 0
 
 
 def invalidate_profile_cache(user_id: str | None = None) -> None:
@@ -66,6 +67,8 @@ def invalidate_profile_cache(user_id: str | None = None) -> None:
     임명/회수 API 가 응답을 돌려주기 전에 반드시 부른다 — 안 부르면 최대 30초 동안
     구 권한으로 요청이 통과한다.
     """
+    global _invalidations
+    _invalidations += 1
     if user_id is None:
         _profile_cache.clear()
     else:
@@ -136,19 +139,19 @@ async def _build_profile(user_id: str, email: str | None, payload: dict) -> dict
     if cached and cached[0] > time.monotonic():
         loaded = cached[1]
     else:
-        async with _cache_lock:
-            # 락 안에서 다시 확인 — 동시 요청이 같은 조회를 중복 실행하지 않게(single-flight).
-            cached = _profile_cache.get(user_id)
-            if cached and cached[0] > time.monotonic():
-                loaded = cached[1]
-            else:
-                loaded = await _load_profile(user_id)
-                # 조회에 실패해서 만든 프로필은 캐시하지 않는다. 실패값은 '권한 없음' 과
-                # 구분되지 않으므로, 캐시에 넣으면 커넥션 한 번 끊긴 대가로 30초 동안
-                # 사장님이 자기 콘솔에서 잠긴다 — 다음 요청이 다시 물어보게 둔다.
-                # (프런트에서 같은 모양의 버그를 이미 겪었다: lib/account.tsx 의 sticky null)
-                if not loaded.get("degraded"):
-                    _profile_cache[user_id] = (time.monotonic() + _PROFILE_TTL_SECONDS, loaded)
+        # 잠그지 않는다 — 잠금 하나를 모두가 나눠 쓰면 한 사람의 조회를 다른 사람들이 줄 서서 기다린다.
+        # 대신 같은 사람이 동시에 보낸 첫 요청들은 저마다 조회한다.
+        seen = _invalidations
+        loaded = await _load_profile(user_id)
+        # 조회에 실패해서 만든 프로필은 캐시하지 않는다. 실패값은 '권한 없음' 과
+        # 구분되지 않으므로, 캐시에 넣으면 커넥션 한 번 끊긴 대가로 30초 동안
+        # 사장님이 자기 콘솔에서 잠긴다 — 다음 요청이 다시 물어보게 둔다.
+        # (프런트에서 같은 모양의 버그를 이미 겪었다: lib/account.tsx 의 sticky null)
+        if not loaded.get("degraded") and seen == _invalidations:
+            now = time.monotonic()
+            for expired in [uid for uid, (expires_at, _) in _profile_cache.items() if expires_at <= now]:
+                del _profile_cache[expired]
+            _profile_cache[user_id] = (now + _PROFILE_TTL_SECONDS, loaded)
     if loaded.get("degraded"):
         # 위 독스트링 참조. 여기서 끊어야 '역할 없음' 이 호출부로 흘러가지 않는다.
         raise HTTPException(
@@ -194,7 +197,7 @@ def _extract_bearer(request: Request) -> str | None:
     """Authorization / 프록시 경유 헤더에서 Bearer 토큰을 꺼낸다.
 
     get_current_user 와 같은 헤더 우선순위를 따르되, **의존성 주입 없이** 호출할 수 있어야
-    하는 경로(레거시 토큰과 JWT 를 한 엔드포인트에서 함께 받는 이행기)를 위해 따로 둔다.
+    하는 경로(기계 토큰과 JWT 를 한 엔드포인트에서 함께 받는 곳)를 위해 따로 둔다.
     """
     for header in ("x-forwarded-authorization", "x-supabase-authorization", "authorization"):
         value = request.headers.get(header) or ""
@@ -208,7 +211,7 @@ def _extract_bearer(request: Request) -> str | None:
 async def load_profile_from_request(request: Request) -> dict | None:
     """요청에서 직접 프로필을 만든다. 토큰이 없거나 **인증에 실패하면** None.
 
-    이행기 동안 레거시 공유 토큰 경로와 JWT 경로가 한 엔드포인트에 공존하므로,
+    기계 토큰 경로와 JWT 경로가 한 엔드포인트에 공존하므로(require_machine_or_role),
     "토큰이 없다" 를 즉시 실패로 만들지 않고 호출부가 판단하게 한다.
 
     ⚠️ None 은 "이 요청은 인증되지 않았다" 만 뜻한다. 호출부(merchant_context,
