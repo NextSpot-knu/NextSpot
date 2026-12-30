@@ -125,14 +125,14 @@ NextSpot 코드를 전반적으로 최적화하는 작업의 **진행 상태 정
 
 - 추천 요청의 시간 분해도: `.claude/optimize/round3/waterfall/recommend-before.html` ↔ `waterfall/after/recommend-after.html`(이 PC 에만 있음). 전망 계산이 361 → 82ms, 차례로 기다리는 조회가 5 → 4단계.
 - 구조도(archify, 전체·모바일)와 코드 그래프(graphify, 전체·모바일), codebase-memory 색인을 `7f13aba` 로 갱신했다. 전체 그래프는 노드 대부분이 한 묶음에 뭉쳐 있던 것도 함께 고쳐졌다.
-- 도구 사용(진단 → 그 뒤, 메인 세션과 에이전트 합계): codebase-memory 126 → 57회, graphify 34 → 38회, archify 그림 1 → 3장. 두 색인이 함께 놓친 것은 effect·인라인 처리기의 호출과 `reference_snapshot` 의 행 변환 함수였다 → grep 확인을 빼지 않는다.
+- 도구 사용(실제로 실행한 조회, 메인 세션과 에이전트 합계): codebase-memory 180회(그중 진단 72), graphify 53회 이상(진단 9 이상), archify 그림 4장. 두 색인이 함께 놓친 것은 effect·인라인 처리기의 호출과 `reference_snapshot` 의 행 변환 함수였다 → grep 확인을 빼지 않는다.
 
 **하지 않기로 권하는 것**: Supabase realtime 빼기(−16KB, 로그인 여정 위험) · 추천 저장 묶기(1차 24번, 2ms) · `/predict/batch`(지금 꺼져 있음) · 앱 추천 카드 memo(시간 이득 미확인) · 큰 파일 쪼개기 · 1차 27번.
 시작할 때의 단서 중 "목록 376KB"는 화면이 부르지 않는 전체 목록이었다. 실제 화면은 763곳 217KB 를 받는다.
 
 - 원본: `.claude/optimize/round3/audit-{api,web,mobile,dup}.md`, 메인 세션의 재확인은 `main-checks.md`, 추천 요청의 시간 분해도는 `waterfall/recommend-before.html`(모두 이 PC 에만 있음).
 - 1번은 본문 해시로 잠긴 함수를 고치지 않는다. 주차장이 2곳 이상 보이는 자리는 지금 길을 그대로 타서 값이 같고, 대신 빨라지지 않는다.
-- 도구 사용: codebase-memory 72회, graphify 6회(그중 API · 중복 진단은 0회), archify 1장, 두 스킬의 점검표는 웹·모바일 보고서에 있다.
+- 도구 사용: codebase-memory 72회, graphify 9회 이상(API · 중복 진단은 0회), archify 1장, 두 스킬의 점검표는 웹·모바일 보고서에 있다.
 
 ## 모바일 2차 (2026-12-29 시작)
 
