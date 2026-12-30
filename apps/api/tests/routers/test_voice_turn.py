@@ -50,11 +50,11 @@ def test_voice_llm_rate_limit_window_expiry(monkeypatch):
     # 4. 윈도우(60초) 경과분은 소거 — monotonic 을 조작해 시간 경과 시뮬레이션
     monkeypatch.setattr(rec, "_voice_llm_hits", {})
     fake_now = [1000.0]
-    monkeypatch.setattr(rec.time, "monotonic", lambda: fake_now[0])
+    monkeypatch.setattr("app.core.rate_limit.time.monotonic", lambda: fake_now[0])
     for _ in range(rec._VOICE_LLM_RATE_LIMIT):
         assert rec._voice_llm_allowed("9.9.9.9") is True
     assert rec._voice_llm_allowed("9.9.9.9") is False
-    fake_now[0] += rec._VOICE_LLM_WINDOW_SEC + 1
+    fake_now[0] += 61.0
     assert rec._voice_llm_allowed("9.9.9.9") is True
 
 

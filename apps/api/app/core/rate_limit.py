@@ -18,6 +18,8 @@ from typing import Optional
 
 from fastapi import HTTPException
 
+from app.core.report_slots import prune_every_minute
+
 RATE_LIMIT_WINDOW_SEC = 60.0
 
 
@@ -28,6 +30,7 @@ def check_rate_limit(store: dict[str, list[float]], ip: str, limit: int) -> Opti
     초과 요청의 타임스탬프는 기록하지 않는다(연속 초과 요청으로 윈도우가 계속 밀리는 것 방지).
     """
     now = time.monotonic()
+    prune_every_minute(store, now, RATE_LIMIT_WINDOW_SEC)  # 다시 오지 않는 IP 를 재시작 때까지 들고 있지 않는다
     hits = [t for t in store.get(ip, []) if now - t < RATE_LIMIT_WINDOW_SEC]
     if len(hits) >= limit:
         store[ip] = hits

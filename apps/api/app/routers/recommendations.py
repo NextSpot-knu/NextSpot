@@ -2,7 +2,6 @@
 import asyncio
 import copy
 import math
-import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -23,6 +22,7 @@ from app.core.region import (
     resolve_request_region,
 )
 from app.core.network_key import network_key_hash
+from app.core.rate_limit import check_rate_limit
 from app.core.report_slots import (
     CONGESTION_VOTES_BY_IP,
     CORROBORATION_WINDOW_SEC,
@@ -1605,22 +1605,16 @@ class VoiceAppCommand(BaseModel):
 # 패턴 미러(단일 인스턴스 데모 전제, 다중 인스턴스는 공유 저장소로 승격 필요).
 # 키워드로 해석되는 정상 명령은 산입하지 않는다 — interpret_turn 이 LLM 사용 직전에만 게이트를 호출.
 # 초과 시 429 대신 LLM 만 건너뛰고 unknown(재질문)으로 강등 — 데모에서 음성 UI 가 죽지 않게.
-_VOICE_LLM_WINDOW_SEC = 60.0
 _VOICE_LLM_RATE_LIMIT = 5  # IP당 분당 LLM 보조 해석 상한
 _voice_llm_hits: dict[str, list[float]] = {}
 
 
 def _voice_llm_allowed(ip: str) -> bool:
     """분당 상한 내면 True(호출 1회 소비), 초과면 False — 초과 시 타임스탬프 미기록(윈도우 밀림 방지)."""
-    now = time.monotonic()
-    hits = [t for t in _voice_llm_hits.get(ip, []) if now - t < _VOICE_LLM_WINDOW_SEC]
-    if len(hits) >= _VOICE_LLM_RATE_LIMIT:
-        _voice_llm_hits[ip] = hits
-        logger.info("voice_llm_rate_limited", ip_prefix=ip[:12])
-        return False
-    hits.append(now)
-    _voice_llm_hits[ip] = hits
-    return True
+    if check_rate_limit(_voice_llm_hits, ip, _VOICE_LLM_RATE_LIMIT) is None:
+        return True
+    logger.info("voice_llm_rate_limited", ip_prefix=ip[:12])
+    return False
 
 
 class VoiceTurnResponse(BaseModel):

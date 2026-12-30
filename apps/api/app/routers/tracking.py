@@ -19,6 +19,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from app.core.client_ip import client_ip
+from app.core.report_slots import prune_every_minute
 from app.core.supabase import supabase_admin
 
 logger = structlog.get_logger()
@@ -122,6 +123,7 @@ async def track_event(req: TrackRequest, request: Request):
     # IP 쿨다운 — 초과 요청은 적재하지 않고 조용히 204(트래킹 손실 허용).
     ip = client_ip(request)
     now_mono = time.monotonic()
+    prune_every_minute(_last_track_at, now_mono, _TRACK_COOLDOWN_SEC)
     cooldown_key = f"{ip}:{req.event}"
     last_at = _last_track_at.get(cooldown_key)
     if last_at is not None and (now_mono - last_at) < _TRACK_COOLDOWN_SEC:

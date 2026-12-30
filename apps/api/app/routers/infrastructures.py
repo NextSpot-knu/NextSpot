@@ -1,5 +1,4 @@
 import asyncio
-import time
 from datetime import datetime, timedelta, timezone
 
 import structlog
@@ -12,6 +11,7 @@ from pydantic import BaseModel
 from app.core.authz import ROLE_ADMIN, require_role
 from app.core.client_ip import client_ip
 from app.core.http_cache import etag_response
+from app.core.rate_limit import check_rate_limit
 from app.core.region import (
     PUBLIC_REGION,
     apply_region,
@@ -656,21 +656,8 @@ async def get_infrastructures(
 # 데모 기준 — reports.py/tracking.py 와 동일 전제). 어떤 실패(키 미설정·네트워크·쿼터·파싱·리밋
 # 초과)도 500 이 아니라 200 + {"source": "unavailable"} 무해 폴백으로 흡수한다 — 프런트는 캐시된
 # 행을 그대로 유지한다(events.py 축제 상세와 동일한 '조용한 저하'). 데모 안정성상 5xx 를 던지지 않는다.
-_LIVE_DETAIL_RATE_LIMIT_WINDOW_SEC = 60.0
 _LIVE_DETAIL_RATE_LIMIT = 10  # IP 당 분당 10회
 _live_detail_hits: dict[str, list[float]] = {}
-
-
-def _live_detail_rate_limited(ip: str) -> bool:
-    """분당 _LIVE_DETAIL_RATE_LIMIT 회 슬라이딩 윈도우(search._check_rate_limit 미러). 초과면 True."""
-    now = time.monotonic()
-    hits = [t for t in _live_detail_hits.get(ip, []) if now - t < _LIVE_DETAIL_RATE_LIMIT_WINDOW_SEC]
-    if len(hits) >= _LIVE_DETAIL_RATE_LIMIT:
-        _live_detail_hits[ip] = hits  # 초과 요청은 기록하지 않는다(윈도우가 계속 밀리지 않게)
-        return True
-    hits.append(now)
-    _live_detail_hits[ip] = hits
-    return False
 
 
 @router.get("/infrastructures/live-detail/{contentid}")
@@ -690,7 +677,7 @@ async def get_infrastructure_live_detail(
     않는다). 추출은 _enrich_and_transform 과 동일한 extract_* 헬퍼를 재사용한다.
     """
     ip = client_ip(request)
-    if _live_detail_rate_limited(ip):
+    if check_rate_limit(_live_detail_hits, ip, _LIVE_DETAIL_RATE_LIMIT) is not None:
         logger.info("live_detail_rate_limited", ip_prefix=ip[:12])
         return {"source": "unavailable"}
 

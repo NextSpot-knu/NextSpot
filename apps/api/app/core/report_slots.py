@@ -13,7 +13,7 @@
 영업 상태 표는 따로다(다른 판정이다).
 
 저장: 프로세스 메모리만(단일 인스턴스 데모 기준 — 다중 인스턴스는 Redis 등 공유 저장소로 승격). 원본 IP 는 이 표의
-키로 메모리에만 있고(창 30분 + 걷기 주기 최대 1분 뒤 지운다 — _prune) DB·로그에 남기지 않는다.
+키로 메모리에만 있고(창 30분 + 걷기 주기 최대 1분 뒤 지운다 — prune_every_minute) DB·로그에 남기지 않는다.
 IP 해석은 app/core/client_ip.py(XFF 마지막 값).
 
 검사와 자리 잡기는 await 없이 한 번에 한다 — 사이에 await 가 있으면 동시에 들어온 두 계정이 둘 다 검사를 통과한다.
@@ -46,19 +46,20 @@ _PRUNE_EVERY_SEC = 60.0
 _last_pruned: dict[int, float] = {}
 
 
-def _prune(store: dict, now_mono: float, max_age: float) -> None:
+def prune_every_minute(store: dict, now_mono: float, max_age: float) -> None:
+    """마지막 시각이 max_age 를 넘긴 항목을 지운다(표마다 1분에 한 번). 값은 시각 · (…, 시각) · [시각, …]."""
     last = _last_pruned.get(id(store))
     if last is not None and now_mono - last < _PRUNE_EVERY_SEC:
         return
     _last_pruned[id(store)] = now_mono
-    for key in [k for k, v in store.items() if now_mono - (v[1] if isinstance(v, tuple) else v) >= max_age]:
+    for key in [k for k, v in store.items() if now_mono - (v[-1] if isinstance(v, (tuple, list)) else v) >= max_age]:
         store.pop(key, None)
 
 
 def prune_expired(store: dict, max_age: float = CORROBORATION_WINDOW_SEC) -> None:
     """창이 지난 항목을 지금 바로 지운다(테스트·운영 점검용 — 평소에는 reserve_report_slot 이 1분에 한 번 걷는다)."""
     _last_pruned.pop(id(store), None)
-    _prune(store, time.monotonic(), max_age)
+    prune_every_minute(store, time.monotonic(), max_age)
 
 
 def shared_ip_retry_after(
@@ -89,9 +90,9 @@ def reserve_report_slot(
     막히면 429(HTTPException, Retry-After 헤더), 통과하면 release_report_slot 에 넘길 되돌리기 토큰을 돌려준다.
     """
     now_mono = time.monotonic()
-    _prune(ip_store, now_mono, CORROBORATION_WINDOW_SEC)
+    prune_every_minute(ip_store, now_mono, CORROBORATION_WINDOW_SEC)
     if user_store is not None:
-        _prune(user_store, now_mono, max(cooldown_sec, 1.0))
+        prune_every_minute(user_store, now_mono, max(cooldown_sec, 1.0))
     user_key = (user_id, facility_id)
     ip_key = (ip, facility_id)
     if user_store is not None:
