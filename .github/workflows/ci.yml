@@ -104,9 +104,14 @@ jobs:
       - run: node scripts/check-docs.mjs
 
   e2e:
-    name: e2e (Chromium · 390px · 4 locales)
+    name: e2e ${{ matrix.shard }}/3 (Chromium · 390px · 4 locales)
     runs-on: ubuntu-latest
-    # 정상 실행은 12~15분(2026-10-07 기준 502건). 러너/apt 통신이 끊겨도 GitHub 기본 6시간까지 매달리지 않게 제한한다.
+    # 한 대로는 14분이라 전체 CI 시간을 혼자 정했다(2026-12-30) — 세 대에 나눈다. 한 대가 실패해도 나머지 결과는 본다.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    # 러너/apt 통신이 끊겨도 GitHub 기본 6시간까지 매달리지 않게 제한한다.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -122,6 +127,6 @@ jobs:
         run: npm run dev --workspace=apps/web -- --hostname 127.0.0.1 --port 3100 > /tmp/nextspot-web.log 2>&1 &
       - name: Wait for web server
         run: for i in {1..60}; do curl -fsS http://127.0.0.1:3100 >/dev/null && exit 0; sleep 1; done; cat /tmp/nextspot-web.log; exit 1
-      - run: npm run test:e2e --workspace=apps/web
+      - run: npm run test:e2e --workspace=apps/web -- --shard=${{ matrix.shard }}/3
         env:
           PLAYWRIGHT_EXTERNAL_SERVER: "1"
