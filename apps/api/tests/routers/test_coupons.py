@@ -11,6 +11,7 @@ from app.core.supabase import get_current_user
 
 # test_routers.py 의 공용 Fake(체이닝 흡수 + table별 canned)를 재사용한다.
 from tests.routers.test_routers import FakeSupabase
+from tests.routers.test_dev_console import _MiniSupabase
 
 AUTH_USER_ID = "u-1"
 
@@ -164,6 +165,25 @@ def test_coupon_use_happy_path(auth_client):
     with patch("app.routers.coupons.supabase_admin", new=FakeSupabase({"user_coupons": mine})):
         res = auth_client.post("/api/v1/coupons/c-1/use")
     assert res.status_code == 200
+
+
+def test_coupon_use_keeps_the_first_time_when_two_devices_press_at_once(auth_client):
+    """확인과 저장 사이에 다른 기기가 먼저 썼다 — 사용 시각을 나중 값으로 덮지 않는다."""
+    row = {"id": "c-1", "user_id": AUTH_USER_ID, "status": "issued", "used_at": None}
+    first = "2026-12-30T01:00:00+00:00"
+
+    class _OtherDeviceWins(_MiniSupabase):
+        def table(self, name):
+            self.opened = getattr(self, "opened", 0) + 1
+            if self.opened == 2:  # 1 = 확인, 2 = 저장
+                row.update(status="used", used_at=first)
+            return super().table(name)
+
+    with patch("app.routers.coupons.supabase_admin", new=_OtherDeviceWins({"user_coupons": [row]})):
+        res = auth_client.post("/api/v1/coupons/c-1/use")
+    assert res.status_code == 200
+    assert res.json() == {"id": "c-1", "status": "used", "used_at": first}
+    assert row["used_at"] == first
 
 
 def test_coupon_use_already_used_idempotent(auth_client):

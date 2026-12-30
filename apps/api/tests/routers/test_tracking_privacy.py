@@ -154,6 +154,14 @@ def test_share_visits_are_stored_and_reject_free_text(monkeypatch):
     assert [row["event"] for row in recorder.rows] == ["share_visit", "course_share_visit"]
 
 
+def test_list_and_object_values_are_rejected_not_a_server_error(monkeypatch):
+    client, recorder = _client(monkeypatch)
+    for props in ({"max_walk_minutes": []}, {"facility_type": ["cafe"]}, {"categories": [{}]}, {"rating": {}}):
+        event = "visit_confirmed" if "rating" in props or "facility_type" in props else "context_applied"
+        assert client.post("/api/v1/events/track", json={"event": event, "props": props}).status_code == 422, props
+    assert recorder.rows == []
+
+
 # ── 쿨다운 키 — 위조 가능한 XFF 첫 항목을 쓰면 안 된다 ─────────────────────
 
 def test_cooldown_key_uses_the_last_forwarded_hop(monkeypatch):

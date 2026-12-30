@@ -111,7 +111,10 @@ class TrackRequest(BaseModel):
 async def track_event(req: TrackRequest, request: Request):
     """익명 분석 이벤트 1건 적재 → 204. props 과대(422)·IP 쿨다운(조용히 드롭, 204)."""
     props = req.props or {}
-    _validate_product_event(req.event, props)
+    try:
+        _validate_product_event(req.event, props)
+    except TypeError:  # 목록·객체가 온 자리 — 집합 비교(in)가 터진다
+        raise HTTPException(status_code=422, detail="속성 값의 형식이 올바르지 않습니다.") from None
     # props 크기 상한(직렬화 바이트 기준). 한글 등 멀티바이트도 정확히 반영되도록 ensure_ascii=False.
     if len(json.dumps(props, ensure_ascii=False).encode("utf-8")) > _PROPS_MAX_BYTES:
         raise HTTPException(status_code=422, detail="props 는 1KB 를 초과할 수 없습니다.")

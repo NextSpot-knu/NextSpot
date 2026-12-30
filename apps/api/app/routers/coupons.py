@@ -210,19 +210,26 @@ async def use_coupon(coupon_id: str, current_user: dict = Depends(get_current_us
     if _coupon_is_expired(coupon):
         raise HTTPException(status_code=409, detail="만료된 쿠폰입니다.")
 
-    # 2) 'issued' → 'used' 전환(user_id 조건으로 이중 방어)
+    # 2) 'issued' → 'used' 전환(user_id 조건으로 이중 방어). 두 기기가 동시에 누르면 먼저 온 쪽만 바꾼다.
     try:
         upd = await asyncio.to_thread(
             supabase_admin.table("user_coupons")
             .update({"status": "used", "used_at": datetime.now(timezone.utc).isoformat()})
             .eq("id", coupon_id)
             .eq("user_id", user_id)
+            .eq("status", "issued")
             .execute
         )
+        if not upd.data:  # 다른 기기가 먼저 썼다 — 그때 저장된 사용 시각을 그대로 돌려준다
+            upd = await asyncio.to_thread(
+                supabase_admin.table("user_coupons").select("*").eq("id", coupon_id).limit(1).execute
+            )
     except Exception as e:
         logger.error("coupon_use_failed", coupon_id=coupon_id, user_id=user_id, error=str(e))
         raise HTTPException(status_code=500, detail="쿠폰 사용 처리에 실패했습니다.")
 
-    row = (upd.data or [{}])[0]
+    if not upd.data:
+        raise HTTPException(status_code=404, detail="해당 쿠폰을 찾을 수 없습니다.")
+    row = upd.data[0]
     logger.info("coupon_used", coupon_id=coupon_id, user_id=user_id)
-    return {"id": row.get("id", coupon_id), "status": row.get("status", "used"), "used_at": row.get("used_at")}
+    return {"id": row.get("id"), "status": row.get("status"), "used_at": row.get("used_at")}
