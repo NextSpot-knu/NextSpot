@@ -218,7 +218,7 @@ export function MerchantConsole({ demo = false }: { demo?: boolean }) {
       <header className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-line px-3 py-2.5">
         <div className="mx-auto flex max-w-6xl flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          {/* 데모에서도 목적지는 콘솔 홈(/merchant) 이다 — 게이트에 로그인·데모·심사 계정 안내가 모여 있다.
+          {/* 데모에서도 목적지는 콘솔 홈(/merchant) 이다 — 게이트에 로그인·데모가 모여 있다.
               앱으로 나가는 길은 오른쪽 '나가기' 가 따로 맡는다. */}
           <div className="flex flex-shrink-0 items-center gap-2.5">
             <button

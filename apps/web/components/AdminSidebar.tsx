@@ -15,7 +15,7 @@ import { ADMIN_DEMO_PATHS, adminDemoHref, useAdminDemo } from '@/lib/adminDemo';
 // 열린다(질의응답용 · 대시보드 맨 아래 링크). 심사가 끝나면 이 집합에서 빼기만 하면 메뉴로 돌아온다.
 const HIDDEN_FROM_MENU = new Set<string>(['/admin/engine-validation']);
 
-// 서울 데이터를 보여 주는 화면 — developer 전용(2026-10-31 사용자 결정 1). admin(외부 기관 관제 · 공용 심사 계정)에게는
+// 서울 데이터를 보여 주는 화면 — developer 전용(2026-10-31 사용자 결정 1). admin(외부 기관 관제)에게는
 // 심사 기간이 끝나 HIDDEN_FROM_MENU 에서 빠져도 메뉴에 서지 않는다. 서버도 같은 화면의 API 를 admin 에게 403 으로 닫는다.
 const INTERNAL_REGION_ONLY = new Set<string>(['/admin/engine-validation']);
 
@@ -55,7 +55,7 @@ export function AdminSidebar({ demo: demoProp = false }: { demo?: boolean } = {}
     { name: '시스템 설정', path: '/admin/settings', icon: Settings },
     // 개발자 콘솔은 팀 전용이라 developer 에게만 보인다 — 관제 화면(정부기관 관계자)에는
     // 역할 임명 같은 운영 도구를 노출하지 않는다.
-    // 프로덕션에서는 역할과 무관하게 감춘다(벨트+멜빵): 심사 계정에 developer 가 잘못 붙어도
+    // 프로덕션에서는 역할과 무관하게 감춘다(벨트+멜빵): 외부 계정에 developer 가 잘못 붙어도
     // 관제 사이드바에 내부 도구 링크가 뜨지 않는다.
     ...(canEnterDevConsole(account) && process.env.NODE_ENV !== 'production'
       ? [{ name: '개발자 콘솔', path: '/dev', icon: UserCog }]
@@ -130,7 +130,7 @@ export function AdminSidebar({ demo: demoProp = false }: { demo?: boolean } = {}
         관광객 앱으로
       </Link>
       {demo ? (
-        // 데모에는 버릴 세션이 없다 — 로그아웃 대신 로그인 게이트로 보낸다(심사 계정 안내가 거기 있다).
+        // 데모에는 버릴 세션이 없다 — 로그아웃 대신 로그인 게이트로 보낸다.
         <Link
           href="/admin/login"
           onClick={closeDrawer}

@@ -65,7 +65,7 @@ interface VerificationRow {
   documentPath?: string | null;
   contact: string | null;
   status: string;
-  /** 신청한 역할. 컬럼이 없는 DB(마이그레이션 미적용)에서는 undefined → merchant 로 읽는다. */
+  /** 신청한 역할. */
   requestedRole?: 'merchant' | 'admin';
   createdAt?: string;
 }

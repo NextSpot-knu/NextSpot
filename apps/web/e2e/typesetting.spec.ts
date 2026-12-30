@@ -39,18 +39,6 @@ test('only Korean switches to word-boundary wrapping', async ({ page }) => {
   await expect(page.locator('body')).toHaveCSS('word-break', 'normal');
 });
 
-test('judge account emails stay on one line on /login at 360px', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  await page.goto('/login');
-  const hint = page.getByRole('region', { name: '공모전 심사용 계정' });
-  await expect(hint).toBeVisible({ timeout: 30_000 });
-  for (const email of ['openapi@naver.com', 'openapi@gmail.com']) {
-    const node = hint.getByText(email, { exact: true });
-    await expect(node).toBeVisible();
-    expect(await node.evaluate((el) => el.getClientRects().length), `${email} 이 두 줄로 갈라졌다`).toBe(1);
-  }
-});
-
 for (const locale of ['ko', 'en', 'ja', 'zh'] as const) {
   for (const width of [360, 390]) {
     test(`${locale} /login language pill never touches the heading at ${width}px`, async ({ page }) => {

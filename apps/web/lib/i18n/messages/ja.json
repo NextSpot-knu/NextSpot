@@ -1254,6 +1254,7 @@
     "guestTitle": "店舗アカウントでログイン",
     "guestDesc": "実績・タイムセール・席の状況をすぐ管理できます。アカウントなしで先に見て回ることもできます。",
     "leave": "閉じる",
+    "switchAccount": "別のアカウントでログイン",
     "notMerchantTitle": "事業者アカウントではありません",
     "notMerchantDesc": "店舗を登録すると成果・タイムセール・座席状況を管理できます。",
     "noStoreTitle": "確認をお待ちください",
@@ -1312,15 +1313,6 @@
     "awaitingReply": "担当者が確認中です · 回答はこちらに表示されます",
     "repliedAt": "{date} 回答",
     "newReplyBadge": "新しい回答"
-  },
-  "judgeAccount": {
-    "title": "コンテスト審査用アカウント",
-    "merchant": "オーナーコンソール",
-    "admin": "運営ダッシュボード",
-    "password": "パスワードはコンテスト指定のテストアカウント用パスワードです。",
-    "fill": "自動入力",
-    "fillAria": "{email} を入力",
-    "switchAccount": "別のアカウントでログイン"
   },
   "assume": {
     "basisBadge": "{label} 基準",

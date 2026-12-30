@@ -30,7 +30,7 @@ export function isDemoParam(value: string | null | undefined): boolean {
 /** 데모 가게 — 실제 상호를 쓰지 않는다(실존 점포를 사칭하지 않기 위해).
  *  이름에 '(데모)' 를 붙이지 않는다 — 데모 표시는 톱바의 '예시 화면' 칩 하나로 충분하다.
  *  기본 쿠폰율은 고를 수 있는 가장 낮은 타임세일(15%)보다 낮게 둔다 — 어떤 할인율을 골라도
- *  추천에 더해지는 상태라, 심사 계정 가게(D3: coupon_rate < 15%)와 같은 흐름을 보여 준다. */
+ *  추천에 더해지는 상태라, 타임세일을 켠 실제 가게와 같은 흐름을 보여 준다. */
 export const DEMO_MERCHANT_FACILITY = {
   id: 'demo-facility',
   name: '황리단길 한옥카페',

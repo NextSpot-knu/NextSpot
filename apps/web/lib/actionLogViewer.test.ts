@@ -8,7 +8,6 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { JUDGE_ACCOUNTS } from './judgeAccounts';
 import {
   ACTION_LOG_MIGRATION,
   ActionLogError,
@@ -34,7 +33,6 @@ import {
   csvFileName,
   csvHeader,
   csvRows,
-  deviceHasJudge,
   eventLabel,
   formatClockDiff,
   formatDuration,
@@ -43,8 +41,6 @@ import {
   ipChainText,
   isKstDay,
   isRetryableActionLogError,
-  judgeConsoleForEmail,
-  judgeUsage,
   kstDay,
   latestLastAt,
   kstDayStartMs,
@@ -314,16 +310,8 @@ const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
   assert.ok(summarizeProps('search', { q: 'ㄱ'.repeat(500) }).length < 120);
 }
 
-// ── 심사 계정 ────────────────────────────────────────────────────────────────
+// ── 기기 · 계정 표기 ────────────────────────────────────────────────────────────────
 {
-  assert.equal(judgeConsoleForEmail(JUDGE_ACCOUNTS.admin), 'admin');
-  assert.equal(judgeConsoleForEmail(JUDGE_ACCOUNTS.merchant), 'merchant');
-  assert.equal(judgeConsoleForEmail('openapi@gmail.com'), 'admin');
-  assert.equal(judgeConsoleForEmail('  OpenAPI@Naver.com '), 'merchant', '대소문자·공백 때문에 심사 계정을 놓쳤다');
-  assert.equal(judgeConsoleForEmail('openapi@daum.net'), null);
-  assert.equal(judgeConsoleForEmail(''), null);
-  assert.equal(judgeConsoleForEmail(null), null);
-
   const device = (id: string, emails: (string | null)[], extra: Partial<ActionLogDevice> = {}): ActionLogDevice => ({
     device_id: id,
     first_at: '2026-11-10T01:00:00Z',
@@ -349,23 +337,6 @@ const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
   assert.equal(latestLastAt(devices), '2026-11-12T05:00:00Z', '가장 늦은 last_at');
   assert.equal(latestLastAt([]), null);
   assert.equal(latestLastAt([device('x', [], { last_at: null })]), null);
-  assert.equal(deviceHasJudge(devices[0]), true);
-  assert.equal(deviceHasJudge(devices[2]), false);
-  assert.equal(deviceHasJudge(devices[3]), false);
-
-  const usage = judgeUsage(devices);
-  assert.equal(usage.length, 2, '심사 계정마다 한 줄 — 기록이 없어도 0 으로 보여야 한다');
-  const admin = usage.find((u) => u.console === 'admin')!;
-  assert.equal(admin.email, JUDGE_ACCOUNTS.admin);
-  assert.equal(admin.devices, 2);
-  assert.equal(admin.events, 47);
-  assert.equal(admin.firstAt, '2026-11-08T00:00:00Z');
-  assert.equal(admin.lastAt, '2026-11-12T05:00:00Z');
-  const merchant = usage.find((u) => u.console === 'merchant')!;
-  assert.equal(merchant.devices, 0);
-  assert.equal(merchant.firstAt, null);
-  assert.equal(merchant.lastAt, null);
-
   assert.equal(accountLabel({ user_id: 'u1', email: 'openapi@gmail.com', role: 'admin' }), 'openapi@gmail.com · admin');
   assert.equal(accountLabel({ user_id: '0f8e9d7c-aaaa', email: null, role: 'tourist' }), 'uid 0f8e9d7c · tourist');
 }
@@ -857,7 +828,6 @@ async function keysetTests() {
   assert.equal(get('server_received_at_kst'), '2026-11-13 00:30:05');
   assert.equal(get('browser_occurred_at_kst'), '2026-11-13 00:30:04');
   assert.equal(get('browser_clock_diff_s'), -1);
-  assert.equal(get('server_judge_account'), 'admin');
   assert.deepEqual(get('browser_props'), { q: '=1+1', source: 'main' });
   assert.equal(get('browser_summary'), '“=1+1” · main');
   assert.equal(get('server_ip'), '1.2.3.4');
@@ -886,7 +856,6 @@ async function keysetTests() {
   const dget = (header: string) => DEVICE_CSV_COLUMNS.find((c) => c.header === header)!.value(deviceRow);
   assert.equal(dget('visible_minutes_est'), 2.5);
   assert.ok(!DEVICE_CSV_COLUMNS.some((c) => c.header === 'active_minutes_est'), '방치된 탭도 하트비트를 보낸다 — 활동으로 이름 붙이지 않는다');
-  assert.equal(dget('judge_accounts'), 'openapi@naver.com');
   assert.equal(dget('account_list'), 'openapi@naver.com · merchant; x@example.com · tourist');
   assert.equal(dget('first_at_kst'), '2026-11-12 09:00:00');
 }

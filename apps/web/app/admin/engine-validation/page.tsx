@@ -58,7 +58,7 @@ export default function EngineValidationPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [load, setLoad] = useState<LoadState>({ status: 'loading' });
   const [selectedPlace, setSelectedPlace] = useState<string | null>(null);
-  // 서울 데이터 화면 — developer 전용(2026-10-31 사용자 결정 1). admin(외부 기관 관제 · 공용 심사 계정)은 관제 콘솔에
+  // 서울 데이터 화면 — developer 전용(2026-10-31 사용자 결정 1). admin(외부 기관 관제)은 관제 콘솔에
   // 들어올 수 있어도 이 화면에서는 아무것도 불러오지 않는다(서버도 같은 API 를 admin 에게 403 으로 닫는다).
   const { account, status: accountStatus } = useAccount();
   const allowed = canSeeInternalRegions(account);

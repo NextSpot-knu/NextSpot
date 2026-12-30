@@ -92,18 +92,16 @@ const stripComments = (s: string) => s.replace(/^\s*\/\/.*$/gm, '').replace(/\{?
 
 // ── (5) 서버가 거절한 쓰기는 서버의 사유 문장으로 ─────────────────────────────
 {
-  const SETTINGS_DETAIL = '심사용 계정에서는 전체 설정을 바꿀 수 없어요.';
-  const DELETE_DETAIL = '심사용 계정에서는 장소를 숨길 수 없어요.';
+  const DENIED = '이 기능에 접근할 권한이 없습니다.';
   const generic = '관제 데이터를 다시 불러오는 중입니다. 잠시 후 자동으로 표시됩니다.';
-  assert.equal(adminApiForbiddenDetail(new AdminApiError(generic, 'http', 403, SETTINGS_DETAIL)), SETTINGS_DETAIL);
-  assert.equal(adminApiForbiddenDetail(new AdminApiError(generic, 'http', 403, DELETE_DETAIL)), DELETE_DETAIL);
+  assert.equal(adminApiForbiddenDetail(new AdminApiError(generic, 'http', 403, DENIED)), DENIED);
   // 403 이 아니면 원문을 내지 않는다(5xx 원문은 콘솔 전용 — 검수 안 된 서버 문장이 화면에 나가지 않게).
   assert.equal(adminApiForbiddenDetail(new AdminApiError(generic, 'http', 500, '시스템 설정 저장에 실패했습니다.')), null);
   assert.equal(adminApiForbiddenDetail(new AdminApiError(generic, 'http', 403)), null, '사유가 없는 403 은 기존 안내로 물러난다');
   assert.equal(adminApiForbiddenDetail(new AdminApiError(generic, 'timeout')), null);
-  assert.equal(adminApiForbiddenDetail(Object.assign(new Error('x'), { status: 403, detail: SETTINGS_DETAIL })), null, '관리자 API 가 아닌 에러의 detail 은 믿지 않는다');
+  assert.equal(adminApiForbiddenDetail(Object.assign(new Error('x'), { status: 403, detail: DENIED })), null, '관리자 API 가 아닌 에러의 detail 은 믿지 않는다');
   // 사유 문장은 message 에 섞지 않는다 — message 를 그대로 그리는 다른 화면은 지금처럼 일반 문구만 본다.
-  assert.equal(new AdminApiError(generic, 'http', 403, SETTINGS_DETAIL).message, generic);
+  assert.equal(new AdminApiError(generic, 'http', 403, DENIED).message, generic);
 
   const api = stripComments(read('lib/admin-api.ts'));
   assert.match(api, /response\.status,\s*typeof errorData\?\.detail === 'string'/, '관리자 API 가 서버 detail 을 에러에 싣지 않는다');
@@ -120,10 +118,6 @@ const stripComments = (s: string) => s.replace(/^\s*\/\/.*$/gm, '').replace(/\{?
   assert.equal(settings.split('storedRef.current =').length - 1, 2, '저장된 값(storedRef)이 조회·저장 성공 밖에서 바뀐다');
   const table = stripComments(read('components/admin/FacilityTable.tsx'));
   assert.match(table, /toast\.error\(adminApiForbiddenDetail\(err\) \?\? '숨기기를/, '장소 숨기기 실패가 서버의 거절 사유를 보이지 않는다');
-  // 계정 판정은 서버 몫 — 화면이 이메일로 미리 막으면 서버 가드와 갈라진다.
-  for (const [name, src] of [['settings/page.tsx', settings], ['FacilityTable.tsx', table]] as const) {
-    assert.doesNotMatch(src, /openapi@|JUDGE_ACCOUNTS|judgeAccounts/, `${name} 가 클라이언트에서 계정 이메일로 판정한다`);
-  }
 }
 
 // ── (6) 관제 데모 — 데모 표시는 머리글 칩 하나, KPI 는 기능설명서 ④ 의 네 지표(2026-10-07 B4) ──────────────

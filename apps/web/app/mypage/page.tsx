@@ -50,7 +50,7 @@ const MIN_WAGE_KRW_PER_HOUR = 10320;
 
 /**
  * 개발자 콘솔 진입 카드 — developer 에게만 렌더된다(그 외에는 아무것도 그리지 않는다).
- * 프로덕션에서는 역할과 무관하게 감춘다(벨트+멜빵): 심사 계정에 developer 가 잘못 붙어도
+ * 프로덕션에서는 역할과 무관하게 감춘다(벨트+멜빵): 외부 계정에 developer 가 잘못 붙어도
  * 관광객 화면에 내부 운영 도구 링크가 뜨지 않는다.
  */
 function DevConsoleEntry() {

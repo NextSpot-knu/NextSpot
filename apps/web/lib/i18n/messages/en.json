@@ -1254,6 +1254,7 @@
     "guestTitle": "Sign in with your store account",
     "guestDesc": "Manage results, time sales and seats right away, or look around first without an account.",
     "leave": "Leave",
+    "switchAccount": "Log in with a different account",
     "notMerchantTitle": "Not a business account",
     "notMerchantDesc": "Register your store to manage performance, flash sales and seat status.",
     "noStoreTitle": "Waiting for verification",
@@ -1312,15 +1313,6 @@
     "awaitingReply": "Our team is reviewing — the reply will appear here",
     "repliedAt": "Replied {date}",
     "newReplyBadge": "New reply"
-  },
-  "judgeAccount": {
-    "title": "Contest judge accounts",
-    "merchant": "Merchant console",
-    "admin": "Operations dashboard",
-    "password": "Use the test-account password set by the contest.",
-    "fill": "Fill in",
-    "fillAria": "Fill in {email}",
-    "switchAccount": "Log in with a different account"
   },
   "assume": {
     "basisBadge": "Based on {label}",

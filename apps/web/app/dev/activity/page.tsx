@@ -2,15 +2,14 @@
 
 // 이용 기록(행동 로그) — 개발자 전용.
 //
-// 공모전 심사위원이 서비스를 실제로 써 봤는지(심사 계정 openapi@naver.com=사장님 · openapi@gmail.com=관제)를
-// 기기·세션 단위로 확인하고 CSV 로 남기는 화면이다. 브라우저가 public.action_logs 에 쌓은 행을
+// 누가 무엇을 했는지 기기·세션 단위로 보고 CSV 로 남기는 화면이다. 브라우저가 public.action_logs 에 쌓은 행을
 // Supabase RPC 두 개(action_log_devices · action_log_rows)로 읽는다.
 //
 // 권한: 프런트 관문은 /dev 와 같은 canEnterDevConsole(UX 용)이고, 실제 차단은 DB 함수가 한다 —
-// users.role='developer' 가 아니면 42501. 심사 계정은 admin 이라 여기를 볼 수 없어야 한다(그래서 admin 도 막힌다).
+// users.role='developer' 가 아니면 42501. admin 도 막힌다.
 //
 // 화면 문구는 /dev 처럼 한국어만 쓴다(개발자 콘솔은 i18n 대상이 아니다).
-// 규칙(KST 표기·내용 요약·CSV 열·심사 계정 판정·키셋)은 lib/actionLogViewer.ts 에 있고 테스트로 잠겨 있다.
+// 규칙(KST 표기·내용 요약·CSV 열·키셋)은 lib/actionLogViewer.ts 에 있고 테스트로 잠겨 있다.
 
 import Link from 'next/link';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -34,7 +33,6 @@ import {
   CSV_BOM,
   DEVICE_CSV_COLUMNS,
   DEVICE_LIST_MAX,
-  JUDGE_CONSOLE_LABELS,
   KST_DAY_MAX,
   KST_DAY_MIN,
   RANGE_PRESETS,
@@ -47,7 +45,6 @@ import {
   csvFileName,
   csvHeader,
   csvRows,
-  deviceHasJudge,
   deviceRequestLimit,
   eventLabel,
   formatClockDiff,
@@ -58,8 +55,6 @@ import {
   ipChainText,
   isKstDay,
   isRetryableActionLogError,
-  judgeConsoleForEmail,
-  judgeUsage,
   kstDay,
   latestLastAt,
   normalizeDevices,
@@ -464,7 +459,7 @@ function ActivityConsole() {
           <div className="min-w-0">
             <h1 className="font-serif text-2xl font-bold tracking-tight">이용 기록(행동 로그)</h1>
             <p className="mt-1 text-sm text-muk-soft">
-              기기·세션별로 언제 무엇을 했는지 봅니다. 심사 계정이 서비스를 실제로 썼는지 확인하는 용도예요.
+              기기·세션별로 언제 무엇을 했는지 봅니다.
             </p>
           </div>
           <Link
@@ -596,7 +591,6 @@ function ActivityConsole() {
             <Loader2 size={18} className="mx-auto my-8 animate-spin text-muk-soft" aria-label="불러오는 중" />
           ) : (
             <>
-              <JudgeSummary devices={devices} truncated={truncated} accountsOnly={accountsOnly} />
               {devices.length === 0 ? (
                 <p className="py-8 text-center text-sm text-muk-soft">
                   {devicesLoading ? '불러오는 중이에요…' : '이 기간에 기록된 기기가 없어요.'}
@@ -796,66 +790,8 @@ function ErrorNotice({ error, onRetry }: { error: ActionLogError; onRetry: () =>
 }
 
 // =========================================================================
-// 심사 계정 요약 · 기기 표
+// 기기 표
 // =========================================================================
-
-function JudgeBadge() {
-  return (
-    <span className="inline-flex shrink-0 items-center rounded-full border border-gold/60 bg-gold/20 px-2 py-0.5 text-[11px] font-bold text-gold-deep">
-      심사 계정
-    </span>
-  );
-}
-
-/** 심사 계정 두 개가 이 목록에서 쓰였는가 — 이 화면을 여는 가장 흔한 이유라 표 위에 바로 답한다. */
-function JudgeSummary({
-  devices,
-  truncated,
-  accountsOnly,
-}: {
-  devices: ActionLogDevice[];
-  truncated: boolean;
-  accountsOnly: boolean;
-}) {
-  const usage = useMemo(() => judgeUsage(devices), [devices]);
-  return (
-    <div className="mb-4">
-      <div className="grid gap-2 sm:grid-cols-2">
-        {usage.map((item) => (
-          <div
-            key={item.console}
-            className={`rounded-2xl border px-3.5 py-3 ${item.devices > 0 ? 'border-gold/50 bg-gold/10' : 'border-line bg-hanji'}`}
-          >
-            <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-muk">
-              <JudgeBadge />
-              {JUDGE_CONSOLE_LABELS[item.console]}
-              <span className="break-all font-mono font-normal text-muk-soft">{item.email}</span>
-            </p>
-            <p className="mt-1 text-[12px] leading-relaxed text-muk-soft">
-              {item.devices > 0 ? (
-                <>
-                  이 계정으로 로그인한 기기 <span className="font-semibold text-muk">{fmt(item.devices)}</span>대 · 그
-                  기기들의 기록 {formatKst(item.firstAt, 'minute') || '—'} ~ {formatKst(item.lastAt, 'minute') || '—'} ·
-                  이벤트 {fmt(item.events)}건
-                  {/* 기기 단위 값이라 같은 기기의 로그인 전·다른 계정 행동이 섞인다 — 계정 시각으로 읽히지 않게 적는다. */}
-                  <span className="block text-[11px]">로그인 전·다른 계정 행동도 섞인 기기 단위 값이에요.</span>
-                </>
-              ) : (
-                '이 목록에는 이 계정으로 로그인한 기기가 없어요.'
-              )}
-            </p>
-          </div>
-        ))}
-      </div>
-      {truncated && !accountsOnly && (
-        <p className="mt-2 text-[11px] leading-relaxed text-muk-soft">
-          목록이 한도에 닿아 오래된 기기가 빠졌어요. ‘계정으로 로그인한 기기만’을 켜면 심사 계정 기기를 더 빠짐없이 셀
-          수 있어요.
-        </p>
-      )}
-    </div>
-  );
-}
 
 const TH = 'sticky top-0 z-10 whitespace-nowrap bg-hanji px-2.5 py-2.5 font-semibold';
 const TD = 'px-2.5 py-2';
@@ -924,10 +860,9 @@ function DeviceRow({
   selected: boolean;
   onSelect: (deviceId: string) => void;
 }) {
-  const judge = deviceHasJudge(device);
   const shownIps = device.ips.slice(0, 2);
   return (
-    <tr className={`border-t border-line align-top ${selected ? 'bg-jade/10' : judge ? 'bg-gold/10' : ''}`}>
+    <tr className={`border-t border-line align-top ${selected ? 'bg-jade/10' : ''}`}>
       <td className="px-2 py-1.5">
         <button
           type="button"
@@ -958,7 +893,6 @@ function DeviceRow({
           <ul className="flex flex-col gap-1">
             {device.accounts.map((account, i) => (
               <li key={`${account.user_id ?? account.email ?? ''}-${i}`} className="flex flex-wrap items-center gap-1.5">
-                {judgeConsoleForEmail(account.email) && <JudgeBadge />}
                 <span className="break-all">{accountLabel(account)}</span>
               </li>
             ))}
@@ -1284,7 +1218,6 @@ const SessionBlock = memo(function SessionBlock({ group, filter }: { group: Sess
         )}
         {accounts.map((a, i) => (
           <span key={`${a.user_id ?? a.email ?? ''}-${i}`} className="inline-flex flex-wrap items-center gap-1.5 text-muk">
-            {judgeConsoleForEmail(a.email) && <JudgeBadge />}
             <span className="break-all">{accountLabel(a)}</span>
           </span>
         ))}
@@ -1377,7 +1310,6 @@ function eventTone(event: string): string {
 
 function TimelineRow({ row }: { row: ActionLogRow }) {
   const account = rowAccountLabel(row);
-  const judge = judgeConsoleForEmail(row.email) !== null;
   const summary = summarizeProps(row.event, row.props);
   return (
     <tr className="border-t border-line align-top">
@@ -1408,7 +1340,6 @@ function TimelineRow({ row }: { row: ActionLogRow }) {
       <td className={`${TD} ${SERVER_CELL}`}>
         {account ? (
           <span className="flex flex-wrap items-center gap-1">
-            {judge && <JudgeBadge />}
             <span className="break-all">{account}</span>
           </span>
         ) : (

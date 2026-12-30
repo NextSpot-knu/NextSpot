@@ -626,7 +626,7 @@ async function fetchBriefing(): Promise<{ text: string; llmStatus: string } | nu
 }
 
 function DashboardPage() {
-  // 실시간 데이터 리허설(서울) 바로가기는 developer 에게만 — admin(외부 기관 관제 · 공용 심사 계정)은 서울 데이터를 보지 않는다(사용자 결정 1).
+  // 실시간 데이터 리허설(서울) 바로가기는 developer 에게만 — admin(외부 기관 관제)은 서울 데이터를 보지 않는다(사용자 결정 1).
   const { account } = useAccount();
   const showRehearsalLink = canSeeInternalRegions(account);
   // 슬라이스별 상태 — 혼잡 집계(오늘/어제 로그)와 추천/DAU 지표를 각각 독립 보관해 준비되는 대로 렌더한다

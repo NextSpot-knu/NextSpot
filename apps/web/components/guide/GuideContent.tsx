@@ -157,9 +157,8 @@ export default function GuideContent({ onNavigate }: { onNavigate?: () => void }
               {t('dataTab.adminCta')}<ArrowRight size={16} aria-hidden />
             </Link>
           </div>
-          {/* 콘솔 버튼은 데모로 바로 가므로, 실제 계정으로 들어갈 길을 따로 잇는다 — 사장님 콘솔은 로그인 화면으로 곧장
-              (?next=/merchant 라 심사용 사장님 계정이 이메일 칸에 미리 들어간다), 관제는 관문(/admin/login)으로.
-              계정 안내는 그 관문과 로그인 화면이 맡는다(components/JudgeAccountHint.tsx). 소개 본문에는 심사 문구를 두지 않는다. */}
+          {/* 콘솔 버튼은 데모로 바로 가므로, 실제 계정으로 들어갈 길을 따로 잇는다 — 사장님 콘솔은
+              로그인 화면으로 곧장(?next=/merchant), 관제는 관문(/admin/login)으로. */}
           <p className={styles.note}>
             {t('dataTab.roleNote')}
             {/* 링크는 문장 아래 줄에 — 같은 줄에 이어 붙이면 문장과 링크가 한 문장처럼 읽힌다. */}

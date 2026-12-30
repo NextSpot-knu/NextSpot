@@ -71,7 +71,7 @@ export function adminApiStatus(err: unknown): number | null {
  * 서버가 403 으로 쓰기를 거절하며 준 사유 문장(없으면 null).
  *
  * 403 의 detail 은 서버(app/core/authz.py · routers/admin.py)가 관리자에게 보여 줄 한국어 문장으로 쓴다
- * ('심사용 계정에서는 전체 설정을 바꿀 수 없어요.' 등) — 이 상태에 한해 원문을 화면에 낸다. '잠시 후 다시
+ * ('이 기능에 접근할 권한이 없습니다.' 등) — 이 상태에 한해 원문을 화면에 낸다. '잠시 후 다시
  * 시도해 주세요' 는 재시도로 풀리지 않는 거절에 거짓 안내가 된다. 다른 상태(5xx 등)의 원문은 여전히 콘솔 전용이다.
  */
 export function adminApiForbiddenDetail(err: unknown): string | null {

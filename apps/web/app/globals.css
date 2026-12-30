@@ -141,7 +141,7 @@ body {
 
 /* 한국어는 낱말(띄어쓰기) 단위로만 줄을 바꾼다 — 브라우저 기본값은 음절 사이에서도 끊어 '모입 / 니다',
    '치 / 즈갈비카츠정식' 처럼 글자 하나가 줄에 홀로 남았다. 칸보다 긴 낱말만 예외로 끊는다(break-word).
-   anywhere 가 아닌 이유: anywhere 는 최소 폭 계산까지 바꿔 'TourAPI'·'1,240분'·심사용 이메일이
+   anywhere 가 아닌 이유: anywhere 는 최소 폭 계산까지 바꿔 'TourAPI'·'1,240분'·긴 이메일이
    좁은 칸에서 글자 단위로 쪼개진다. ja·zh·en 은 언어 규칙 그대로 둔다(lang 은 I18nProvider 가 바꾼다). */
 html:lang(ko) body {
   word-break: keep-all;

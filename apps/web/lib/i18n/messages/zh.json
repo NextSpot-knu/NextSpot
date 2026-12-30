@@ -1254,6 +1254,7 @@
     "guestTitle": "使用商家账号登录",
     "guestDesc": "可立即管理业绩、限时优惠和座位状态，也可以先免登录看看。",
     "leave": "退出",
+    "switchAccount": "使用其他账号登录",
     "notMerchantTitle": "不是商家账号",
     "notMerchantDesc": "登记店铺后即可管理成效、限时优惠和座位状态。",
     "noStoreTitle": "正在等待核实",
@@ -1312,15 +1313,6 @@
     "awaitingReply": "工作人员正在处理 · 回复将显示在此处",
     "repliedAt": "{date} 回复",
     "newReplyBadge": "新回复"
-  },
-  "judgeAccount": {
-    "title": "比赛评审专用账号",
-    "merchant": "商家控制台",
-    "admin": "运营仪表盘",
-    "password": "密码为比赛指定的测试账号密码。",
-    "fill": "填入",
-    "fillAria": "填入 {email}",
-    "switchAccount": "使用其他账号登录"
   },
   "assume": {
     "basisBadge": "以{label}为准",

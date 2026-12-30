@@ -16,8 +16,6 @@ import { reconcileUserData } from '@/lib/userData';
 import { syncSaved } from '@/lib/savedFacilities';
 import { createPublicClient } from '@/lib/supabase';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
-import { JudgeAccountHint } from '@/components/JudgeAccountHint';
-import { JUDGE_ACCOUNTS, judgeConsoleForNext } from '@/lib/judgeAccounts';
 import { useT } from '@/lib/i18n/I18nProvider';
 
 type Mode = 'login' | 'signup';
@@ -53,16 +51,12 @@ function LoginForm() {
   // 소셜 로그인은 프로바이더 왕복 뒤 /auth/callback 이 이동을 맡으므로 역할 판정도 거기서 한다.
   // 여기(이메일 로그인)는 afterAuth 가 처리한다.
   const signUpDest = hasNext ? nextPath : '/setup';
-  // 콘솔 관문(/merchant·/admin)이 보내온 로그인이면 그 콘솔의 심사용 계정을 이메일 칸에 미리 넣는다.
-  // 계정이 둘이라 직접 고르게 두면 반대 계정으로 들어가 '권한 없음'에서 멈춘다(lib/judgeAccounts.ts).
-  const judgeConsole = judgeConsoleForNext(hasNext ? nextPath : null);
   const [mode, setMode] = useState<Mode>('login');
-  const [email, setEmail] = useState(() => (judgeConsole ? JUDGE_ACCOUNTS[judgeConsole] : ''));
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [nickname, setNickname] = useState('');
   const [busy, setBusy] = useState(false);
   const busyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const passwordRef = useRef<HTMLInputElement | null>(null);
 
   // 버튼이 영영 비활성으로 남지 않게 하는 안전망 두 개.
   //
@@ -87,8 +81,7 @@ function LoginForm() {
   };
 
   // 인증 성공 후: 세션 uid 로 이전(게스트) 로컬 데이터를 격리하고 이 계정의 저장 목록을 복원한 뒤 이동.
-  // loginEmail 은 로그인 탭에서만 넘긴다 — 심사용 사장님 계정이면 콘솔로 보낸다(lib/postLoginDest).
-  const afterAuth = async (dest: string, loginEmail: string | null = null) => {
+  const afterAuth = async (dest: string) => {
     try {
       const {
         data: { user },
@@ -98,10 +91,10 @@ function LoginForm() {
     } catch {
       /* 무시 — 이동은 계속 */
     }
-    // 목적지가 명시되지 않았으면 계정·역할을 보고 정한다(심사용 사장님 → 콘솔, admin → 관제 대시보드).
+    // 목적지가 명시되지 않았으면 역할을 보고 정한다(admin → 관제 대시보드).
     // replace 인 이유: push 로 보내면 **뒤로가기가 로그인 폼으로 돌아온다**. 이미 로그인된
     // 상태로 빈 로그인 화면을 다시 보면 "로그인이 안 된 건가" 로 읽힌다(/auth/callback 도 replace).
-    router.replace(await resolvePostLoginDest(hasNext ? dest : null, dest, loginEmail));
+    router.replace(await resolvePostLoginDest(hasNext ? dest : null, dest));
   };
 
   // SNS 계속하기 — 이 화면은 '로그인하러 온' 곳이므로 signInOAuth(계정 전환)를 **바로** 쓴다.
@@ -148,7 +141,7 @@ function LoginForm() {
           setBusy(false);
           return;
         }
-        await afterAuth(loginDest, email.trim());
+        await afterAuth(loginDest);
       } else {
         const { error, reason, needsConfirmation } = await signUpWithEmail(email.trim(), password, nickname);
         if (error) {
@@ -184,7 +177,7 @@ function LoginForm() {
 
   return (
     // pt-[4.5rem]: 오른쪽 위 언어 칩(absolute top-4)이 제목과 겹치지 않게 내용 시작점을 칩 아래로 둔다.
-    // 세로 가운데 정렬이라 폰에서 심사용 계정 안내까지 길어지면 내용이 위로 밀려 칩 밑에 깔렸다(I65).
+    // 세로 가운데 정렬이라 작은 화면에서 내용이 위로 밀려 칩 밑에 깔렸다(I65).
     <div className="flex flex-col items-center justify-center min-h-[100dvh] bg-gradient-to-b from-hanji via-hanji-deep to-sunset-1/20 px-6 pt-[4.5rem] pb-10 relative">
       <div className="absolute top-4 right-4 z-20">
         <LanguageSwitcher />
@@ -203,11 +196,7 @@ function LoginForm() {
             <button
               key={m}
               type="button"
-              onClick={() => {
-                setMode(m);
-                // 심사용 계정을 미리 넣어둔 채 가입 탭으로 가면 '이미 가입된 이메일'로 튕긴다 — 비운다.
-                if (m === 'signup' && judgeConsole && email === JUDGE_ACCOUNTS[judgeConsole]) setEmail('');
-              }}
+              onClick={() => setMode(m)}
               className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-colors ${
                 mode === m ? 'bg-gold text-white' : 'text-muk-soft hover:text-muk'
               }`}
@@ -216,18 +205,6 @@ function LoginForm() {
             </button>
           ))}
         </div>
-
-        {/* 공모전 심사용 계정 안내 — 가입 탭에는 필요 없다. 콘솔에서 넘어왔으면 그 콘솔 계정만 보여준다. */}
-        {mode === 'login' && (
-          <JudgeAccountHint
-            only={judgeConsole ?? undefined}
-            onFill={(judgeEmail) => {
-              setEmail(judgeEmail);
-              passwordRef.current?.focus();
-            }}
-            className="mb-4"
-          />
-        )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <label className="flex items-center gap-2 bg-white border border-line rounded-xl px-3.5 py-3 focus-within:border-gold transition-colors">
@@ -245,7 +222,6 @@ function LoginForm() {
           <label className="flex items-center gap-2 bg-white border border-line rounded-xl px-3.5 py-3 focus-within:border-gold transition-colors">
             <Lock size={18} className="text-muk-soft shrink-0" />
             <input
-              ref={passwordRef}
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

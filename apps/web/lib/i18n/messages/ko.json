@@ -1246,6 +1246,7 @@
     "title": "내 가게 대시보드",
     "subtitle": "NextSpot 사장님 콘솔",
     "leave": "나가기",
+    "switchAccount": "다른 계정으로 로그인",
     "notMerchantTitle": "사업자 계정이 아니에요",
     "notMerchantDesc": "가게를 등록하면 성과·타임세일·좌석 상태를 관리할 수 있어요.",
     "noStoreTitle": "확인을 기다리고 있어요",
@@ -1306,15 +1307,6 @@
     "awaitingReply": "담당자가 확인하고 있어요 · 답변은 이 자리에 표시됩니다",
     "repliedAt": "{date} 답변",
     "newReplyBadge": "새 답변"
-  },
-  "judgeAccount": {
-    "title": "공모전 심사용 계정",
-    "merchant": "사장님 콘솔",
-    "admin": "관제 대시보드",
-    "password": "비밀번호는 공모전에서 지정한 테스트 계정 비밀번호입니다.",
-    "fill": "입력",
-    "fillAria": "{email} 입력",
-    "switchAccount": "다른 계정으로 로그인"
   },
   "assume": {
     "basisBadge": "{label} 기준",

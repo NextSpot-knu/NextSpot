@@ -1,15 +1,12 @@
 // 개발자 전용 '이용 기록(행동 로그)' 화면(app/dev/activity)의 순수 도우미.
 //
-// 왜 있나: 공모전 심사위원이 서비스를 실제로 써 봤는지(심사 계정 openapi@…)를 기기·세션 단위로
-// 보여 주고 CSV 로 남기려는 화면이다. 표·CSV 가 같은 규칙(KST 표기·내용 요약·심사 계정 판정)을 써야
+// 기기·세션 단위로 이용 기록을 보여 주고 CSV 로 남긴다. 표·CSV 가 같은 규칙(KST 표기·내용 요약)을 써야
 // 화면에서 본 것과 내려받은 파일이 어긋나지 않는다 — 그래서 React 없이 여기 모으고 테스트로 잠근다.
 //
 // DB 계약(public.action_logs, 마이그레이션 20261112090000_action_logs):
 //   action_log_devices(p_from, p_to, p_accounts_only, p_limit) — 기기별 요약, last_at 내림차순
 //   action_log_rows(p_from, p_to, p_device_id, p_after_id, p_limit) — 행, id 오름차순(키셋 페이지)
-// 읽기는 users.role = 'developer' 만 된다(DB 가 42501 로 막는다 — 심사 계정은 admin 이라 못 본다).
-
-import { JUDGE_ACCOUNTS, type JudgeConsole } from './judgeAccounts';
+// 읽기는 users.role = 'developer' 만 된다(DB 가 42501 로 막는다).
 
 export const ACTION_LOG_MIGRATION = '20261112090000_action_logs';
 
@@ -289,7 +286,7 @@ export class ActionLogError extends Error {
 /**
  * PostgREST 오류를 화면이 할 말로 가른다.
  *
- * 42501 은 DB 가 developer 가 아닌 호출을 막은 것이다(심사 계정 admin 포함). PGRST202 는 PostgREST
+ * 42501 은 DB 가 developer 가 아닌 호출을 막은 것이다(admin 포함). PGRST202 는 PostgREST
  * 스키마 캐시에 함수가 없다는 뜻이라 — 마이그레이션 전이거나 적용 뒤 스키마를 다시 읽지 않았다.
  */
 export function classifyRpcError(
@@ -317,7 +314,7 @@ export function actionLogErrorText(err: ActionLogError): { title: string; detail
     case 'forbidden':
       return {
         title: '개발자 계정만 볼 수 있어요.',
-        detail: '관리자(심사) 계정으로는 열리지 않아요. 개발자 계정으로 로그인했는지 확인하세요.',
+        detail: '관리자 계정으로는 열리지 않아요. 개발자 계정으로 로그인했는지 확인하세요.',
       };
     case 'missing':
       return {
@@ -788,71 +785,10 @@ export function summarizeProps(event: string, rawProps: unknown): string {
 }
 
 // =========================================================================
-// 심사 계정 · 계정 표기
+// 계정 표기
 // =========================================================================
 
-export const JUDGE_CONSOLE_LABELS: Record<JudgeConsole, string> = {
-  merchant: '사장님 콘솔',
-  admin: '관제',
-};
-
-/** 심사 계정 이메일이면 그 콘솔, 아니면 null. 대소문자·앞뒤 공백은 무시한다. */
-export function judgeConsoleForEmail(email: unknown): JudgeConsole | null {
-  if (typeof email !== 'string') return null;
-  const target = email.trim().toLowerCase();
-  if (!target) return null;
-  for (const key of Object.keys(JUDGE_ACCOUNTS) as JudgeConsole[]) {
-    if (JUDGE_ACCOUNTS[key].toLowerCase() === target) return key;
-  }
-  return null;
-}
-
-export function deviceHasJudge(device: ActionLogDevice): boolean {
-  return device.accounts.some((a) => judgeConsoleForEmail(a.email) !== null);
-}
-
-export interface JudgeUsage {
-  console: JudgeConsole;
-  email: string;
-  devices: number;
-  /** 그 기기들의 이벤트 합 — 같은 기기의 로그인 전(게스트) 행동도 들어간다. */
-  events: number;
-  firstAt: string | null;
-  lastAt: string | null;
-}
-
-/** 심사 계정마다 이 목록에서 쓴 기기 수 · 처음 · 마지막. 기록이 없어도 0 으로 한 줄씩 낸다. */
-export function judgeUsage(devices: readonly ActionLogDevice[]): JudgeUsage[] {
-  return (Object.keys(JUDGE_ACCOUNTS) as JudgeConsole[]).map((key) => {
-    const used = devices.filter((d) => d.accounts.some((a) => judgeConsoleForEmail(a.email) === key));
-    let firstAt: string | null = null;
-    let lastAt: string | null = null;
-    let firstMs = Infinity;
-    let lastMs = -Infinity;
-    for (const d of used) {
-      const f = parseTimestamp(d.first_at);
-      const l = parseTimestamp(d.last_at);
-      if (f !== null && f < firstMs) {
-        firstMs = f;
-        firstAt = d.first_at;
-      }
-      if (l !== null && l > lastMs) {
-        lastMs = l;
-        lastAt = d.last_at;
-      }
-    }
-    return {
-      console: key,
-      email: JUDGE_ACCOUNTS[key],
-      devices: used.length,
-      events: used.reduce((sum, d) => sum + d.events, 0),
-      firstAt,
-      lastAt,
-    };
-  });
-}
-
-/** 기기 표의 계정 한 줄: 'openapi@gmail.com · admin'. 이메일이 없으면 uid 앞자리. */
+/** 기기 표의 계정 한 줄: 'ops@example.com · admin'. 이메일이 없으면 uid 앞자리. */
 export function accountLabel(account: { user_id: string | null; email: string | null; role: string | null }): string {
   const who = account.email || (account.user_id ? `uid ${shortId(account.user_id, 8)}` : '');
   return [who, account.role].filter(Boolean).join(' · ');
@@ -1181,7 +1117,7 @@ export function buildCsv<T>(columns: readonly CsvColumn<T>[], rows: readonly T[]
   return CSV_BOM + csvHeader(columns) + csvRows(columns, rows);
 }
 
-/** 기기 목록 CSV 열 — RPC 필드 전부 + 사람이 읽기 쉬운 파생 열(KST·활동 분·심사 계정·브라우저). */
+/** 기기 목록 CSV 열 — RPC 필드 전부 + 사람이 읽기 쉬운 파생 열(KST·활동 분·브라우저). */
 export const DEVICE_CSV_COLUMNS: CsvColumn<ActionLogDevice>[] = [
   { header: 'device_id', value: (d) => d.device_id },
   { header: 'first_at_kst', value: (d) => formatKst(d.first_at, 'full') },
@@ -1195,14 +1131,6 @@ export const DEVICE_CSV_COLUMNS: CsvColumn<ActionLogDevice>[] = [
   { header: 'heartbeats', value: (d) => d.heartbeats },
   // '활동' 이 아니라 '열어 둔' 시간이다 — 방치된 탭도 heartbeat 를 보낸다(HEARTBEAT_INTERVAL_S 주석).
   { header: 'visible_minutes_est', value: (d) => Math.round((heartbeatSeconds(d.heartbeats) / 60) * 10) / 10 },
-  {
-    header: 'judge_accounts',
-    value: (d) =>
-      d.accounts
-        .filter((a) => judgeConsoleForEmail(a.email) !== null)
-        .map((a) => a.email)
-        .join('; '),
-  },
   { header: 'account_list', value: (d) => d.accounts.map(accountLabel).join('; ') },
   { header: 'accounts', value: (d) => d.accounts },
   { header: 'ips', value: (d) => d.ips },
@@ -1250,7 +1178,7 @@ const S = CSV_SOURCE_PREFIX.server;
 const B = CSV_SOURCE_PREFIX.browser;
 
 /**
- * 행 CSV 열 — RPC 필드 전부(props 는 JSON) + KST 시각 · 시각 차이 · 내용 요약 · 심사 계정.
+ * 행 CSV 열 — RPC 필드 전부(props 는 JSON) + KST 시각 · 시각 차이 · 내용 요약.
  * 이름은 출처 앞머리 + RPC 필드 이름이다. 파생 열은 무엇에서 나왔는지로 붙인다(시각 차이는 브라우저 시계가 들어가 browser_).
  * 행은 id(서버가 받은 순) 순서로 나온다 — 세션 안 행동 순서는 browser_session_id · browser_seq 로 정렬해 본다.
  */
@@ -1274,7 +1202,6 @@ export const ROW_CSV_COLUMNS: CsvColumn<ActionLogRow>[] = [
   { header: `${S}email`, value: (r) => r.email },
   { header: `${S}is_anonymous`, value: (r) => r.is_anonymous },
   { header: `${S}account_role`, value: (r) => r.account_role },
-  { header: `${S}judge_account`, value: (r) => judgeConsoleForEmail(r.email) ?? '' },
   { header: `${S}ip`, value: (r) => r.ip },
   { header: `${S}ip_chain`, value: (r) => r.ip_chain },
   { header: `${S}user_agent`, value: (r) => r.user_agent },

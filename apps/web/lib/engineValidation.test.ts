@@ -373,7 +373,7 @@ function summary(over: Partial<ValidationSummary> = {}): ValidationSummary {
 }
 
 // --- developer 전용(2026-10-31 사용자 결정 1) ------------------------------------------
-// 서울 데이터 화면이다 — admin(외부 기관 관제 · 공용 심사 계정)에게는 메뉴·대시보드 링크가 서지 않고, URL 로 직접 열어도
+// 서울 데이터 화면이다 — admin(외부 기관 관제)에게는 메뉴·대시보드 링크가 서지 않고, URL 로 직접 열어도
 // 아무것도 불러오지 않는다(서버는 같은 API 를 admin 에게 403 — tests/routers/test_engine_validation_developer_only.py).
 {
   const sidebar = readFileSync(join(WEB, 'components/AdminSidebar.tsx'), 'utf8');

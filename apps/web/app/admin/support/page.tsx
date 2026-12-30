@@ -50,7 +50,6 @@ export interface InquiryRow {
  *  예전에는 화면이 스스로 '전송됨' 이라고 판단했고, 그 판단은 언제나 틀렸다. */
 interface InquiryPatchResponse {
   reply_saved?: boolean;
-  reply_unavailable_reason?: string | null;
   reply_body?: string | null;
   replied_at?: string | null;
 }

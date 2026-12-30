@@ -238,12 +238,8 @@ for (const account of [ANON, 'unauthorized'] as const) {
     const demoBox = await box(demo);
     expect(loginBox.x + loginBox.width).toBeLessThanOrEqual(demoBox.x);
 
-    const hint = page.getByRole('region', { name: '공모전 심사용 계정' });
-    await expect(hint).toContainText('openapi@naver.com');
-    await expect(hint).not.toContainText('openapi@gmail.com');
-
     await login.click();
     await expect(page).toHaveURL(/\/login\?next=%2Fmerchant|\/login\?next=\/merchant/, { timeout: 30_000 });
-    await expect(page.getByPlaceholder('이메일')).toHaveValue('openapi@naver.com');
+    await expect(page.getByPlaceholder('이메일')).toHaveValue('');
   });
 }
