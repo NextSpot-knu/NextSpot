@@ -844,7 +844,8 @@ function PopoverView({ popover, point, onPick }: { popover: MapPopover; point: S
             key={item.id}
             accessibilityRole="button"
             onPress={() => onPick?.(item.id)}
-            style={({ pressed }) => [styles.popoverItem, pressed && styles.popoverItemPressed]}
+            className="active:bg-hanji-deep"
+            style={styles.popoverItem}
           >
             <AppText className="text-[12px] font-semibold text-muk" style={styles.popoverItemText}>{item.label}</AppText>
           </Pressable>
@@ -927,6 +928,5 @@ const styles = StyleSheet.create({
   popoverListContent: { gap: 4 },
   // 웹 py-2.5 줄은 약 36 — 앱은 탭 영역 44 를 지킨다(DESIGN_PRINCIPLES 탭 영역).
   popoverItem: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12 },
-  popoverItemPressed: { backgroundColor: colors['hanji-deep'] },
   popoverItemText: { lineHeight: 16.5 },
 });

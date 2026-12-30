@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Platform,
-  Pressable as RNPressable,
   StyleSheet,
   Text as RNText,
   useWindowDimensions,
@@ -15,6 +14,7 @@ import { Toaster, toast as sonnerToast, type ToastAction } from 'sonner-native';
 import { useNavInsets } from '~/components/navigation/navMetrics';
 import { colors, fontFamilies } from '~/lib/theme/tokens';
 
+import { Pressable } from './Pressable';
 import { DEFAULT_MAX_FONT_SCALE } from './Text';
 import {
   REPORT_TOAST,
@@ -134,13 +134,13 @@ function InlineButton({ kind, label, onPress }: { kind: 'action' | 'cancel'; lab
   const action = kind === 'action';
   const slop = (44 - TOAST_BUTTON.height) / 2;
   return (
-    <RNPressable
+    <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       // 좌우는 늘리지 않는다 — 취소 가장자리를 누른 손가락이 옆의 되돌릴 수 없는 행동 버튼에 닿지 않게(위아래만 44pt 로).
       hitSlop={{ top: slop, bottom: slop, left: 0, right: 0 }}
-      style={({ pressed }) => ({
+      style={{
         marginLeft: 'auto',
         flexShrink: 0,
         minHeight: TOAST_BUTTON.height,
@@ -148,8 +148,7 @@ function InlineButton({ kind, label, onPress }: { kind: 'action' | 'cancel'; lab
         borderRadius: TOAST_BUTTON.borderRadius,
         justifyContent: 'center',
         backgroundColor: action ? TOAST_BUTTON.ink : TOAST_BUTTON.cancelBg,
-        opacity: pressed ? 0.88 : 1,
-      })}
+      }}
     >
       <RNText
         numberOfLines={1}
@@ -164,7 +163,7 @@ function InlineButton({ kind, label, onPress }: { kind: 'action' | 'cancel'; lab
       >
         {label}
       </RNText>
-    </RNPressable>
+    </Pressable>
   );
 }
 

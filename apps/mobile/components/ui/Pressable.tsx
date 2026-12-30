@@ -27,7 +27,8 @@ const IS_WEB = Platform.OS === 'web';
  * 탭 영역 44pt 는 부르는 쪽이 minHeight 나 hitSlop 으로 지킨다.
  * 웹 빌드에서는 accessibilityState 를 aria-* 로 펼친다(selected → role=tab 이면 aria-selected, 아니면 aria-pressed ·
  * checked · expanded · busy) — react-native-web 이 옮기지 않는다(F6). 네이티브는 그대로. 화면이 직접 준 aria-* 가 이긴다.
- * (RN Pressable 의 style 함수는 NativeWind className 과 섞기 어려워 눌림 상태를 직접 들고 있다.)
+ * RN Pressable 의 style 에 넣는 함수(pressed 를 받는 꼴)는 네이티브에서 NativeWind 가 통째로 버린다(웹 빌드에서는 보인다) —
+ * 그래서 눌림 상태를 직접 들고 있다. 쓰지 못하게 pressableStyle.test.ts 가 막는다.
  */
 export const Pressable = forwardRef<View, PressableProps>(function Pressable(
   { style, noFeedback, onPressIn, onPressOut, disabled, ...rest },
