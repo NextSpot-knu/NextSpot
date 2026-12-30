@@ -173,7 +173,7 @@ html:is(:lang(ja), :lang(zh)) .break-keep {
 html:lang(ja) .break-keep {
   word-break: auto-phrase;
 }
-/* 안내 화면 큰 제목(components/guide — CSS 모듈이라 클래스 이름 조각으로 고른다). 한국어 크기(최대 74px)·자간(-.065em)
+/* 안내 화면 큰 제목(components/guide — CSS 모듈이라 클래스 이름 조각으로 고른다). 한국어 크기(최대 74px)·자간(당시 -.065em)
    그대로면 일본어 둘째 줄 '慶州をもう一か所。'(9자)·중국어 '多看一处庆州。'(7자)가 칸보다 넓어 '。' 가 홀로 넘어가고
    글자가 겹쳤다. 칸 폭(cqi)에 맞춰 줄이면 쓴 그대로 두 줄이 된다. 영어는 단어가 붙지 않게 자간만 푼다. */
 html:is(:lang(ja), :lang(zh)) [class*="heroCopy"] {

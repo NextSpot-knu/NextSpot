@@ -65,7 +65,7 @@
   font-size: clamp(48px, 5.4vw, 74px);
   font-weight: 800;
   line-height: 1.08;
-  letter-spacing: -.065em;
+  letter-spacing: -.03em;
   white-space: pre-line;
   word-break: keep-all;
   text-wrap: balance;

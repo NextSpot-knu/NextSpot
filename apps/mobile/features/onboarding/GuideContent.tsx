@@ -169,7 +169,7 @@ export type GuideContentProps = {
 export function GuideContent({ onNavigate, dataOpen = false, onDataLayout }: GuideContentProps) {
   const t = useT();
   const { width } = useWindowDimensions();
-  // 웹 clamp(40px, 12.5vw, 56px) — 줄 높이 1.08, 자간 −.065em.
+  // 웹 clamp(40px, 12.5vw, 56px) — 줄 높이 1.08, 자간 −.03em.
   const heroSize = Math.min(56, Math.max(40, width * 0.125));
 
   return (
@@ -193,7 +193,7 @@ export function GuideContent({ onNavigate, dataOpen = false, onDataLayout }: Gui
             accessibilityRole="header"
             // 큰 글자 설정에서 48px 표시 제목이 넘치지 않게 배율 상한 1.2(검토 L6).
             maxFontSizeMultiplier={1.2}
-            style={{ fontSize: heroSize, lineHeight: heroSize * 1.08, letterSpacing: -heroSize * 0.065 }}
+            style={{ fontSize: heroSize, lineHeight: heroSize * 1.08, letterSpacing: -heroSize * 0.03 }}
           >
             {t('guide.heroTitle')}
           </Text>
