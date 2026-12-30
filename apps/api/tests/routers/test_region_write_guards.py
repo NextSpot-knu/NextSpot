@@ -14,7 +14,6 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.config import settings
 from app.core.region import PUBLIC_REGION, REGION_HEADER, REGION_SEOUL
 from app.main import app
 from app.routers import admin as admin_router
@@ -134,17 +133,8 @@ def test_congestion_report_db_trigger_rejection_is_404(client):
 
 
 # =========================================================================
-# coupons issue / mine · coupon_service
+# coupons mine · coupon_service
 # =========================================================================
-
-def test_coupon_issue_on_a_seoul_facility_is_404(client):
-    db = _db(user_coupons=[])
-    with patch("app.routers.coupons.supabase_admin", new=db):
-        res = client.post("/api/v1/coupons/issue", json={"facility_id": SEOUL_ID}, headers=role_headers("developer"))
-    assert res.status_code == 404
-    assert db.writes("user_coupons") == []
-    _assert_region_pinned(db)
-
 
 def test_my_coupons_omit_non_public_facilities(client):
     coupons = [
@@ -465,7 +455,7 @@ def test_search_approve_does_not_reveal_whether_a_seoul_contentid_is_held(client
 
 
 # =========================================================================
-# merchant ×5 — 소유권을 건너뛰는 developer · 구 공유 토큰 경로
+# merchant ×5 — 소유권을 건너뛰는 developer 경로
 # =========================================================================
 
 MERCHANT_CALLS = [
@@ -491,17 +481,6 @@ def test_merchant_endpoints_404_on_seoul_for_developers(client, method, path, kw
     assert db.writes("facilities") == [] and db.writes("merchant_timesales") == []
     assert db.writes("congestion_logs") == []
     _assert_region_pinned(db)
-
-
-@pytest.mark.parametrize("method,path,kwargs", MERCHANT_CALLS)
-def test_merchant_endpoints_404_on_seoul_for_the_legacy_token(client, monkeypatch, method, path, kwargs):
-    monkeypatch.setattr(settings, "LEGACY_CONSOLE_TOKENS", True)
-    monkeypatch.setattr(settings, "MERCHANT_API_TOKEN", "legacy-token")
-    db = _merchant_db()
-    with patch("app.routers.merchant.supabase_admin", new=db):
-        res = getattr(client, method)(path, headers={"x-merchant-token": "legacy-token"}, **kwargs)
-    assert res.status_code == 404, res.text
-    assert db.writes("facilities") == [] and db.writes("merchant_timesales") == []
 
 
 def test_merchant_timesale_db_trigger_rejection_is_404(client):

@@ -215,7 +215,7 @@ Render 무료 티어(0.1 CPU)의 콜드 비용을 첫 사용자에게 전가하�
 | 통하는 범위 | 관리자 API 전체 | `/api/v1/area-demand/snapshots/collect` 하나 |
 | 사용자 특정 | 불가(소유권 검사 불가) | 불필요(사람이 아님) |
 
-> 폐지 이력: 사장님 `X-Merchant-Token` 은 `LEGACY_CONSOLE_TOKENS=false` 로 꺼져 있고,
+> 폐지 이력: 사장님 `X-Merchant-Token` 경로는 2026-12-30 코드에서 지웠고,
 > 관리자 비밀번호(`NEXT_PUBLIC_ADMIN_PASSWORD`)와 프런트 미러 토큰은 제거됐다.
 
 **관광객 세션 생애주기** — 마찰 없는 진입이 설계 목표다.

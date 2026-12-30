@@ -2585,20 +2585,6 @@
     "title": "InternalZonesResponse",
     "type": "object"
    },
-   "IssueCouponRequest": {
-    "properties": {
-     "facility_id": {
-      "description": "쿠폰을 발급할 시설(제휴 가맹점) id",
-      "title": "Facility Id",
-      "type": "string"
-     }
-    },
-    "required": [
-     "facility_id"
-    ],
-    "title": "IssueCouponRequest",
-    "type": "object"
-   },
    "KeywordSearchItem": {
     "properties": {
      "addr1": {
@@ -7160,51 +7146,6 @@
     "summary": "Get Congestion Estimates",
     "tags": [
      "infrastructures"
-    ]
-   }
-  },
-  "/api/v1/coupons/issue": {
-   "post": {
-    "description": "제휴 시설의 현재 coupon_rate 로 쿠폰을 발급(upsert on user_id+facility_id).\n\ncoupon_rate <= 0(제휴 없음)인 시설은 발급을 거부한다(422).",
-    "operationId": "issue_coupon_api_v1_coupons_issue_post",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/IssueCouponRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "security": [
-     {
-      "HTTPBearer": []
-     }
-    ],
-    "summary": "Issue Coupon",
-    "tags": [
-     "coupons"
     ]
    }
   },

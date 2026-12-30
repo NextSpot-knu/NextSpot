@@ -55,8 +55,6 @@ async function timeoutFetch(
 async function merchantFetch(path: string, init: RequestInit = {}) {
   // 인증은 Supabase JWT 하나로 통일한다(RBAC P2). 백엔드가 이 토큰에서 users.role 과
   // facility_owners 소유권을 확인하므로, 프런트가 가게 id 를 바꿔 보내도 남의 가게는 열리지 않는다.
-  // (구 X-Merchant-Token 공유 토큰 경로는 백엔드에서 LEGACY_CONSOLE_TOKENS 로만 남아 있고,
-  //  프런트는 더 이상 보내지 않는다 — 그 플래그를 내리면 완전히 사라진다.)
   const { data: { session } } = await createPublicClient().auth.getSession();
   const headers = new Headers(init.headers);
   headers.set("Content-Type", "application/json");

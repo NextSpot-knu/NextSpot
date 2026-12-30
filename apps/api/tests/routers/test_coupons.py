@@ -43,11 +43,6 @@ def test_coupons_mine_requires_auth(client):
     assert res.status_code == 401
 
 
-def test_coupons_issue_requires_auth(client):
-    res = client.post("/api/v1/coupons/issue", json={"facility_id": "f-1"})
-    assert res.status_code == 401
-
-
 # =========================================================================
 # GET /mine — 본인 쿠폰 목록(시설 조인 직렬화)
 # =========================================================================
@@ -95,47 +90,6 @@ def test_coupons_mine_empty(auth_client):
         res = auth_client.get("/api/v1/coupons/mine")
     assert res.status_code == 200
     assert res.json() == []
-
-
-# =========================================================================
-# POST /issue — 발급 규칙(제휴 없는 시설 거부·미존재 404·행복 경로)
-# =========================================================================
-
-def test_coupons_issue_happy_path(auth_client):
-    facility = {"id": "f-1", "name": "황리단길 한우국밥", "coupon_rate": 0.2}
-    issued = {
-        "id": "c-1",
-        "facility_id": "f-1",
-        "coupon_rate": 0.2,
-        "status": "issued",
-        "issued_at": "2026-07-10T02:00:00+00:00",
-    }
-    with patch("app.routers.coupons.supabase_admin",
-               new=FakeSupabase({"facilities": [facility], "user_coupons": [issued]})):
-        res = auth_client.post("/api/v1/coupons/issue", json={"facility_id": "f-1"})
-
-    assert res.status_code == 200
-    body = res.json()
-    assert body["facility_id"] == "f-1"
-    assert body["facility_name"] == "황리단길 한우국밥"
-    assert body["coupon_rate"] == 0.2
-    assert body["status"] == "issued"
-
-
-def test_coupons_issue_no_partnership_422(auth_client):
-    # coupon_rate <= 0(제휴 없음) → 422 (발급 거부)
-    facility = {"id": "f-1", "name": "일반 시설", "coupon_rate": 0.0}
-    with patch("app.routers.coupons.supabase_admin",
-               new=FakeSupabase({"facilities": [facility], "user_coupons": []})):
-        res = auth_client.post("/api/v1/coupons/issue", json={"facility_id": "f-1"})
-    assert res.status_code == 422
-
-
-def test_coupons_issue_facility_not_found_404(auth_client):
-    with patch("app.routers.coupons.supabase_admin",
-               new=FakeSupabase({"facilities": [], "user_coupons": []})):
-        res = auth_client.post("/api/v1/coupons/issue", json={"facility_id": "nope"})
-    assert res.status_code == 404
 
 
 # =========================================================================

@@ -16,8 +16,6 @@ from app.routers import merchant
 # test_routers.py 의 공용 Fake(체이닝 흡수 + table별 canned)를 재사용한다.
 from tests.routers.test_routers import FakeSupabase, FakeTable, _FakeResult
 
-# settings.MERCHANT_API_TOKEN 의 데모 기본값. tests/conftest.py 가 같은 값으로 env 를 고정해
-# 로컬 .env 유무와 무관하게 결정적이다(pydantic-settings 는 env var 를 .env 보다 우선한다).
 # 테스트가 다루는 가게. 아래 픽스처가 이 가게의 소유자로 요청을 태운다.
 OWNED_FACILITY_ID = "f-1"
 # 소유는 하지만 facilities 에 행이 없는 가게 — '없는 시설 → 404' 계약 검증용.

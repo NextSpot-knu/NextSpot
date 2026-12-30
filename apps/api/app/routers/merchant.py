@@ -7,10 +7,6 @@
   (app/core/authz.py). 역할은 "콘솔에 들어갈 수 있다" 만 뜻하고, 어느 가게를 다루는지는
   facility_owners 가 정한다 — 이 검사가 없으면 누구나 아무 가게의 좌석 상태를 방송할 수 있고
   그 방송이 evidence_tier='verified' 로 학습 데이터에 들어간다(CONGESTION_TRUST_SPEC).
-- 구 X-Merchant-Token 공유 토큰은 settings.LEGACY_CONSOLE_TOKENS 가 켜져 있는 동안만
-  한시 수용된다(프런트 전환 전 무중단용). 그 경로는 사용자가 특정되지 않아 소유권을 확인할 수
-  없으므로 **예전과 동일하게 소유권 검사를 건너뛴다** — 보안 구멍이 열려 있는 상태이며,
-  프런트가 JWT 로 전환되는 즉시 이 플래그를 끈다.
 - DB 접근은 service_role(supabase_admin) — RLS 우회는 이 신뢰 경로 안에서만 일어난다.
 - 예외 원문은 서버 로그로만 남기고 클라이언트에는 일반 메시지를 준다(admin 라우터와 동일 관례).
 
@@ -35,7 +31,6 @@
   그 외 경로에는 적용되지 않는다.
 """
 import asyncio
-import hmac
 import math
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -52,7 +47,6 @@ from app.core.authz import (
     require_facility_owner,
     require_merchant_console_enabled,
 )
-from app.core.config import settings
 from app.core.internal_accounts import filter_internal_roles, internal_ids_from_rows, is_internal_user
 from app.core.region import PUBLIC_REGION, apply_region, arun_region_scoped
 from app.core.supabase import fetch_all_rows, supabase_admin
@@ -62,35 +56,11 @@ from app.services.merchant_boost import SEAT_LEVEL_CONGESTION, SEAT_STATUS_FRESH
 
 logger = structlog.get_logger()
 
-# 구 공유 토큰(X-Merchant-Token) 한시 수용 경로.
-#
-# settings 경유로 읽는다(직접 os.environ 을 읽지 않는다): pydantic-settings 는 .env 를
-# os.environ 에 주입하지 않으므로, os.environ.get 은 .env 에 적은 값을 조용히 무시한다.
-# 모듈 로드 시점에 상수로 굳히지 않고 호출마다 settings 에서 읽는다 — import 순서에 값이
-# 좌우되지 않고, 테스트가 monkeypatch 로 토큰 경로를 실제로 검증할 수 있다.
-def _legacy_token_ok(request: Request) -> bool:
-    """구 공유 토큰이 유효한가. LEGACY_CONSOLE_TOKENS 가 꺼져 있으면 항상 False."""
-    if not settings.LEGACY_CONSOLE_TOKENS:
-        return False
-    token = (request.headers.get("x-merchant-token") or "").strip()
-    return bool(token) and hmac.compare_digest(token, settings.MERCHANT_API_TOKEN)
-
-
 async def merchant_context(
     request: Request,
     _console: None = Depends(require_merchant_console_enabled),
 ) -> dict:
-    """사장님 콘솔 요청 컨텍스트.
-
-    반환값의 ``profile`` 이 None 이면 **레거시 공유 토큰 경로**다 — 사용자를 특정할 수 없어
-    소유권을 확인할 수 없으므로, 호출부의 assert_owns() 가 검사를 건너뛴다(예전 동작 유지).
-    JWT 경로면 role 과 소유 가게가 채워진 profile 이 들어온다.
-    """
-    if _legacy_token_ok(request):
-        logger.warning("legacy_token_used", path=request.url.path)
-        return {"profile": None}
-
-    # JWT 경로 — 여기서부터는 role·소유권을 정식으로 강제한다.
+    """사장님 콘솔 요청 컨텍스트 — role 과 소유 가게가 채워진 ``profile`` 을 담는다."""
     profile = await load_profile_from_request(request)
     if profile is None:
         raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
@@ -99,11 +69,8 @@ async def merchant_context(
 
 
 def assert_owns(ctx: dict, facility_id: str) -> None:
-    """이 요청이 해당 가게를 다룰 수 있는지 확인한다(레거시 경로는 통과)."""
-    profile = ctx.get("profile")
-    if profile is None:
-        return
-    require_facility_owner(profile, facility_id)
+    """이 요청이 해당 가게를 다룰 수 있는지 확인한다."""
+    require_facility_owner(ctx["profile"], facility_id)
 
 
 async def _public_facility(facility_id: str, columns: str = "id") -> dict | None:
@@ -124,10 +91,9 @@ async def require_public_facility(ctx: dict, facility_id: str) -> None:
 
     소유권을 확인한 사장님(JWT · developer 아님)은 확인할 필요가 없다 — facility_owners 트리거
     (reject_non_public_region_facility)가 서울 시설에 소유권을 붙이지 못하게 막는다. 소유권을 건너뛰는
-    두 경로(developer · 구 공유 토큰)만 시설을 지역을 건 쿼리로 확인한다.
+    developer 만 시설을 지역을 건 쿼리로 확인한다.
     """
-    profile = ctx.get("profile")
-    if profile is not None and profile.get("role") != ROLE_DEVELOPER:
+    if ctx["profile"].get("role") != ROLE_DEVELOPER:
         return
     try:
         found = await _public_facility(facility_id)
@@ -922,8 +888,7 @@ async def update_seat_status(req: SeatStatusUpdate, ctx: dict = Depends(merchant
                         "evidence_tier": "verified",
                         # 누가 방송했는지 남긴다. 이 행은 evidence_tier='verified' 라 모델 학습에
                         # 들어가므로, 오염이 발견되면 출처를 되짚을 수 있어야 한다.
-                        # 레거시 공유 토큰 경로는 사용자를 특정할 수 없어 NULL 이다.
-                        "reporter_user_id": (ctx.get("profile") or {}).get("id"),
+                        "reporter_user_id": ctx["profile"]["id"],
                     }).execute
                 )
                 # insert 결과가 비었는지는 보지 않는다 — PostgREST 의 returning 설정에 따라 정상

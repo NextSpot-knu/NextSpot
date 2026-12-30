@@ -7,7 +7,6 @@
 #   · tourist·admin 은 사장님 콘솔에 들어올 수 없다(관리자 대시보드와 완전 분리).
 #   · developer 는 소유권을 우회한다(운영 지원).
 #   · 익명 세션은 상위 역할이 될 수 없다.
-#   · 레거시 공유 토큰은 LEGACY_CONSOLE_TOKENS 가 켜져 있을 때만 통한다.
 #
 # DB 는 test_routers.py 의 FakeSupabase 로 대체하고, JWT 검증은 authz 의 프로필 로더를
 # 패치해 대신한다 — 네트워크 호출이 전혀 없다.
@@ -27,8 +26,6 @@ from tests.routers.test_routers import FakeSupabase
 OWNED_FACILITY = "11111111-1111-1111-1111-111111111111"
 OTHER_FACILITY = "22222222-2222-2222-2222-222222222222"
 USER_ID = "33333333-3333-3333-3333-333333333333"
-
-MERCHANT_TOKEN = "nextspot-merchant-local"
 
 
 def _profile(role: str, *, facilities=(), anonymous: bool = False) -> dict:
@@ -159,30 +156,13 @@ def test_no_credentials_is_401(client):
 
 
 # =========================================================================
-# 3. 레거시 공유 토큰 — 플래그로만 열린다
+# 3. 폐지된 공유 토큰은 통하지 않는다
 # =========================================================================
-def test_legacy_token_accepted_while_flag_on(client):
-    """이행기 무중단용. 사용자를 특정할 수 없어 소유권은 검사하지 않는다(기존 동작).
-
-    **플래그를 실제로 켜야 한다.** 예전에는 켜지 않은 채 `!= 403` 만 단언해서, 토큰이
-    거부돼 401 이 나도 그대로 통과했다 — 이름과 달리 '수용' 을 한 번도 검사하지 않았다.
-    """
-    with patch.object(merchant.settings, "LEGACY_CONSOLE_TOKENS", True):
+def test_shared_token_header_is_ignored(client):
+    with patch.object(merchant, "load_profile_from_request", new=AsyncMock(return_value=None)):
         res = client.get(
             f"/api/v1/merchant/stats?facility_id={OTHER_FACILITY}",
-            headers={"X-Merchant-Token": MERCHANT_TOKEN},
-        )
-    assert res.status_code == 200, f"플래그가 켜졌는데 {res.status_code} 로 거부됐다"
-
-
-def test_legacy_token_rejected_when_flag_off(client):
-    """플래그를 내리면 구 토큰은 더 이상 통하지 않는다 — 소유권 강제가 전 경로로 확대된다."""
-    with patch.object(merchant.settings, "LEGACY_CONSOLE_TOKENS", False), patch.object(
-        merchant, "load_profile_from_request", new=AsyncMock(return_value=None)
-    ):
-        res = client.get(
-            f"/api/v1/merchant/stats?facility_id={OTHER_FACILITY}",
-            headers={"X-Merchant-Token": MERCHANT_TOKEN},
+            headers={"X-Merchant-Token": "nextspot-merchant-local"},
         )
     assert res.status_code == 401
 

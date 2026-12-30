@@ -38,28 +38,6 @@ class Settings(BaseSettings):
         """기계 호출자가 제시해야 하는 유효 토큰(SERVICE_API_TOKEN 우선)."""
         return self.SERVICE_API_TOKEN.strip() or self.ADMIN_API_TOKEN
 
-    # 구 사장님 콘솔 공유 토큰. **프런트는 더 이상 이 값을 쓰지 않는다** — 프런트(apps/web/lib/merchant/api.ts)는
-    # Supabase JWT 만 보내고, NEXT_PUBLIC_MERCHANT_API_TOKEN 은 소스 어디에도 없다.
-    # (예전 주석은 그 env 와 값을 맞추라고 지시했는데, 12줄 아래 경고와 정면으로 어긋났다.)
-    # 아래 LEGACY_CONSOLE_TOKENS 가 켜진 임시 완충 구간에만 서버가 X-Merchant-Token 으로 대조한다.
-    # 프런트 env 에 넣지 말 것 — 정적 번들에 박혀 누구나 읽을 수 있다.
-    # ADMIN_API_TOKEN 과 달리 기본값이 있다(데모 우선 — 미설정 배포에서도 부팅이 막히지 않는다).
-    # ⚠️ 반드시 여기(Settings)에 있어야 한다. 과거 merchant.py 가 os.environ.get 으로 직접 읽었는데,
-    #    pydantic-settings 는 .env 를 os.environ 에 주입하지 않고 자체적으로만 읽는다. 그래서
-    #    .env 에 MERCHANT_API_TOKEN 을 적어도 조용히 무시되고 기본값이 그대로 살아 있었다
-    #    (운영자는 토큰을 바꿨다고 믿지만 실제로는 데모 토큰이 유효한 상태).
-    MERCHANT_API_TOKEN: str = "nextspot-merchant-local"
-
-    # 구 콘솔 공유 토큰(X-Merchant-Token) 한시 수용 스위치 — **2026-08-28 부로 기본 False**.
-    #
-    # 프런트(lib/merchant/api.ts)가 Supabase JWT 로 전환 완료됐으므로 더 이상 필요 없다. 끔으로써
-    # 가게 소유권 검사가 **모든 경로에서** 강제된다 — 공유 토큰만 알면 아무 가게의 좌석 상태를
-    # 방송할 수 있던 구멍이 닫힌다(그 방송은 evidence_tier='verified' 로 학습에 들어간다).
-    #
-    # 다시 켜야 할 유일한 상황: 구 프런트가 배포된 채로 백엔드만 먼저 올라간 경우의 임시 완충.
-    # 그때도 소유권 검사를 우회하므로 최대한 짧게 쓰고 즉시 되돌릴 것.
-    LEGACY_CONSOLE_TOKENS: bool = False
-
     # Kakao Local/지도 장소 검색 키. 경로 API 키가 아니다.
     # 도보 거리는 번들된 OpenStreetMap 보행 그래프로 계산한다.
     KAKAO_REST_API_KEY: str = ""

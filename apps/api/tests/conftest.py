@@ -15,9 +15,6 @@ os.environ.setdefault("SUPABASE_ANON_KEY", "placeholder-anon")
 # PyJWT 가 InsecureKeyLengthWarning 을 낸다.
 os.environ.setdefault("JWT_SECRET", "placeholder-jwt-secret-at-least-32-bytes")
 os.environ.setdefault("ADMIN_API_TOKEN", "placeholder-admin")
-# 머천트 토큰은 Settings 경유(.env 도 읽힘)라, 로컬 .env 에 값이 있으면 테스트가 환경에 좌우된다.
-# env var 가 .env 보다 우선하므로 데모 기본값으로 고정한다(테스트가 가정하는 값과 일치).
-os.environ.setdefault("MERCHANT_API_TOKEN", "nextspot-merchant-local")
 # LLM 테스트 격리 — 로컬 .env 에 실키가 있어도 env var 가 .env 보다 우선하므로
 # 빈 값으로 고정해 is_enabled()=False(전 테스트 LLM 네트워크 차단). 키 이름이 둘(정식 LLM_API_KEY,
 # 옛 이름 UPSTAGE_API_KEY)이라 둘 다 비운다. LLM 경로가 필요한 테스트는

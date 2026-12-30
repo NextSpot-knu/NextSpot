@@ -39,7 +39,7 @@
 
 소상공인 대상 B2B는 쿠폰 제휴다 — 할인율(`coupon_rate`)이 높을수록 인센티브 항 값이 커져 SPOT 추천 노출이
 늘어나는 구조가 이미 `COUPON_RATE_CAP=0.20`(20% 할인이면 만점) 계산으로 코드에 구현되어 있고, 추천 수락 시
-서버가 쿠폰을 자동 발급하고 실사용까지 이어지는 폐루프(`coupons/issue`→`coupons/mine`→`coupons/{id}/use`)가
+서버가 쿠폰을 자동 발급하고 실사용까지 이어지는 폐루프(`recommendations/accept`→`coupons/mine`→`coupons/{id}/use`)가
 실거래 전환 가능성을 증빙한다. 지자체 대상 B2G는 혼잡 관리 SaaS 라이선스로, 관리자 대시보드
 (`GET /api/v1/admin/dashboard/today`)·혼잡도 직접 입력·이상 알림이 이미 동작한다. `CONTEST_STRATEGY.md` D6은
 이를 "B2G 라이선스 + 소상공인 제휴 티어 + 데이터 리포트 판매" 3단 구조로 정리했다.

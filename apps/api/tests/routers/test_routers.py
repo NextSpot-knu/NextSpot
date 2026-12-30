@@ -2229,18 +2229,15 @@ def test_accept_recommendation_issues_coupon(auth_client):
 
 
 def test_hidden_place_issues_no_coupon(auth_client):
-    # 관제에서 숨긴 장소는 행이 남는다 — 열어 둔 화면에서 수락하거나 직접 발급을 불러도 쿠폰은 나가지 않는다.
+    # 관제에서 숨긴 장소는 행이 남는다 — 열어 둔 화면에서 수락해도 쿠폰은 나가지 않는다.
     db = FakeSupabase({
         "facilities": [{**_facility("f-1", "restaurant", 0.0002, coupon_rate=0.2), "is_active": False}],
         "recommendations": [{"id": "rec-1"}], "user_coupons": [{"id": "c-1"}],
     })
-    with patch("app.routers.recommendations.supabase_client", new=db), \
-         patch("app.routers.coupons.supabase_admin", new=db):
+    with patch("app.routers.recommendations.supabase_client", new=db):
         accepted = auth_client.post("/api/v1/recommendations/accept", json={"facility_id": "f-1"})
-        issued = auth_client.post("/api/v1/coupons/issue", json={"facility_id": "f-1"})
     assert accepted.status_code == 200
     assert accepted.json()["coupon_issued"] is False
-    assert issued.status_code == 404
 
 
 def test_accept_does_not_report_a_coupon_the_user_already_has(auth_client):

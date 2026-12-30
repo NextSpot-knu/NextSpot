@@ -98,7 +98,7 @@ async def issue_coupon_if_partner(
         logger.warning("issue_coupon_failed", user_id=user_id, facility_id=facility_id, error=str(e))
         return {"coupon_issued": False, "coupon_rate": float(coupon_rate), "expires_at": None}
 
-    if not res.data:  # 이미 보유 → 중복 무시로 INSERT 안 됨(coupons.issue_coupon 과 같은 판정)
+    if not res.data:  # 이미 보유 → 중복 무시로 INSERT 안 됨
         return {"coupon_issued": False, "coupon_rate": float(coupon_rate), "expires_at": None}
 
     logger.info("coupon_issued", user_id=user_id, facility_id=facility_id, coupon_rate=coupon_rate)
