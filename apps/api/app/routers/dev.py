@@ -828,6 +828,21 @@ async def _resolve_facility(
     )
 
 
+async def _claim_request(request_id: str, actor_id: str) -> dict:
+    """대기 중인 신청을 심사자가 잡고 그 시점의 행을 돌려준다. 그 사이 끝났거나 철회됐으면 409.
+
+    권한을 주기 **전에** 부른다 — reviewed_by 가 찬 신청은 신청자가 고치거나 철회할 수 없다(account.py _REVIEW_STARTED).
+    뒤에서 실패해도 풀지 않는다: 역할이 이미 바뀌었을 수 있고, 신청은 pending 이라 다시 승인하면 된다.
+    """
+    res = await asyncio.to_thread(
+        supabase_admin.table("business_verification_requests")
+        .update({"reviewed_by": actor_id}).eq("id", request_id).eq("status", "pending").execute
+    )
+    if not res.data:
+        raise HTTPException(status_code=409, detail="이미 심사가 끝난 요청입니다.")
+    return res.data[0]
+
+
 @router.post("/verification-requests/{request_id}/approve")
 async def approve_verification(
     request_id: str, body: ReviewDecision, actor: dict = Depends(get_current_profile)
@@ -867,11 +882,14 @@ async def approve_verification(
     facility_id: str | None = None
     created_facility = False
     if requested_role == "merchant":
+        if body.new_facility and not req.get("facility_id"):
+            # 만든 뒤에 철회를 알면 주인 없는 가게가 지도에 남는다.
+            await _claim_request(request_id, actor["id"])
         facility_id, created_facility = await _resolve_facility(request_id, req, body)
 
     user_id = str(req["user_id"])
     # 아래 상태 갱신이 document_path 를 NULL 로 만들기 때문에 지금 붙잡아 둔다.
-    document_path = req.get("document_path")
+    document_path = (await _claim_request(request_id, actor["id"])).get("document_path")
     reason = f"{'사업자 인증' if requested_role == 'merchant' else '관리자 권한'} 승인"
 
     role_res = await asyncio.to_thread(
@@ -973,10 +991,10 @@ async def reject_verification(
     if res.data[0].get("status") != "pending":
         raise HTTPException(status_code=409, detail="이미 심사가 끝난 요청입니다.")
     # 승인과 같은 이유로 갱신 전에 붙잡아 둔다.
-    document_path = res.data[0].get("document_path")
+    document_path = (await _claim_request(request_id, actor["id"])).get("document_path")
 
     # 승인과 같은 이유로 상태 갱신이 먼저다(증빙을 잃고 pending 에 갇히는 것을 막는다).
-    await asyncio.to_thread(
+    rejected = await asyncio.to_thread(
         supabase_admin.table("business_verification_requests").update({
             "status": "rejected",
             "reviewed_by": actor["id"],
@@ -984,8 +1002,10 @@ async def reject_verification(
             "review_note": body.reason,
             "document_path": None,
             "business_number_last4": None,
-        }).eq("id", request_id).execute
+        }).eq("id", request_id).neq("status", "approved").execute
     )
+    if not rejected.data:  # 다른 심사자가 그 사이 승인했다 — 권한이 나갔으니 '반려' 로 덮지 않는다
+        raise HTTPException(status_code=409, detail="이미 심사가 끝난 요청입니다.")
     await clear_verification_evidence(request_id, document_path)
     log_role_audit(
         actor_id=actor["id"], target_id=str(res.data[0]["user_id"]),

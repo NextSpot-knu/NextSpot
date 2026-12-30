@@ -941,6 +941,74 @@ def test_reject_clears_evidence_only_after_the_status_is_written(client, db, pen
     assert seen[0][1] == "docs/proof.jpg", "지울 파일 경로가 전달되지 않았다 — 증빙이 남는다"
 
 
+def _changed_while_reviewing(pending_request, change: dict):
+    """승인이 신청을 읽은 뒤, 권한을 주기 전에 신청자가 먼저 저장한 상황."""
+    resolve = dev._resolve_facility
+
+    async def _then_change(*args):
+        resolved = await resolve(*args)
+        pending_request.update(change)
+        return resolved
+
+    return patch.object(dev, "_resolve_facility", new=_then_change)
+
+
+def test_approve_grants_nothing_when_the_applicant_withdrew_first(client, db, pending_request):
+    with _as("developer"), _changed_while_reviewing(pending_request, {"status": "withdrawn"}), \
+         patch.object(dev, "clear_verification_evidence", new=AsyncMock()):
+        res = client.post(
+            f"/api/v1/dev/verification-requests/{REQUEST_ID}/approve", json={"reason": "확인"}, headers=_headers()
+        )
+    assert res.status_code == 409
+    assert pending_request["status"] == "withdrawn"
+    assert db.tables["users"][1]["role"] == "tourist"
+    assert not [r for r in db.tables["facility_owners"] if r.get("verification_request_id")]
+
+
+def test_no_place_is_created_for_a_request_withdrawn_first(client, db, pending_request):
+    pending_request["facility_id"] = None
+    before = len(db.tables["facilities"])
+    claim = dev._claim_request
+
+    async def _withdrawn_then_claim(*args):
+        pending_request["status"] = "withdrawn"
+        return await claim(*args)
+
+    with _as("developer"), patch.object(dev, "_claim_request", new=_withdrawn_then_claim):
+        res = _approve(client, {"reason": "확인", "new_facility": NEW_FACILITY})
+    assert res.status_code == 409
+    assert len(db.tables["facilities"]) == before, "주인 없는 가게가 지도에 남았다"
+
+
+def test_approve_deletes_the_evidence_uploaded_last(client, db, pending_request):
+    """승인 직전에 갈아 끼운 서류를 지워야 한다 — 처음 읽은 경로를 쓰면 새 사업자등록증이 남는다."""
+    clear = AsyncMock()
+    with _as("developer"), _changed_while_reviewing(pending_request, {"document_path": "docs/new.jpg"}), \
+         patch.object(dev, "clear_verification_evidence", new=clear):
+        res = client.post(
+            f"/api/v1/dev/verification-requests/{REQUEST_ID}/approve", json={"reason": "확인"}, headers=_headers()
+        )
+    assert res.status_code == 200
+    clear.assert_awaited_once_with(REQUEST_ID, "docs/new.jpg")
+
+
+def test_reject_does_not_overwrite_an_approval_that_finished_first(client, db, pending_request):
+    claim = dev._claim_request
+
+    async def _claim_then_approved(*args):
+        row = dict(await claim(*args))
+        pending_request["status"] = "approved"
+        return row
+
+    with _as("developer"), patch.object(dev, "_claim_request", new=_claim_then_approved), \
+         patch.object(dev, "clear_verification_evidence", new=AsyncMock()):
+        res = client.post(
+            f"/api/v1/dev/verification-requests/{REQUEST_ID}/reject", json={"reason": "불충분"}, headers=_headers()
+        )
+    assert res.status_code == 409
+    assert pending_request["status"] == "approved"
+
+
 def test_reject_does_not_promote_or_grant(client, db, pending_request):
     with _as("developer"), patch.object(dev, "clear_verification_evidence", new=AsyncMock()):
         res = client.post(
@@ -1106,9 +1174,11 @@ def test_a_new_facility_is_linked_to_the_request_before_ownership(client, db, pe
     new_id = created[0]["id"]
 
     order = db.writes("facilities", "business_verification_requests", "facility_owners")
-    assert order[:3] == [
+    assert order[:5] == [
+        ("business_verification_requests", "update"),  # 가게를 만들기 전에 신청을 잡는다(_claim_request)
         ("facilities", "insert"),
         ("business_verification_requests", "update"),
+        ("business_verification_requests", "update"),  # 권한을 주기 전에 신청을 잡는다(_claim_request)
         ("facility_owners", "insert"),
     ], f"쓰기 순서가 계약을 어겼다: {order}"
 
@@ -1198,8 +1268,15 @@ def test_a_failed_link_stops_before_ownership(client, db, pending_request):
     """연결이 실패했는데 소유권을 붙이면, 신청서는 여전히 비어 있는 채로 소유권만 남는다 —
     재승인이 두 번째 가게를 만들고 어느 쪽이 진짜인지 알 수 없게 된다."""
     pending_request["facility_id"] = None
-    db.update_errors["business_verification_requests"] = RuntimeError("server disconnected")
-    with _as("developer"), patch.object(dev, "clear_verification_evidence", new=AsyncMock()):
+    claim = dev._claim_request
+
+    async def _claim_then_disconnect(*args):  # 잡기는 되고, 그다음 쓰기인 연결이 실패한다
+        row = await claim(*args)
+        db.update_errors["business_verification_requests"] = RuntimeError("server disconnected")
+        return row
+
+    with _as("developer"), patch.object(dev, "_claim_request", new=_claim_then_disconnect), \
+         patch.object(dev, "clear_verification_evidence", new=AsyncMock()):
         res = _approve(client, {"new_facility": NEW_FACILITY})
     assert res.status_code == 503
     assert db.writes("facility_owners") == [], "연결도 못 했는데 소유권이 붙었다"

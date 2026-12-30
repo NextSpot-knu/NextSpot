@@ -517,6 +517,11 @@ class FakeQuery:
         self.filters[column] = value
         return self
 
+    def is_(self, column, value):
+        assert value == "null"
+        self.filters[column] = None
+        return self
+
     def in_(self, column, values):
         self.in_filter = (column, list(values))
         return self
@@ -551,7 +556,7 @@ class FakeStore:
     def __init__(self):
         self.rows = []
         self.facilities = []
-        self.updates = []  # 실제로 DB 까지 간 update payload 만 쌓인다
+        self.updates = []  # 실제로 행을 바꾼 update payload 만 쌓인다
         self.inserts = []
         self.select_error = None
         self.update_error = None
@@ -584,6 +589,9 @@ class FakeStore:
 
     def _match(self, query):
         rows = self.rows
+        if query.in_filter:
+            column, values = query.in_filter
+            rows = [r for r in rows if r.get(column) in values]
         for column, value in query.filters.items():
             rows = [r for r in rows if str(r.get(column, "gyeongju" if column == "region" else None)) == str(value)]
         return rows
@@ -600,8 +608,9 @@ class FakeStore:
         if query.op == "update":
             if self.update_error:
                 raise self.update_error
-            self.updates.append(dict(query.payload))
             touched = self._match(query)
+            if touched:
+                self.updates.append(dict(query.payload))
             for row in touched:
                 row.update(query.payload)
             return SimpleNamespace(data=[dict(r) for r in touched])
@@ -712,6 +721,54 @@ def test_withdraw_updates_the_row_and_then_clears_the_evidence(owner_client):
     assert len(cleared) == 1
     assert cleared[0]["path"] == "u1/proof.jpg", "갱신 뒤에 읽은 NULL 이 넘어갔다"
     assert cleared[0]["row_at_delete"]["status"] == "withdrawn", "갱신보다 삭제가 먼저였다"
+
+
+@pytest.mark.parametrize("review", [{"reviewed_by": "dev-1"}, {"status": "approved"}])
+def test_a_review_that_starts_after_the_check_wins(owner_client, monkeypatch, review):
+    """상태를 읽은 뒤 저장하기 전에 심사가 끼어들었다 — 철회·수정은 409 고 행은 그대로다.
+
+    덮으면 권한은 있는데 '철회' 로 남거나, 새로 올린 증빙을 아무도 지우지 않는다.
+    """
+    http, store, cleared = owner_client
+    load = account._load_own_request
+
+    async def _load_then_review(request_id, user_id):
+        row = await load(request_id, user_id)
+        store.row(request_id).update(review)
+        return row
+
+    monkeypatch.setattr(account, "_load_own_request", _load_then_review)
+    before = {**store.row("req-1"), **review}
+    assert http.post("/api/v1/account/verification-requests/req-1/withdraw").status_code == 409
+    assert cleared == [], "심사 중인 신청의 증빙을 지웠다"
+    res = http.patch("/api/v1/account/verification-requests/req-1", json={"document_path": "u1/new.jpg"})
+    assert res.status_code == 409
+    assert [c["path"] for c in cleared] == ["u1/new.jpg"], "어느 신청도 가리키지 않는 새 파일만 지운다"
+    assert store.row("req-1") == before
+
+
+def test_a_resent_withdrawal_still_clears_the_evidence(owner_client, monkeypatch):
+    """첫 요청이 저장된 뒤 응답이 끊기면 전송 계층이 다시 보낸다. 409 로 끝내면 증빙이 영영 남는다."""
+    http, store, cleared = owner_client
+    load = account._load_own_request
+
+    async def _load_then_committed(request_id, user_id):
+        row = await load(request_id, user_id)
+        store.row(request_id).update(status="withdrawn", document_path=None)
+        return row
+
+    monkeypatch.setattr(account, "_load_own_request", _load_then_committed)
+    assert http.post("/api/v1/account/verification-requests/req-1/withdraw").status_code == 200
+    assert [c["path"] for c in cleared] == ["u1/proof.jpg"]
+
+
+def test_a_refused_patch_keeps_a_file_another_request_uses(owner_client):
+    """끝난 신청을 고치면서 대기 중인 내 신청의 파일 경로를 보냈다 — 그 파일은 심사자가 봐야 한다."""
+    http, store, cleared = owner_client
+    store.rows.append({**store.row("req-1"), "id": "req-done", "status": "rejected", "document_path": None})
+    res = http.patch("/api/v1/account/verification-requests/req-done", json={"document_path": "u1/proof.jpg"})
+    assert res.status_code == 409
+    assert cleared == []
 
 
 def test_withdraw_without_evidence_still_succeeds(owner_client):

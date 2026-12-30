@@ -377,7 +377,8 @@ async def _discard_uploaded_evidence(user_id: str, path: str | None) -> None:
     이 정리는 실패해도 조용하다(clear_verification_evidence 는 예외를 올리지 않는다) —
     사용자에게 돌아가는 오류 응답은 정리 성패와 무관하게 그대로여야 한다.
     """
-    if not path:
+    # 내 신청이 지금 쓰고 있는 파일이면 두어야 한다 — 같은 수정을 두 번 보냈거나 다른 신청의 경로를 보낸 경우다.
+    if not path or path in {used for _, used in await _evidence_left_by(user_id)}:
         return
     # 지운 사실을 남긴다. 사용자가 "분명히 올렸는데 없다" 고 할 때 되짚을 유일한 흔적이다.
     logger.info("verification_evidence_discarded", user_id=user_id, path=path)
@@ -561,15 +562,13 @@ async def withdraw_verification_request(
         )
 
     row = await _load_own_request(request_id, profile["id"])
-    if row.get("status") != "pending":
-        raise HTTPException(status_code=409, detail="이미 심사가 끝난 신청입니다.")
 
     # 아래 상태 갱신이 document_path 를 NULL 로 만들기 때문에 지금 붙잡아 둔다
     # (dev.py 승인/반려와 같은 함정 — 갱신 뒤에 다시 읽으면 언제나 None 이라 파일이 안 지워진다).
     document_path = row.get("document_path")
 
     try:
-        await asyncio.to_thread(
+        res = await asyncio.to_thread(
             supabase_admin.table("business_verification_requests").update({
                 "status": "withdrawn",
                 "reviewed_at": "now()",
@@ -578,7 +577,9 @@ async def withdraw_verification_request(
                 "business_number_last4": None,
                 # reviewed_by 는 건드리지 않는다. 철회는 심사가 아니라서 심사자가 없다 —
                 # 본인 id 를 넣으면 심사 이력에서 사용자가 자기 신청을 심사한 것처럼 보인다.
-            }).eq("id", request_id).eq("user_id", profile["id"]).execute
+            }).eq("id", request_id).eq("user_id", profile["id"])
+            # 'withdrawn' 도 받는다 — 응답이 끊기면 전송 계층이 같은 요청을 다시 보내는데, 그때 이미 철회돼 있다.
+            .in_("status", ["pending", "withdrawn"]).is_("reviewed_by", "null").execute
         )
     except Exception as exc:
         logger.error(
@@ -591,6 +592,8 @@ async def withdraw_verification_request(
             status_code=503,
             detail="신청을 철회하지 못했어요. 잠시 후 다시 시도해 주세요.",
         ) from None
+    if not res.data:
+        raise HTTPException(status_code=409, detail=_REVIEW_STARTED)
 
     # 파일 삭제는 상태 갱신 **뒤**다. 먼저 지우면 갱신이 실패했을 때 신청은 pending 인 채로
     # 증빙만 사라져, 심사자가 볼 서류가 없는 신청이 큐에 남는다(dev.py 승인/반려와 같은 판단).
@@ -600,6 +603,12 @@ async def withdraw_verification_request(
         "verification_request_withdrawn", request_id=request_id, user_id=profile["id"]
     )
     return {"withdrawn": True, "id": request_id}
+
+
+# 심사자가 신청을 잡으면(dev.py _claim_request 가 reviewed_by 를 채운다) 신청자는 고치거나 철회할 수 없다.
+# 읽은 상태로 미리 거르지 않고 **저장 조건**으로만 판정한다 — 읽고 저장하는 사이에 심사가 끼어들면 권한은 있는데
+# '철회' 로 남거나, 새로 올린 증빙이 지워지지 않는다.
+_REVIEW_STARTED = "심사 중이거나 이미 끝난 신청입니다."
 
 
 def _update_failure(user_id: str, exc: Exception) -> HTTPException:
@@ -681,22 +690,26 @@ async def update_verification_request(
     # fields 에 들어올 수 없다. 남겨 두면 '수정으로 가게를 바꿀 수 있다' 는 인상을 준다.
 
     row = await _load_own_request(request_id, profile["id"])
-    if row.get("status") != "pending":
-        raise HTTPException(status_code=409, detail="이미 심사가 끝난 신청입니다.")
 
     # 갱신이 이 칼럼을 덮어쓰기 전에 붙잡아 둔다(철회·심사와 같은 이유).
     previous_document_path = row.get("document_path")
 
+    failure = None
     try:
         res = await asyncio.to_thread(
             supabase_admin.table("business_verification_requests")
             .update(fields)
             .eq("id", request_id)
             .eq("user_id", profile["id"])
+            .eq("status", "pending")
+            .is_("reviewed_by", "null")
             .execute
         )
+        if not res.data:
+            failure = HTTPException(status_code=409, detail=_REVIEW_STARTED)
     except Exception as exc:
         failure = _update_failure(profile["id"], exc)
+    if failure:
         # 갱신이 실패했으면 이번에 올린 파일은 어느 신청도 가리키지 않는다 — 지운다.
         # 지우는 것은 **이번에 보낸** 경로다. 옛 경로(previous_document_path)는 신청서가
         # 여전히 가리키고 있으므로 건드리면 살아 있는 신청의 증빙을 없애는 셈이 된다.
@@ -704,12 +717,9 @@ async def update_verification_request(
         new_path = fields.get("document_path")
         if new_path and new_path != previous_document_path:
             await _discard_uploaded_evidence(profile["id"], new_path)
-        raise failure from None
+        raise failure
 
-    updated = {**row, **fields}
-    if getattr(res, "data", None):
-        # DB 가 돌려준 행이 있으면 그쪽이 진실이다(우리가 모르는 기본값·트리거 결과 포함).
-        updated.update(dict(res.data[0]))
+    updated = res.data[0]
 
     # 증빙을 갈아 끼운 경우에만, 갱신에 성공한 **뒤** 옛 파일을 지운다. 순서가 반대면 갱신
     # 실패 시 신청서는 옛 경로를 가리키는데 그 파일은 이미 없다. 같은 경로로 덮어쓴 경우
