@@ -57,6 +57,7 @@ from app.core.internal_accounts import filter_internal_roles, internal_ids_from_
 from app.core.region import PUBLIC_REGION, apply_region, arun_region_scoped
 from app.core.supabase import fetch_all_rows, supabase_admin
 from app.services import merchant_briefing_service, reference_snapshot
+from app.services.facility_features_service import merge_facility_features
 from app.services.merchant_boost import SEAT_LEVEL_CONGESTION, SEAT_STATUS_FRESH_MINUTES
 
 logger = structlog.get_logger()
@@ -844,42 +845,22 @@ class SeatStatusUpdate(BaseModel):
 @router.post("/seat-status")
 async def update_seat_status(req: SeatStatusUpdate, ctx: dict = Depends(merchant_context)):
     assert_owns(ctx, req.facility_id)
-    try:
-        # 공개 지역(경주) 시설만 — 서울 시설은 없는 시설과 같은 404(쿼리 안에서 거른다).
-        facility = await _public_facility(req.facility_id, "id, features, capacity")
-    except Exception as e:
-        logger.error("merchant_seat_status_lookup_failed", facility_id=req.facility_id, error=str(e))
-        raise HTTPException(status_code=500, detail="좌석 상태 갱신에 실패했습니다.")
-    if not facility:
-        raise HTTPException(status_code=404, detail="해당 시설을 찾을 수 없습니다.")
-    region = PUBLIC_REGION  # 위 읽기와 같은 지역에만 쓴다
-
-    current_features = facility.get("features") or {}
-    if not isinstance(current_features, dict):
-        current_features = {}
     updated_at = datetime.now(timezone.utc).isoformat()
-    if req.level is None:
-        # 해제 — features 의 다른 키(average_processing_time 등)는 보존하고 seat_status 만 뺀다.
-        new_features = {k: v for k, v in current_features.items() if k != "seat_status"}
-    else:
-        new_features = {**current_features, "seat_status": {"level": req.level, "updated_at": updated_at}}
+
+    def _set_seat(features: dict) -> None:
+        # level=null 이면 해제 — features 의 다른 키(average_processing_time 등)는 보존하고 seat_status 만 뺀다.
+        features.pop("seat_status", None)
+        if req.level is not None:
+            features["seat_status"] = {"level": req.level, "updated_at": updated_at}
 
     # ── 주 효과(①): 화면에 보이는 좌석 상태. 이게 실패하면 방송 자체가 실패다 → 500.
-    def _write(with_region: bool):
-        query = supabase_admin.table("facilities").update({"features": new_features}).eq("id", req.facility_id)
-        if with_region:
-            query = apply_region(query, region)
-        return query.execute()
-
     try:
-        upd = await arun_region_scoped(_write, region=region)
-        if not upd.data:
-            raise HTTPException(status_code=500, detail="좌석 상태 갱신에 실패했습니다.")
-    except HTTPException:
-        raise
+        facility = await asyncio.to_thread(merge_facility_features, supabase_admin, req.facility_id, _set_seat)
     except Exception as e:
         logger.error("merchant_seat_status_update_failed", facility_id=req.facility_id, error=str(e))
         raise HTTPException(status_code=500, detail="좌석 상태 갱신에 실패했습니다.")
+    if not facility:
+        raise HTTPException(status_code=404, detail="해당 시설을 찾을 수 없습니다.")
     # 좌석 상태는 facilities.features 안에 있다 — 지도 참조 스냅샷의 시설 베이스를 다시 읽게 한다.
     reference_snapshot.mark_dirty("facilities")
 

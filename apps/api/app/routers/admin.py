@@ -25,6 +25,7 @@ from app.core.supabase import fetch_all_rows, supabase_admin
 from app.services import briefing_service, congestion_estimator_service, estimated_report_service
 from app.services import reference_snapshot
 from app.services.batch.facility_visibility import MANUAL_HIDDEN_KEY
+from app.services.facility_features_service import merge_facility_features
 from app.core.admin_coalesce import coalesced_admin_view
 
 logger = structlog.get_logger()
@@ -320,26 +321,16 @@ async def update_facility(facility_id: str, req: FacilityUpdate):
 @router.delete("/facilities/{facility_id}", dependencies=[Depends(forbid_judge_admin(_JUDGE_DELETE_DETAIL))])
 async def delete_facility(facility_id: str):
     # 행을 지우지 않고 숨긴다. 지우면 쿠폰·소유권·혼잡 기록이 함께 지워지고(CASCADE), 장소는 밤 적재가 새 id 로 다시 넣는다.
-    def _hide(with_region: bool) -> list[dict]:
-        def _this(query):
-            query = query.eq("id", facility_id)
-            return apply_region(query, PUBLIC_REGION) if with_region else query  # 서울 시설은 없는 시설과 같다(404)
-
-        rows = _this(supabase_admin.table("facilities").select("features")).limit(1).execute().data
-        if not rows:
-            return []
-        features = dict(rows[0].get("features") or {})
+    def _mark_hidden(features: dict) -> None:
         # 이 표시가 있어야 밤 적재가 다시 켜지 않는다(services/batch/facility_visibility.py). 먼저 남긴 사유는 지킨다.
         features[MANUAL_HIDDEN_KEY] = features.get(MANUAL_HIDDEN_KEY) or {
             "reason": "관제에서 숨김",
             "decided": (datetime.now(timezone.utc) + _KST_OFFSET).strftime("%Y-%m-%d"),
         }
-        hidden = {"is_active": False, "features": features}
-        return _this(supabase_admin.table("facilities").update(hidden)).execute().data or []
 
     try:
-        rows = await run_admin_io(run_region_scoped, _hide, region=PUBLIC_REGION)
-        if not rows:
+        row = await run_admin_io(merge_facility_features, supabase_admin, facility_id, _mark_hidden, is_active=False)
+        if not row:
             raise HTTPException(status_code=404, detail="해당 시설을 찾을 수 없습니다.")
         reference_snapshot.mark_dirty("facilities")
         logger.info("admin_facility_hidden", facility_id=facility_id)
