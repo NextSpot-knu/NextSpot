@@ -421,7 +421,7 @@ SessionBootstrap: 익명 세션 자동 발급
 
 | 무엇 | 어디 | 비고 |
 |---|---|---|
-| 지역 판정 | `app/core/region.py` `resolve_request_region` | 헤더 `X-NextSpot-Region` 은 요청일 뿐 — `users.role` 이 developer 일 때만 받아들인다. 헤더가 없으면 I/O 없이 gyeongju. service_role 시설 읽기는 `apply_region`·`run_region_scoped`(빠진 곳은 `tests/structure/test_facility_region_scope.py` 가 잡는다). 지역 열이 없으면(42703) 경주는 거르지 않고 읽고 서울은 빈 값 |
+| 지역 판정 | `app/core/region.py` `resolve_request_region` | 헤더 `X-NextSpot-Region` 은 요청일 뿐 — `users.role` 이 developer 일 때만 받아들인다. 헤더가 없으면 I/O 없이 gyeongju. service_role 시설 읽기는 `apply_region`(빠진 곳은 `tests/structure/test_facility_region_scope.py` 가 잡는다). |
 | 내부 지역 API | `GET /api/v1/internal/regions` · `…/{region}/infrastructures?type&min_lat&max_lat&min_lng&max_lng` · `…/{region}/zones` (`routers/internal_regions.py`) | developer 외 403, 모르는 지역 404, `Cache-Control: private, no-store`, 접근 감사 로그. 일부 구역만 관측된 시설은 단계 없이 관측 시각만 |
 | 지역을 따르는 기존 API | `/recommendations`·`/by-type`·`/{id}/explain`·`/accept`·`/reject`·`/{id}/outcome`·`/feedback`·`/courses/plan`·`/courses/recommend` | 캐시 전에 지역을 정한다. by-type·코스 캐시 키는 경주가 아닐 때만 `('region', r)` 를 더한다. 서울 outcome 은 체감 혼잡을 버리고 `crowd_answer=not_recorded_region` |
 | 서울에서 막힌 쓰기 | 제보(404) · 쿠폰 발급·목록 · 사장님 타임세일·자리 · 계정 인증(422) · dev 소유 승인(409/422) · admin 시설 수정 · 검색 적재 승인(같은 422) | DB 트리거도 자식 표 6곳에서 서울 시설 id 를 거절한다 |

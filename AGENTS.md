@@ -76,7 +76,7 @@ SPOT(Smart Place Optimization for Tourism) 점수로 분산·재배치하는 AI 
   **브라우저(anon·authenticated)에서 기본 비공개** — 화면이 읽어야 하는 컬럼이면 마이그레이션에 GRANT를 함께 넣는다.
 - **지역 격리**(2026-11-01 S3): 서울은 `users.role='developer'` 전용 내부 지역이다. `facilities` 는 브라우저(anon·authenticated)에서
   `region='gyeongju'` 행만 읽힌다(RESTRICTIVE `facilities_public_region_only`). `apps/api/app`·`apps/api/scripts` 의 service_role
-  시설 읽기·쓰기·임베드는 `app/core/region`(`apply_region`·`run_region_scoped`) 또는 `.eq('region', …)` 로 지역을 걸거나, 이유를 달아
+  시설 읽기·쓰기·임베드는 `app/core/region`(`apply_region`) 또는 `.eq('region', …)` 로 지역을 걸거나, 이유를 달아
   허용 목록에 넣는다 — `tests/structure/test_facility_region_scope.py` 가 잡는다. 서울 시설 id 는 자식 표에 쓸 수 없다(DB 트리거).
 - SPOT 가중치(0.40/0.40/0.20)는 `score.py` ↔ `shared-types` 패리티 테스트로 강제. `score.py`는 회귀면이 넓은 신중 구역.
 - **권한**: 사람은 Supabase 로그인 + `users.role`(tourist/merchant/admin/developer)로 서버(`app/core/authz.py`)가

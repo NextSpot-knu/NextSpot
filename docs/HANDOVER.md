@@ -57,8 +57,7 @@
   `area-demand-alert`는 09-28 이후 실행마다 Supabase 단계로 실제 판정한다(skip 아님 — 09-29 데스크톱이 Actions 단계 결과로 확인).
   Supabase 시크릿이 없으면 옛 API 판정(`BACKEND_HEALTH_URL`), 그것도 없으면 skip.
 - 환경변수 이름·위치·시크릿 목록: [`DEPLOY_AND_ENV.md`](./DEPLOY_AND_ENV.md).
-- 심사 계정: `openapi@naver.com`(merchant, 이풍녀 구로쌈밥·맥심가옥 소유) · `openapi@gmail.com`(admin).
-  비밀번호는 저장소에 없고 `apps/api/scripts/seed_judge_accounts.py`가 `JUDGE_ACCOUNT_PASSWORD` env로 시드한다.
+- 공모전 심사 계정 두 개는 2026-12-30 에 지웠다(로그인 화면 안내·전용 권한 제한 코드도 없앴다).
   개발자 부트스트랩 계정은 구글 OAuth 1개, `/dev`는 마지막 developer 강등을 거부한다.
 
 ## 우선순위
@@ -187,7 +186,6 @@ asyncio.run(main())"
 - [ ] **Supabase Auth Site URL**이 `localhost:3000`이면 Vercel 도메인으로(대시보드에서만 확인 가능).
 - [ ] **Render 로그에서 `X-Forwarded-For` 원 헤더 모양 1회 확인** — 리미터의 IP 추출 방향(첫 항목/마지막 항목/`CF-Connecting-IP`)을
       정하기 위한 관측(보안 진단 중 항목). 결과를 이 문서 "알려진 이슈"에 적는다.
-- [ ] **심사 계정 2개 브라우저 로그인 확인** — `openapi@naver.com` → `/merchant`, `openapi@gmail.com` → `/admin/dashboard`.
 - [ ] **주간 학습 `train-recommendation-model` 이 08-23 이후 7회 연속 실패 — GitHub Actions Secret `JWT_SECRET` 추가.**
       7회차(10-04, run 37233349285) 로그 끝: `ValidationError … JWT_SECRET must be a non-empty secret` — 시크릿 누락으로
       `app.core.config` 가 부팅하지 못한다. 검증 오류가 이 한 건이라 `ADMIN_API_TOKEN` 은 들어 있다는 것만 확인된다 — 없는 시크릿은
@@ -319,9 +317,10 @@ from checks order by seq;
 - 한 것: ① 적재 승인은 없는 장소만 넣는다(있는 장소는 그대로 두고 요청만 닫는다). ② 관제의 장소 '삭제'는 '숨기기'가 됐다 — 행·쿠폰·소유권·혼잡 기록이 남고 밤 적재가 다시 켜지 않는다. ③ 공유 링크 방문 기록을 서버가 받는다. ④ CI 가 모바일 단위 테스트를 돌린다.
 - 이어서 한 것(동시 저장): ⑤ 사업자 신청 — 심사자가 권한을 주기 전에 신청을 잡고(`reviewed_by`), 잡힌 신청은 신청자가 수정·철회할 수 없다(409). 승인이 도중에 실패하면 심사자가 **다시 승인**해야 풀린다. ⑥ 쿠폰은 먼저 누른 기기의 사용 시각만 남는다. ⑦ 좌석 상태와 숨기기는 `merge_facility_features` 로 쓴다(읽은 뒤 바뀐 행이면 다시 읽어 합친다). ⑧ 이용 기록에 목록·객체 값이 오면 500 대신 422.
 - 마지막 묶음: ⑨ 권한 조회가 다른 사람의 조회를 기다리지 않고, 조회하는 사이에 바뀐 권한은 캐시하지 않는다. ⑩ 아무도 안 부르던 `POST /coupons/issue` 와 폐지한 `X-Merchant-Token` 코드·설정을 지웠다(발급은 추천 수락·제보 보상 경로 그대로, 기계 토큰도 그대로). ⑪ IP 제한 표에서 지난 항목을 1분마다 지운다. ⑫ 이 문서의 끝난 이슈를 지웠다.
+- 심사 흔적·임시 갈래: ⑬ 사용자가 심사 계정 두 개를 지웠고, 로그인·콘솔 관문의 계정 안내, 자동 입력, 심사 관리자 쓰기 제한, 이용 기록 화면의 심사 표시를 지웠다. ⑭ `region`·`is_active`·`requested_role`·문의 답변 칸이 "아직 없을 때" 돌던 갈래를 지웠다(여섯 칸이 운영에 있는 것을 사용자가 확인). 지역 거르기는 그대로다. 칸이 없는 DB 에서는 이제 대부분 오류가 나고, 내 신청 목록·쿠폰 발급·`/freshness` 는 빈 값과 경고 로그만 남는다 — 새 DB 는 마이그레이션을 전부 적용한 뒤 API 를 띄운다.
 - DB: `20261230090000`(제보 횟수와 신청 철회는 서버만 바꾼다) — 12-30 사용자가 운영 DB 에 적용하고 확인 쿼리 세 칸 모두 true.
 - 숨긴 장소: 추천·지도·공유 코스에서 빠지고 새 쿠폰이 나가지 않는다. 되돌리는 화면은 없다 — `update public.facilities set is_active = true, features = features - 'manual_hidden' where id = '…';`
-- 검증: pytest 4,124 · ruff · web lint/typecheck/test/build · 관제·코스 e2e 60 · 모바일 typecheck·테스트 104 파일 · check-docs. 운영 DB 에는 쓰지 않았다.
+- 검증: pytest 4,077(지운 갈래의 테스트가 빠졌다) · ruff · web lint/typecheck/test/build · 관제·코스 e2e 60, 로그인·콘솔 관문·관제 e2e 125 · 모바일 typecheck·테스트 104 파일 · check-docs. 운영 DB 에는 쓰지 않았다.
 - 다음·미결: main 반영 전(사용자 지시 때). 모바일 공유 코스의 변경은 새 앱 빌드부터.
 
 ## 2026-12-30 — 3차 최적화 — 첫 화면·칩·추천 시간, 켜 둔 화면과 음성 버그 (묶음 1·2 끝)
