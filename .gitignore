@@ -91,3 +91,6 @@ apps/api/.replay-data/
 
 # graphify 지식 그래프 산출물(로컬 분석 도구, graph.json 26MB) — 저장소 공유 대상 아님
 graphify-out/
+
+# unslop 화면 점검 계획서(로컬 검토용) — 저장소 공유 대상 아님
+/plans/
