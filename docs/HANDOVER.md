@@ -83,7 +83,6 @@
 
 외부 콘솔 접근이 필요해 코드로 못 하는 일. 끝나면 줄을 지우고 "최근 세션"에 한 줄 남긴다.
 
-- [ ] **(12-30) SQL 1건 적용** — 사용자 PC 의 `.claude/pending-sql/`(git 제외 — 상세는 로컬 메모). 적용한 뒤 그 파일을 `supabase/migrations/` 로 옮기고 `build_reset` 결과와 함께 커밋한다. 빠뜨리면 DB 를 다시 만들 때 사라진다.
 - [ ] **(12-29 모바일) Z Fold7 에 새 빌드를 깔고 확인** — 접고 펴기 · 추천 카드 넘기기(TalkBack 켜고도) · 대기 → 홈 2분 → 대기의 시각 · 10분 뒤 돌아왔을 때 위치 · 점검 화면이 풀리는지 · 애니메이션 끄기. 추천·코스가 채워진 화면은 에뮬레이터에서 못 봤다.
 - [ ] **(12-29) 최적화 배포 뒤 눈으로 확인** — `/main` 카드의 전화·주소와 지도 핀 · `/course` 지도 · 추천 미니맵(실제 카카오 키) · 관제 통계 리포트 주별 차트 · 이용 현황 7일/30일 · 앱에서 제외 켜기 → 방문 확인 → 추천 갱신. 
 - [ ] **(12-20 재심사 종료 ②) LLM 유지 여부** — Supabase 익명 로그인 한도는 12-29 에 30/h 로 되돌렸다(사용자). LLM(`LLM_ENABLED`)은 비용을 보고 유지할지 정한다. 재심사용 점검(배치 D 의 D3·D6·D7 · 제출 서류 API 주소)은 더 하지 않는다.
@@ -297,7 +296,10 @@ with checks(seq, migration, applied) as (values
       and exists (select 1 from pg_trigger where tgname = 'action_logs_batch_cap')),
   (24, '20261228090000_recommendation_lookup_indexes', (select count(*) = 4 from pg_indexes where schemaname = 'public'
       and indexname in ('idx_recommendations_recommended_created', 'idx_recommendations_created',
-                        'idx_user_feedback_recommendation', 'idx_congestion_logs_reporter')))
+                        'idx_user_feedback_recommendation', 'idx_congestion_logs_reporter'))),
+  (25, '20261230090000_server_only_report_count_and_withdraw', exists (select 1 from pg_proc
+      where proname = 'guard_users_privileged_columns' and prosrc like '%report_count%')
+      and not exists (select 1 from pg_policies where policyname = 'bvr_withdraw_own'))
 )
 select seq, migration, case when applied then '적용됨' else '미적용' end as status
 from checks order by seq;
@@ -317,6 +319,7 @@ from checks order by seq;
 - 한 것: ① 적재 승인은 없는 장소만 넣는다(있는 장소는 그대로 두고 요청만 닫는다). ② 관제의 장소 '삭제'는 '숨기기'가 됐다 — 행·쿠폰·소유권·혼잡 기록이 남고 밤 적재가 다시 켜지 않는다. ③ 공유 링크 방문 기록을 서버가 받는다. ④ CI 가 모바일 단위 테스트를 돌린다.
 - 이어서 한 것(동시 저장): ⑤ 사업자 신청 — 심사자가 권한을 주기 전에 신청을 잡고(`reviewed_by`), 잡힌 신청은 신청자가 수정·철회할 수 없다(409). 승인이 도중에 실패하면 심사자가 **다시 승인**해야 풀린다. ⑥ 쿠폰은 먼저 누른 기기의 사용 시각만 남는다. ⑦ 좌석 상태와 숨기기는 `merge_facility_features` 로 쓴다(읽은 뒤 바뀐 행이면 다시 읽어 합친다). ⑧ 이용 기록에 목록·객체 값이 오면 500 대신 422.
 - 마지막 묶음: ⑨ 권한 조회가 다른 사람의 조회를 기다리지 않고, 조회하는 사이에 바뀐 권한은 캐시하지 않는다. ⑩ 아무도 안 부르던 `POST /coupons/issue` 와 폐지한 `X-Merchant-Token` 코드·설정을 지웠다(발급은 추천 수락·제보 보상 경로 그대로, 기계 토큰도 그대로). ⑪ IP 제한 표에서 지난 항목을 1분마다 지운다. ⑫ 이 문서의 끝난 이슈를 지웠다.
+- DB: `20261230090000`(제보 횟수와 신청 철회는 서버만 바꾼다) — 12-30 사용자가 운영 DB 에 적용하고 확인 쿼리 세 칸 모두 true.
 - 숨긴 장소: 추천·지도·공유 코스에서 빠지고 새 쿠폰이 나가지 않는다. 되돌리는 화면은 없다 — `update public.facilities set is_active = true, features = features - 'manual_hidden' where id = '…';`
 - 검증: pytest 4,124 · ruff · web lint/typecheck/test/build · 관제·코스 e2e 60 · 모바일 typecheck·테스트 104 파일 · check-docs. 운영 DB 에는 쓰지 않았다.
 - 다음·미결: main 반영 전(사용자 지시 때). 모바일 공유 코스의 변경은 새 앱 빌드부터.
