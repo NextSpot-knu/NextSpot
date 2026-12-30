@@ -1,3 +1,6 @@
+import re
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -108,6 +111,47 @@ def test_voice_tool_event_rejects_free_text(monkeypatch):
     ):
         res = client.post("/api/v1/events/track", json={"event": "voice_tool_executed", "props": props})
         assert res.status_code == 422, f"자유 텍스트가 통과했다: {props}"
+
+
+# ── 웹·앱이 보내는 이름은 모두 서버가 받아야 한다 ─────────────────────────────
+# 음성 명령에 이어 공유 유입(share_visit · course_share_visit)도 이름이 빠져 전부 422 로 버려졌다. 보내는 쪽은 응답을
+# 보지 않아 화면으로는 알 수 없으니, 두 클라이언트의 소스와 서버 허용목록을 여기서 견준다.
+
+_APPS = Path(__file__).resolve().parents[4] / "apps"
+
+
+def _client_events() -> dict[str, set[str]]:
+    events: dict[str, set[str]] = {}
+    for rel in ("web/lib/analytics.ts", "mobile/lib/platform/analyticsCore.ts"):
+        table = re.search(r"EVENT_PROPS[^=]*= \{(.*?)\n\};", (_APPS / rel).read_text(encoding="utf-8"), re.S)
+        assert table, f"{rel} 에서 EVENT_PROPS 를 찾지 못했다"
+        for name, props in re.findall(r"(\w+): new Set\(\[(.*?)\]\)", table.group(1)):
+            events.setdefault(name, set()).update(re.findall(r"\w+", props))
+    # track() 을 거치지 않고 바로 보내는 곳
+    for folder in ("web/app", "web/components", "web/lib", "mobile/app", "mobile/features", "mobile/lib"):
+        for path in (_APPS / folder).rglob("*.ts*"):
+            for name, props in re.findall(
+                r"events/track['\"],\s*\{\s*event:\s*['\"](\w+)['\"],\s*props:\s*\{([^}]*)\}",
+                path.read_text(encoding="utf-8"),
+            ):
+                events.setdefault(name, set()).update(re.findall(r"(\w+):", props))
+    return events
+
+
+def test_every_event_the_clients_send_is_allowed():
+    sent = _client_events()
+    assert {"context_applied", "share_visit", "course_share_visit"} <= sent.keys()  # 소스를 실제로 읽었는지
+    missing = {name: props - tracking._EVENT_PROPS.get(name, set())
+               for name, props in sent.items() if not props <= tracking._EVENT_PROPS.get(name, set())}
+    assert missing == {}, f"서버가 422 로 버리는 이벤트·속성: {missing}"
+
+
+def test_share_visits_are_stored_and_reject_free_text(monkeypatch):
+    client, recorder = _client(monkeypatch)
+    for event in ("share_visit", "course_share_visit"):
+        assert client.post("/api/v1/events/track", json={"event": event, "props": {"ref": "share"}}).status_code == 204
+        assert client.post("/api/v1/events/track", json={"event": event, "props": {"ref": "아무 말"}}).status_code == 422
+    assert [row["event"] for row in recorder.rows] == ["share_visit", "course_share_visit"]
 
 
 # ── 쿨다운 키 — 위조 가능한 XFF 첫 항목을 쓰면 안 된다 ─────────────────────

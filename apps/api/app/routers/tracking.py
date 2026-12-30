@@ -41,6 +41,9 @@ _EVENT_PROPS: dict[str, set[str]] = {
     # 음성 지도 명령 실행. 프런트(analytics.ts:23)는 이미 이 이름으로 쏘고 있었는데 서버
     # 허용목록에 없어 전부 422 로 버려졌다 — 음성 퍼널 계측이 통째로 비어 있었다.
     "voice_tool_executed": {"tool", "status", "facility_type", "max_walk_minutes"},
+    # 공유 링크로 들어온 방문(대안 화면 · 코스). 클라이언트가 보내는 이름 전부가 여기 있는지는 test_tracking_privacy.py 가 잠근다.
+    "share_visit": {"ref"},
+    "course_share_visit": {"ref"},
 }
 _FACILITY_TYPES = {"restaurant", "cafe", "attraction", "culture"}
 # travel_context.VALID_ATTRIBUTES 와 같은 집합 — 유모차(stroller)는 휠체어(accessible)와 다른 조건이다.
@@ -91,6 +94,8 @@ def _validate_product_event(event: str, props: dict) -> None:
         raise HTTPException(status_code=422, detail="tool 값이 올바르지 않습니다.")
     if "status" in props and props["status"] not in _VOICE_STATUSES:
         raise HTTPException(status_code=422, detail="status 값이 올바르지 않습니다.")
+    if "ref" in props and props["ref"] != "share":
+        raise HTTPException(status_code=422, detail="ref 값이 올바르지 않습니다.")
     for key, maximum in (("count", 3), ("walk_minutes", 300)):
         value = props.get(key)
         if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0 or value > maximum):
