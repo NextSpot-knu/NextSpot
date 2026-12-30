@@ -192,7 +192,8 @@ def _golden_db(now: datetime) -> FakeDB:
     facilities = [
         _facility(1, contentid="1001", contenttypeid=39, image_url="https://img/1.jpg",
                   features={"category": "카페", "seat_status": {"level": "few"},
-                            "discovery_source": "x", "tagging_source": "y", "coordinate_source": "z"},
+                            "discovery_source": "x", "tagging_source": "y", "coordinate_source": "z",
+                            "overview_i18n": {"en": "A hanok cafe"}},
                   gallery_images=[1, "", "https://img/g1.jpg"], address="경주시 포석로",
                   overview="한옥 카페", barrier_free=True, homepage="https://h", phone="054"),
         _facility(2, features={"source": "kakao_discovery", "discovery_updated_at": "2026-09-10T00:00:00+00:00"}),
@@ -324,6 +325,7 @@ def test_golden_fixture_really_exercises_the_interesting_cases(monkeypatch, snap
     assert body[_fid(1)]["availability_evidence"]["status"] == "open"
     assert body[_fid(1)]["gallery_images"] == ["https://img/g1.jpg"]
     assert "discovery_source" not in body[_fid(1)]["features"]
+    assert body[_fid(1)]["overview"] is None and "overview_i18n" not in body[_fid(1)]["features"]  # 카드가 따로 읽는다
     assert body[_fid(1)]["place_data_source"] == "tourapi"
     assert body[_fid(2)]["congestion"]["is_current"] is False
     assert body[_fid(2)]["availability_evidence"] is None           # 만료

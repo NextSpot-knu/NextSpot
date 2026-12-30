@@ -33,7 +33,8 @@ def _seoul_db() -> ZoneDB:
         {
             "facilities": [
                 facility_row(GJ_ID, region="gyeongju"),
-                facility_row(S1, region="seoul", lat=37.5739, lng=126.9861, name="인사동 찻집"),
+                facility_row(S1, region="seoul", lat=37.5739, lng=126.9861, name="인사동 찻집",
+                             overview="골목 안 찻집", features={"overview_i18n": {"en": "A tea house"}, "cat1": "A05"}),
                 facility_row(S2, region="seoul", lat=37.5540, lng=126.9213, type="restaurant"),
                 facility_row(S_INACTIVE, region="seoul", lat=37.5741, lng=126.9862, is_active=False),
             ],
@@ -156,6 +157,8 @@ def test_infrastructures_are_active_seoul_rows_with_zone_congestion(client, seou
     assert s1["zone"]["level_band"] == "slightly_busy"
     assert s1["zone"]["forecast"][0]["level_band"] == "busy"
     assert items[S2]["congestion"] is None and items[S2]["zone"] is None
+    # 공개 목록과 달리 소개글을 함께 준다 — 브라우저는 이 지역 행을 직접 읽을 수 없다.
+    assert s1["overview"] == "골목 안 찻집" and s1["features"] == {"overview_i18n": {"en": "A tea house"}}
     assert all("region" not in item for item in body["items"])
     # 서울 혼잡은 공개 혼잡 로그를 읽지 않는다
     assert not [q for q in seoul_db.queries if q.table == "congestion_logs"]

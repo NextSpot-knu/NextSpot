@@ -103,7 +103,7 @@ MAP_LRU_SIZE = 2                    # REGION 외 필터 조합(제3자·구 번�
 # InfrastructureItem 이 읽는 열 + 출처 추정용 updated_at. 라우터의 _infrastructure_item 과 짝이다.
 BASE_COLUMNS = (
     "id,name,type,latitude,longitude,capacity,operating_hours,features,image_url,contentid,"
-    "contenttypeid,gallery_images,address,phone,homepage,overview,barrier_free,is_active,updated_at"
+    "contenttypeid,gallery_images,address,phone,homepage,barrier_free,is_active,updated_at"
 )
 _REF_COLUMNS = "id,facility_id,source,source_updated_at,updated_at"   # updated_at: 변경 탐침 서명용
 _AVAILABILITY_COLUMNS = "id,facility_id,status,evidence_tier,corroborating_count,reported_at,expires_at"

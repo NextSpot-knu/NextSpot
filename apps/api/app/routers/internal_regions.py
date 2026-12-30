@@ -373,7 +373,8 @@ async def get_internal_region_infrastructures(
     for facility in selected:
         facility_readings = readings.get(str(facility["id"]), ())
         chosen = zone_evidence.choose_zone_reading(facility_readings, wall_now=wall_now)
-        base = _infrastructure_item(facility, None, None).model_dump()
+        # 이 지역 행은 브라우저가 직접 못 읽는다(RLS) — 소개글도 여기서 함께 준다.
+        base = _infrastructure_item(facility, None, None, texts=True).model_dump()
         # is_current 는 근거 dict 가 이미 facility_zones_current(매핑 구역 전부 '지금')로 정한다.
         base["congestion"] = _zone_congestion(facility_readings, wall_now=wall_now) if chosen else None
         base["zone"] = zone_crowd_view(chosen, wall_now=wall_now) if chosen else None

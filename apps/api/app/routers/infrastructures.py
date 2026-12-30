@@ -469,22 +469,49 @@ _FEATURES_OMITTED_ON_MAP = frozenset({
     "tagging_source",
     "tourapi_coordinates",
     "kakao_category_name",
+    # 웹·앱 어느 화면도 읽지 않는 값(2026-12-29 전수 확인, gzip 약 7KB). cat3·indoor_verified 는 읽으므로 남긴다.
+    "discovery_best_rank",
+    "discovery_appearance_count",
+    "gyeongju_food",
+    "lcls_systm1",
+    "lcls_systm2",
+    "lcls_systm3",
+    "cat1",
+    "cat2",
+    "firstimage_cpyrht_div_cd",
+    "coordinate_verified_at",
+    "production_eligible",
+    "address_source",
+    "temporary_inactive_reason",
+    "temporarily_inactive_until",
+    "opening_hours_source",
+    "packing",
 })
 
 
-def _slim_features(features):
-    """지도 응답용으로 출처 기록을 걷어낸다. dict 가 아니면 그대로 돌려준다."""
+def _slim_features(features, *, texts: bool = False):
+    """지도 응답용으로 출처 기록(과 texts 가 아니면 소개 번역)을 걷어낸다. dict 가 아니면 그대로 돌려준다."""
     if not isinstance(features, dict):
         return features
-    return {k: v for k, v in features.items() if k not in _FEATURES_OMITTED_ON_MAP}
+    return {
+        k: v for k, v in features.items()
+        if k not in _FEATURES_OMITTED_ON_MAP and (texts or k != "overview_i18n")
+    }
 
 
 def _infrastructure_item(
     f: dict,
     congestion: CongestionInfo | None,
     availability_evidence: dict | AvailabilityEvidence | None,
+    *,
+    texts: bool = False,
 ) -> InfrastructureItem:
-    """시설 행 1개 → 지도 응답 항목. 실시간 경로와 참조 스냅샷이 이 함수 하나로 같은 모양을 만든다."""
+    """시설 행 1개 → 지도 응답 항목. 실시간 경로와 참조 스냅샷이 이 함수 하나로 같은 모양을 만든다.
+
+    소개글(overview · features.overview_i18n)은 장소 하나를 펼쳐야 보이는데 목록 gzip 의 절반이 넘었다 → 비워 보내고
+    (overview 는 null), 화면이 카드를 열 때 Supabase 에서 그 장소 한 행을 읽는다(apps/web/lib/placeTexts.ts).
+    ``texts=True`` 는 브라우저가 행을 직접 읽을 수 없는 내부 지역용이다.
+    """
     return InfrastructureItem(
         id=f["id"],
         name=f["name"],
@@ -493,7 +520,7 @@ def _infrastructure_item(
         longitude=f["longitude"],
         capacity=f["capacity"],
         operating_hours=f.get("operating_hours"),
-        features=_slim_features(f.get("features")),
+        features=_slim_features(f.get("features"), texts=texts),
         congestion=congestion,
         image_url=f.get("image_url"),
         contentid=f.get("contentid"),
@@ -502,7 +529,7 @@ def _infrastructure_item(
         address=f.get("address"),
         phone=f.get("phone"),
         homepage=f.get("homepage"),
-        overview=f.get("overview"),
+        overview=f.get("overview") if texts else None,
         barrier_free=f.get("barrier_free"),
         is_active=f.get("is_active"),
         place_data_source=f.get("place_data_source"),

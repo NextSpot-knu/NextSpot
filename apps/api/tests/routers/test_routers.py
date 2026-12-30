@@ -1691,8 +1691,9 @@ def test_infrastructures_happy_path(client):
 
 
 def test_infrastructures_detail_fields_passthrough(client):
-    # TourAPI 상세 신규 필드(image_url/address/phone/homepage/overview/barrier_free)는
+    # TourAPI 상세 신규 필드(image_url/address/phone/homepage/barrier_free)는
     # DB 에 값이 있으면 그대로 통과, 없으면 None(지어내지 않음 — 프런트 조건부 렌더).
+    # 소개글은 목록에 싣지 않는다 — 필드는 계약대로 남되 null 이고, 카드가 열릴 때 그 장소 한 행을 따로 읽는다.
     enriched = {
         **_facility("f-1", "cafe", 0.0002),
         "image_url": "https://tong.visitkorea.or.kr/cms/detail.jpg",
@@ -1700,6 +1701,8 @@ def test_infrastructures_detail_fields_passthrough(client):
         "phone": "054-000-0000",
         "homepage": "https://hwangridan.example",
         "overview": "황리단길 대표 한옥카페입니다.",
+        "features": {"source": "tourapi", "cat3": "A05020900", "overview_i18n": {"en": "A hanok cafe."}},
+        "contentid": "126207",
         "barrier_free": True,
     }
     bare = _facility("f-2", "restaurant", 0.0004)  # 수동 시드 행 — 상세 필드 없음
@@ -1713,7 +1716,10 @@ def test_infrastructures_detail_fields_passthrough(client):
     assert first["address"] == "경상북도 경주시 포석로 일대"
     assert first["phone"] == "054-000-0000"
     assert first["homepage"] == "https://hwangridan.example"
-    assert first["overview"] == "황리단길 대표 한옥카페입니다."
+    assert "overview" in first and first["overview"] is None
+    assert first["features"] == {"source": "tourapi", "cat3": "A05020900"}
+    # 화면이 '소개가 있을 장소' 를 알아보는 값 — 이 둘이 빠지면 카드가 글을 읽으러 가지 않는다(apps/web/lib/placeTexts.ts).
+    assert first["contentid"] == "126207"
     assert first["barrier_free"] is True
     for key in ("image_url", "address", "phone", "homepage", "overview", "barrier_free"):
         assert second[key] is None
@@ -2533,13 +2539,21 @@ def test_map_response_drops_pipeline_provenance():
         "capacity_evidence": {"source": "kakao", "raw": "…"},
         "indoor_evidence": {"source": "tourapi"},
         "tagging_source": "batch",
+        "source": "tourapi",
+        "cat1": "A05",
+        "cat3": "A05020900",
+        "lcls_systm1": "FD",
+        "indoor_verified": True,
+        "gyeongju_food": {"id": 1},
     })
     # 화면이 읽는 값은 남는다.
     assert slim["cuisine_tags"] == ["한식"]
     assert slim["seat_status"] == {"level": "low"}
     assert slim["kakao_place_url"].startswith("https://")
+    assert slim["source"] == "tourapi" and slim["cat3"] == "A05020900" and slim["indoor_verified"] is True
     # 출처 기록은 빠진다.
-    for gone in ("discovery_queries", "capacity_evidence", "indoor_evidence", "tagging_source"):
+    for gone in ("discovery_queries", "capacity_evidence", "indoor_evidence", "tagging_source",
+                 "cat1", "lcls_systm1", "gyeongju_food"):
         assert gone not in slim
 
 
