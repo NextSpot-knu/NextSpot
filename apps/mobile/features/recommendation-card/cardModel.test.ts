@@ -30,7 +30,6 @@ assert.equal(m.spotScore, 74);
 assert.equal(m.preferencePercent, 82);
 assert.equal(formatClock(m.times.arrival), '14:04');
 assert.equal(m.showArrivalLine, true);
-assert.equal(m.rankIsListed, true);
 assert.equal(m.rankText.key, 'card.rankBadgeTop');
 
 // 모델이 아니면 대기를 말하지 않는다 → 칩에도 없다
@@ -41,7 +40,7 @@ assert.ok(m.faceChips.some((c) => c.key === 'wait'));
 
 // 직접 고른 장소는 순위 배지가 아니다
 const picked = buildCardModel({ ...base, userPicked: true }, ctx({ listRank: 1 }));
-assert.equal(picked.rankIsListed, false);
+assert.equal(picked.rankText.key, 'card.selectedPlace');
 
 // 방금 남긴 로컬 제보가 서버 값을 이긴다 + 방문객 제보 칩
 // 제보 '몇 분 전' 은 relativeParts 가 실제 시계(Date.now)로 잰다 — 고정 NOW 로 두면 날짜가 지나면 깨진다.
@@ -114,7 +113,6 @@ assert.equal(savedView.crowdChipOnFace, true);
 assert.ok(savedView.faceChips.some((c) => c.key === 'crowd'));
 // 목록이 없는 화면의 배지는 'AI 추천'
 assert.equal(savedView.rankText.key, 'card.aiRec');
-assert.equal(savedView.rankIsListed, false);
 // 저장 상세는 영업 예상을 칩으로 말한다(가치 문장이 없으니까)
 assert.ok(savedView.faceChips.some((c) => c.key === 'open' && c.text === 'card.arrivalStatus.open_expected'));
 

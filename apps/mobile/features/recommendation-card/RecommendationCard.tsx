@@ -24,7 +24,6 @@ import {
   MapPin,
   Phone,
   RefreshCw,
-  Sparkles,
   Utensils,
   X,
 } from '~/components/ui/icons';
@@ -155,7 +154,6 @@ const SHADOW_SM = '0px 1px 3px rgba(0, 0, 0, 0.1), 0px 1px 2px -1px rgba(0, 0, 0
 const CARD_BG = Platform.OS === 'android' ? '#ffffff' : 'rgba(255, 255, 255, 0.95)';
 const WEB_BLUR = Platform.OS === 'web' ? ({ backdropFilter: 'blur(40px)' } as object) : null;
 const GOLD_LINE = ['rgba(193, 154, 62, 0)', 'rgba(193, 154, 62, 0.5)', 'rgba(193, 154, 62, 0)'] as const;
-const VALUE_BOX = ['rgba(193, 85, 59, 0.10)', 'rgba(193, 154, 62, 0.10)', 'rgba(62, 124, 106, 0.10)'] as const;
 const FADE_TOP = ['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0)'] as const;
 const FADE_BOTTOM = ['rgba(255, 255, 255, 0)', 'rgba(255, 255, 255, 0.95)'] as const;
 /** 웹 '키 낮은 화면'(globals.css `short` = 높이 < 720) — 미리보기 가치 문장을 한 줄로. */
@@ -249,7 +247,7 @@ function CardBody(props: CardBodyProps) {
   const nav = useTabInsets();
   const { height: windowHeight } = useWindowDimensions();
   const id = String(selected.facility.id);
-  const maxHeight = Math.max(240, windowHeight - nav.barHeight - nav.gap - insets.top - 160);
+  const maxHeight = Math.max(240, windowHeight - nav.barHeight - nav.gap - insets.top - (windowHeight < 720 ? 160 : 172));
 
   // ── 높이 상태(웹 isMinimized · isExpanded) ───────────────────────────────────────────
   const [isMinimized, setIsMinimized] = useState(compactPeek);
@@ -1067,8 +1065,7 @@ function FullBody(p: FullBodyProps) {
   if (p.showCompare) {
     push(
       'value',
-      <View className="overflow-hidden rounded-2xl border border-terracotta/25 px-[12px] py-[8px]">
-        <Gradient colors={VALUE_BOX} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} pointerEvents="none" />
+      <View className="rounded-2xl bg-gold/10 px-[12px] py-[8px]">
         <View className="flex-row flex-wrap items-center gap-x-[8px] gap-y-[4px]">
           <Text className="pt-[2px] text-[12px] leading-[18px] text-terracotta" weight="bold">{model.compareKicker}</Text>
           {p.arrivalText && (
@@ -1163,18 +1160,8 @@ function FullBody(p: FullBodyProps) {
         className="min-w-0 flex-1"
       >
         <View className="mb-[4px] flex-row flex-wrap items-center gap-[6px]">
-          <View
-            className={cn('flex-row items-center gap-[4px] overflow-hidden rounded-lg px-[10px] py-[4px]', model.rankIsListed ? '' : 'bg-gold/15')}
-            style={model.rankIsListed ? { boxShadow: SHADOW_SM } : undefined}
-          >
-            {model.rankIsListed && (
-              <Gradient name="cta" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} pointerEvents="none" />
-            )}
-            {/* 웹 빌드: 절대 배치 그라데이션이 위치 없는 svg 위에 칠해지므로 아이콘을 View(relative)로 감싼다. */}
-            <View>
-              <Icon icon={Sparkles} size={12} color={model.rankIsListed ? 'white' : 'gold-deep'} />
-            </View>
-            <Text className={cn('text-[11px] leading-[16.5px]', model.rankIsListed ? 'text-white' : 'text-gold-deep')} weight="black">
+          <View className="rounded-lg bg-gold/15 px-[10px] py-[4px]">
+            <Text className="text-[11px] leading-[16.5px] text-gold-deep" weight="black">
               {t(model.rankText.key, model.rankText.vars)}
             </Text>
           </View>
@@ -1216,20 +1203,11 @@ function FullBody(p: FullBodyProps) {
           accessibilityState={{ expanded: p.spotOpen }}
           onPress={p.onToggleSpot}
           className={cn(
-            'min-h-[60px] min-w-[60px] shrink-0 items-center justify-center gap-[4px] overflow-hidden rounded-2xl border px-[8px] py-[6px]',
-            p.spotOpen ? 'border-gold bg-gold/20' : 'border-gold/40',
+            'min-h-[60px] min-w-[60px] shrink-0 items-center justify-center gap-[4px] rounded-2xl border px-[8px] py-[6px]',
+            p.spotOpen ? 'border-gold bg-gold/20' : 'border-gold/40 bg-gold/10',
           )}
           style={{ boxShadow: SHADOW_SM }}
         >
-          {!p.spotOpen && (
-            <Gradient
-              colors={['rgba(193, 154, 62, 0.2)', 'rgba(193, 154, 62, 0.05)']}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 1 }}
-              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-              pointerEvents="none"
-            />
-          )}
           <Text className="text-[12px] leading-[12px] text-gold-deep" weight="bold" numberOfLines={1}>{`${t('card.spotScoreLabel')} ⓘ`}</Text>
           <Text className="text-[22px] leading-[22px]" weight="black">
             <CountUpText target={p.model.spotScore} rollKey={p.countKey} />

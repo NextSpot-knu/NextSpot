@@ -187,7 +187,7 @@ export default function ActiveJourneyCard({ location }: { location: { lat: numbe
       initial={{ opacity: 0, y: -12, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={sheetSpring}
-      className="absolute z-30 top-24 left-4 right-4 max-h-[calc(100dvh-7rem)] overflow-y-auto md:left-auto md:right-[400px] md:w-80 rounded-2xl border border-jade/30 bg-white/95 backdrop-blur p-4 toss-surface"
+      className="absolute z-30 top-[6.75rem] md:top-24 left-4 right-4 max-h-[calc(100dvh-7.75rem)] md:max-h-[calc(100dvh-7rem)] overflow-y-auto md:left-auto md:right-[400px] md:w-80 rounded-2xl border border-jade/30 bg-white/95 backdrop-blur p-4 toss-surface"
     >
       <p className="text-xs font-bold text-jade">{t('trip.active')}</p>
       <p className="mt-1 font-bold text-muk truncate">{t('trip.heading', { name: trip.name })}</p>

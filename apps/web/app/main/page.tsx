@@ -4009,7 +4009,7 @@ export default function MainPage() {
           위에 나란히 서고, 툴바 첫 줄이 이 묶음의 폭만큼 비운다(topClusterPx). */}
       <div
         ref={topClusterRef}
-        className="pointer-events-none absolute inset-x-3 top-[calc(env(safe-area-inset-top)+0.5rem)] z-30 flex items-start justify-between gap-2 md:inset-x-auto md:right-5 md:top-5 md:items-center md:justify-end"
+        className="pointer-events-none absolute inset-x-3 top-[calc(env(safe-area-inset-top)+0.5rem)] short:max-md:top-[calc(env(safe-area-inset-top)+0.25rem)] z-30 flex items-start justify-between gap-2 md:inset-x-auto md:right-5 md:top-5 md:items-center md:justify-end"
       >
         <div className="flex min-w-0 max-w-[220px] flex-col items-start gap-1 md:max-w-none">
           {/* 데스크톱에서는 언어·시계가 유리 툴바 판 위에 떠 있어 유리 위 유리가 된다 — 휴대폰에서만 유리(데스크톱은 툴바 안 칩처럼 흰 알약). */}
@@ -4044,8 +4044,9 @@ export default function MainPage() {
       </div>
 
       {/* Top Layer: Search & Filters — 판마다 Liquid Glass(regular: 한지 35%(야간 40%) + 흐림, globals.css — 지도 글자가 그대로 비치지 않게). 휴대폰 머리는 280px 안(계획 B3):
-          검색 · 날씨/첫 방문 한 줄 · '필터·편의' 가 맨 앞인 칩 한 줄. 키 낮은 휴대폰은 날씨/첫 방문을 검색 줄 옆에 붙인다. */}
-      <div ref={topBarRef} className="absolute top-0 w-full z-20 pt-[calc(env(safe-area-inset-top)+4.25rem)] md:max-lg:pt-[calc(env(safe-area-inset-top)+5.5rem)] lg:pt-5 pb-4 px-4 md:pl-[var(--rail-gutter)] flex flex-col gap-2 md:gap-4 pointer-events-none">
+          검색 · 날씨/첫 방문 한 줄 · '필터·편의' 가 맨 앞인 칩 한 줄. 키 낮은 휴대폰은 날씨/첫 방문을 검색 줄 옆에 붙이고,
+          머리를 덜 내린다(지도 띠 125px 이상). */}
+      <div ref={topBarRef} className="absolute top-0 w-full z-20 pt-[calc(env(safe-area-inset-top)+5rem)] short:max-md:pt-[calc(env(safe-area-inset-top)+4.4375rem)] md:max-lg:pt-[calc(env(safe-area-inset-top)+5.5rem)] lg:pt-5 pb-4 px-4 md:pl-[var(--rail-gutter)] flex flex-col gap-2 md:gap-4 pointer-events-none">
 
         {/* 지도 SDK 로드 실패(8초 타임아웃) 안내 칩 — 검색/배리어프리 빈 상태 칩과 동일 스타일 재사용.
             추천 카드 등 나머지 UI 는 지도 유무와 무관하게 계속 동작한다. */}
@@ -4131,7 +4132,7 @@ export default function MainPage() {
         </div>
 
         {/* 날씨 · 첫 방문(✨) 알약 한 줄 — 검색 중에는 감춘다(언마운트하지 않아 날씨를 다시 부르지 않는다). */}
-        <div className={searchActive ? 'hidden' : 'flex items-center gap-2 short:max-md:shrink-0'}>
+        <div className={searchActive ? 'hidden' : 'flex items-center gap-2 short:max-md:shrink-0 lg:flex-wrap'}>
           {regionFeatures.weather && (
           <WeatherChip
             indoorRequired={travelContext.requiredAttributes.includes('indoor')}

@@ -94,9 +94,9 @@ async function openMain(page: Page, locale: E2eLocale, stubs: SearchStubs) {
 const PLACEHOLDER: Record<E2eLocale, string> = {
   ko: '경주 장소·메뉴·분위기 검색',
   // en 은 데스크톱 검색 칸(1536)에서 잘리지 않는 길이로(리뷰 10-07: 'Search Gyeongju places, r…' 로 잘렸다).
-  en: 'Search Gyeongju places',
-  ja: '慶州の施設・メニュー・雰囲気を検索',
-  zh: '搜索庆州的地点、菜单或氛围',
+  en: 'Search Gyeongju',
+  ja: '慶州の場所を検索',
+  zh: '搜索庆州地点',
 };
 const TOUR_SOURCE: Record<E2eLocale, string> = {
   ko: '출처: ⓒ한국관광공사',
@@ -110,6 +110,29 @@ const INGEST: Record<E2eLocale, string> = {
   ja: '次回の更新で追加をリクエスト',
   zh: '申请在下次更新时添加',
 };
+
+// 폰: 출처 알약이 검색창과 겹치지 않는다(영어는 두 줄이라 4px 겹쳤다). PC: 검색 안내가 '음성 검색' 글자 앞에서 잘리지 않는다.
+for (const locale of ['ko', 'en', 'ja', 'zh'] as const) {
+  test(`the search hint fits and stays clear of the source credit (${locale})`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openMain(page, locale, {});
+    const search = page.getByPlaceholder(PLACEHOLDER[locale], { exact: true });
+    const gap = () => search.evaluate((input) => {
+      const credit = [...document.querySelectorAll('[data-testid="source-credit"]')].find((el) => el.getBoundingClientRect().width > 0)!;
+      return input.parentElement!.getBoundingClientRect().top - credit.getBoundingClientRect().bottom;
+    });
+    await expect.poll(gap).toBeGreaterThanOrEqual(8);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await expect.poll(gap).toBeGreaterThanOrEqual(3);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect.poll(() => search.evaluate((input: HTMLInputElement) => {
+      const pen = document.createElement('canvas').getContext('2d')!;
+      pen.font = getComputedStyle(input).font;
+      return input.clientWidth - pen.measureText(input.placeholder).width;
+    })).toBeGreaterThanOrEqual(0);
+  });
+}
 
 for (const viewport of [{ width: 1536, height: 730 }, { width: 390, height: 844 }]) {
   test(`a TourAPI hit sits right under the search box with photo, pin and Kakao directions (${viewport.width}px)`, async ({ page }) => {

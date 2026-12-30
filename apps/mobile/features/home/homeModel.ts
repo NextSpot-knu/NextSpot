@@ -395,13 +395,13 @@ export function resolveUserLocation(coords: { latitude: number; longitude: numbe
 // ── 지도 위 여정 카드(진행 중 여행 · 방문 확인) ─────────────────────────────
 
 /**
- * 진행 중 여행 카드(위)의 자리와 최대 높이 — 웹 ActiveJourneyCard `absolute top-24 left-4 right-4 max-h-[calc(100dvh-7rem)]`(G3-28).
- * 앱 홈은 상태 표시줄 밑부터 그리므로 위는 insets.top + 96. 웹 최대 높이(100dvh − 112)는 카드 아래가 화면 아래 16 위에서 끝나는
+ * 진행 중 여행 카드(위)의 자리와 최대 높이 — 웹 ActiveJourneyCard `absolute top-[6.75rem] left-4 right-4 max-h-[calc(100dvh-7.75rem)]`(G3-28).
+ * 앱 홈은 상태 표시줄 밑부터 그리므로 위는 insets.top + 108. 웹 최대 높이(100dvh − 124)는 카드 아래가 화면 아래 16 위에서 끝나는
  * 값이다 — 앱 홈 루트는 탭 막대 위에서 끝나므로 루트 높이 − 위 − 16 으로 잰다. 키보드가 루트 아래를 가리면(상황 변경 입력) 그만큼
  * 줄여 입력 칸이 키보드 밑에 숨지 않게 하되, 이름 + 첫 행동 줄(JOURNEY_MIN_HEIGHT)은 남긴다.
  * 방문 확인 카드(아래, NAV_GAP + 8)와 함께 보인다 — 옛 '한 번에 하나 · 자리 없으면 감춤' 규칙(pickTripOverlay)은 지웠다(G3-31).
  */
-export const JOURNEY_TOP_OFFSET = 96;
+export const JOURNEY_TOP_OFFSET = 108;
 export const JOURNEY_BOTTOM_GAP = 16;
 export const JOURNEY_MIN_HEIGHT = 120;
 

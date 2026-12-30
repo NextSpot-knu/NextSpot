@@ -169,8 +169,10 @@ const RECALC_MIN_MS = 420;
 /** 웹 홈 지도 SDK 대기 상한(page.tsx 2911-2927 · F12). 웹 빌드만 쓴다. */
 const MAP_UNAVAILABLE_TIMEOUT_MS = 8000;
 const MAP_STYLE = { flex: 1 } as const;
-/** 웹 상단 묶음(언어·출처·시계) 아래에서 검색 줄이 시작하는 자리 — top-[safe + 4.25rem](G2-10 5번). */
-const HEADER_TOP = 68;
+/** 웹 상단 묶음(언어·출처·시계) 아래에서 검색 줄이 시작하는 자리 — top-[safe + 5rem](G2-10 5번). */
+const HEADER_TOP = 80;
+/** 키 낮은 폰은 덜 내린다 — 지도 띠를 남긴다(웹 short: 4.4375rem). */
+const HEADER_TOP_SHORT = 71;
 /** 웹 inset-x-4 · px-4 — 검색 줄·아래 스택·여정 카드의 좌우. */
 const SIDE = 16;
 /** 웹 방문 확인 카드 max-w-sm. */
@@ -1332,7 +1334,7 @@ export function HomeScreen() {
         <View
           pointerEvents="box-none"
           className="absolute inset-x-0 top-0"
-          style={[{ paddingTop: insets.top + HEADER_TOP }, sideStyle]}
+          style={[{ paddingTop: insets.top + (short ? HEADER_TOP_SHORT : HEADER_TOP) }, sideStyle]}
           onLayout={(e) => {
             const h = Math.round(e.nativeEvent.layout.height);
             const changed = Math.abs(h - headerRef.current) > 2;

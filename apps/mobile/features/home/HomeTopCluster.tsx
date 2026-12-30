@@ -5,12 +5,12 @@
 //   출처  rounded-full px-2.5 py-[3px] text-[10px] leading-none font-semibold(실측 135×18)
 //   시계  rounded-2xl px-3 py-2 gap-2 — Clock3 16 gold + 날짜 10 semibold + (KST 10 bold gold-deep tracking-wider + 시각 13 extrabold)(실측 121×45)
 //
-// 연결(H3b): HomeScreen 루트(지도 위 층)에 `<HomeTopCluster />` 를 두고, 검색 줄 시작을 `insets.top + 68` 로 내린다(G2-10 5번).
+// 연결(H3b): HomeScreen 루트(지도 위 층)에 `<HomeTopCluster />` 를 두고, 검색 줄 시작을 `insets.top + 80` 로 내린다(G2-10 5번).
 // 공지 배너가 이 묶음만 덮는지는 G2-R01 에서 확인한다. 이 컴포넌트는 터치를 자기 알약에서만 받는다(pointerEvents box-none).
 import { Clock3, ChevronDown, Globe } from '~/components/ui/icons';
 import { useIsFocused } from 'expo-router';
 import { memo, useEffect, useMemo, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LOCALES, type Locale } from '@/lib/i18n/config';
@@ -122,11 +122,12 @@ function ClockCard() {
 /** memo — 홈의 검색 글자·토스트 같은 상태가 바뀌어도 다시 그리지 않는다(props 없음). */
 export const HomeTopCluster = memo(function HomeTopCluster() {
   const insets = useSafeAreaInsets();
+  const short = useWindowDimensions().height < 720;
   return (
     <View
       pointerEvents="box-none"
       className="absolute flex-row items-start justify-between gap-[8px]"
-      style={{ top: insets.top + 8, left: 12, right: 12, zIndex: 30 }}
+      style={{ top: insets.top + (short ? 4 : 8), left: 12, right: 12, zIndex: 30 }}
     >
       <View className="min-w-0 items-start gap-[4px]" style={{ maxWidth: 220 }}>
         <LanguagePill />

@@ -103,7 +103,6 @@ export interface CardModel {
   title: string;
   type: string;
   rankText: { key: string; vars?: Record<string, number> };
-  rankIsListed: boolean;
   times: CardTimes;
   hasSpot: boolean;
   spotScore: number;
@@ -452,7 +451,6 @@ export function buildCardModel(c: SheetCandidate, ctx: CardContext): CardModel {
   const rankText = showListRank
     ? cardRankText(cardRankLabel(rank))
     : rank ? { key: rank === 1 ? 'card.rankBadgeTop' : 'card.rankBadge', vars: { rank } } : { key: 'card.aiRec' };
-  const rankIsListed = typeof rank === 'number' && rank >= 1;
 
   // 신선도 한 줄
   const freshnessStamp = (() => {
@@ -513,7 +511,6 @@ export function buildCardModel(c: SheetCandidate, ctx: CardContext): CardModel {
     title,
     type: facilityType,
     rankText,
-    rankIsListed,
     times,
     hasSpot,
     spotScore,

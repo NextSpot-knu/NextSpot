@@ -1161,7 +1161,6 @@ export function RecommendationCard({
   const rankText = showListRank
     ? cardRankText(cardRankLabel(rank))
     : rank ? { key: rank === 1 ? 'card.rankBadgeTop' : 'card.rankBadge', vars: { rank } } : { key: 'card.aiRec' };
-  const rankIsListed = showListRank ? typeof rank === 'number' && rank >= 1 : !!rank;
   // 1위의 '추천 이유'(취향 N% · 도보 N분)는 가치 문장과 같은 말이라 얼굴에 두지 않는다 — '추천 근거 자세히' 안에.
   const spotReasonOnFace = !!spotComparisonReason && typeof rank === 'number' && rank >= 2;
 
@@ -1265,7 +1264,7 @@ export function RecommendationCard({
   return (
     <motion.div
       data-testid="recommendation-card"
-      className={`w-full ${desktopFill ? 'lg:h-full lg:max-h-full' : ''} max-h-[calc(100dvh-var(--tourist-nav-clearance)-10rem)] md:max-lg:max-h-[calc(100dvh-var(--panel-top,14rem)-2rem)] bg-white/95 backdrop-blur-2xl border border-line rounded-3xl ${isMinimized ? 'p-3' : 'px-4 pb-3 pt-2 md:px-5'} toss-surface flex flex-col ${isMinimized ? 'gap-1' : 'gap-2'} select-none relative overflow-hidden`}
+      className={`w-full ${desktopFill ? 'lg:h-full lg:max-h-full' : ''} max-h-[calc(100dvh-var(--tourist-nav-clearance)-10.75rem)] short:max-md:max-h-[calc(100dvh-var(--tourist-nav-clearance)-10rem)] md:max-lg:max-h-[calc(100dvh-var(--panel-top,14rem)-2rem)] bg-white/95 backdrop-blur-2xl border border-line rounded-3xl ${isMinimized ? 'p-3' : 'px-4 pb-3 pt-2 md:px-5'} toss-surface flex flex-col ${isMinimized ? 'gap-1' : 'gap-2'} select-none relative overflow-hidden`}
       initial={{ opacity: 0, y: 18, scale: 0.985 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       drag="y"
@@ -1462,7 +1461,7 @@ export function RecommendationCard({
           근거 값이 비어도 사라지지 않는다 — 단, 대신할 기준 명소 자체가 없는 화면(showCompare=false,
           예: 저장 목록)에서는 띄우지 않는다. 지금 걸린 조건 칩(9번)도 이 상자 머리에 둔다. */}
       {showCompare ? (
-      <div className="rounded-2xl border border-terracotta/25 bg-gradient-to-r from-terracotta/10 via-gold/10 to-jade/10 px-3 py-2" data-testid="value-box">
+      <div className="rounded-2xl bg-gold/10 px-3 py-2" data-testid="value-box">
         {/* '줄 서는 대신' 줄에 출발 → 도착을 함께 — 이 카드가 지금 무엇을 주는지(몇 시에 나가면 몇 시에 닿는지)가 첫 줄에서 읽힌다(10-19 PM). */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="pt-0.5 text-[12px] font-bold text-terracotta">
@@ -1595,11 +1594,8 @@ export function RecommendationCard({
           <div className="mb-1 flex flex-wrap items-center gap-1.5">
             <span
               data-testid="card-rank"
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black ${
-                rankIsListed ? 'cta-primary shadow-sm' : 'bg-gold/15 text-gold-deep'
-              }`}
+              className="inline-flex items-center rounded-lg bg-gold/15 px-2.5 py-1 text-[11px] font-black text-gold-deep"
             >
-              <Sparkles size={12} aria-hidden />
               {t(rankText.key, rankText.vars)}
             </span>
             {/* 후보 수('대안 N개 중')는 그리지 않는다 — 관광객에게는 후보 선정 규칙이 아니라 이 장소가 왜 좋은지가
@@ -1641,7 +1637,7 @@ export function RecommendationCard({
             aria-label={t('card.spotTooltipAria')}
             data-testid="spot-badge"
             className={`flex min-h-[60px] min-w-[60px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-1.5 shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 ${
-              spotOpen ? 'border-gold bg-gold/20' : 'border-gold/40 bg-gradient-to-b from-gold/20 to-gold/5 hover:border-gold'
+              spotOpen ? 'border-gold bg-gold/20' : 'border-gold/40 bg-gold/10 hover:border-gold'
             }`}
           >
             <span className="whitespace-nowrap text-[12px] font-bold leading-none text-gold-deep">
