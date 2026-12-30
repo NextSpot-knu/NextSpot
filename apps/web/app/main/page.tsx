@@ -58,6 +58,8 @@ import { onMainFocus } from '@/lib/featureShortcuts';
 import { useCompactMapViewport } from '@/lib/useCompactMapViewport';
 // 이 화면은 늘 카드를 그린다 — dynamic 으로 늦게 받으면 React 가 대기 화면을 거치며 첫 카드를 300ms 묶는다.
 import { RecommendationCard, type CardCondition } from '@/components/RecommendationCard';
+import { fillPlaceTexts, overviewI18nOf } from '@/lib/placeTexts';
+import { placeTexts } from '@/lib/usePlaceTexts';
 import { recordActiveTrip } from '@/lib/visits';
 import { queueRecommendationOutcome } from '@/lib/recommendationOutcomes';
 import { openDrivingDirections, openWalkingDirections } from '@/lib/navigation';
@@ -457,6 +459,12 @@ export default function MainPage() {
   // 카테고리·위치가 바뀌면 이전 추천 응답은 더 이상 화면에 쓸 수 없다. 최신 요청만 남겨
   // 모바일의 제한된 연결과 브라우저 파싱 자원을 낭비하지 않는다.
   const recommendationAbortRef = useRef<AbortController | null>(null);
+  // 방금 보낸 by-type 질문 — 장소 목록만 새로 온 재실행(다시 온 사람: 저장된 목록 → 새 목록)은 같은 질문을 또 보내지 않고
+  // 그 답(받는 중이면 기다려서)을 새 목록 위에 다시 얹는다. owner = 그 답을 지금 쓰는 실행의 세대.
+  const byTypeAskRef = useRef<{
+    key: string; facilities: unknown; at: number; owner: number; controller: AbortController;
+    answer: Promise<{ recs: Awaited<ReturnType<typeof recommendByType>>; relaxed: boolean }>;
+  } | null>(null);
   // 추천 요청 세대 카운터 — abort() 만으로는 구세대 응답을 막지 못한다. 응답이 이미 도착해
   // await 가 풀린 뒤(콜백이 마이크로태스크 큐에서 대기 중)에 abort 하면 아무 일도 일어나지 않고,
   // 그 구세대 결과가 그대로 setState 까지 흘러간다. 세대가 어긋나면 화면에 쓰지 않는다
@@ -2064,10 +2072,18 @@ export default function MainPage() {
     const scoreOpts = { userLocation: rankingOriginRef.current ?? userLocation, preferredCategories, mockHour, cuisineIntent: cuisineIntentRef.current };
 
     let cancelled = false;
-    recommendationAbortRef.current?.abort();
-    const recommendationController = new AbortController();
-    recommendationAbortRef.current = recommendationController;
     const gen = ++recommendationGenRef.current;
+    const excludeIds = [...rejectedIds, ...savedIds];
+    const askKey = JSON.stringify([
+      targetType, userLocation, excludeIds, rankContext, cuisineIntentRef.current, cardHours, assumedPreset, preferredCategories,
+    ]);
+    const lastAsk = byTypeAskRef.current;
+    const sharedAsk = lastAsk && lastAsk.key === askKey && lastAsk.facilities !== facilities
+      && !lastAsk.controller.signal.aborted && Date.now() - lastAsk.at < RECOMMENDATION_TIMEOUT_MS ? lastAsk : null;
+    if (sharedAsk) Object.assign(sharedAsk, { facilities, owner: gen });
+    else recommendationAbortRef.current?.abort();
+    const recommendationController = sharedAsk?.controller ?? new AbortController();
+    recommendationAbortRef.current = recommendationController;
     // 즉시 계산한 순위(취향·추정 도보·혜택만 쓰는 정직한 degraded 결과). 예전에는 이 카드를 먼저 띄우고 1~4초 뒤
     // 서버 1위로 바꿨다 — 읽던 카드가 손 밑에서 다른 곳으로 바뀌었다(I34). 이제는 서버 답을 최대
     // FIRST_PICK_WAIT_MS 기다리며 스켈레톤('지금 덜 붐비는 가까운 곳을 고르고 있어요…')을 보이고, 그 안에 오면 서버
@@ -2135,7 +2151,7 @@ export default function MainPage() {
               const requestByType = (context: typeof rankContext) => recommendByType(
                 targetType,
                 userLocation,
-                [...rejectedIds, ...savedIds],
+                excludeIds,
                 5,
                 context,
                 cuisineIntentRef.current,
@@ -2146,13 +2162,23 @@ export default function MainPage() {
                 // 둘 다 없으면 null = 서버 현재 시각(기존 동작).
                 cardHours > 0 ? relativeAssumedAtIso(Date.now(), cardHours) : assumedAtIsoForPreset(assumedPreset),
               );
-              let recs = await requestByType(rankContext);
-              // 서버는 실제 걷는 길로 도보 제한을 잰다 — 직선거리로는 남았어도 0곳일 수 있다. 그때 한 번만 넓힌다.
-              const relaxedContext = recs.length === 0 ? relaxWalkLimit(rankContext) : null;
-              if (relaxedContext) {
-                recs = await requestByType(relaxedContext);
-                if (!cancelled && gen === recommendationGenRef.current) setServerWalkRelaxedFor(`${activeFilter}|${rankBasis}`);
-              }
+              const ask = () => {
+                const answer = (async () => {
+                  const recs = await requestByType(rankContext);
+                  // 서버는 실제 걷는 길로 도보 제한을 잰다 — 직선거리로는 남았어도 0곳일 수 있다. 그때 한 번만 넓힌다.
+                  const relaxedContext = recs.length === 0 ? relaxWalkLimit(rankContext) : null;
+                  return relaxedContext ? { recs: await requestByType(relaxedContext), relaxed: true } : { recs, relaxed: false };
+                })();
+                byTypeAskRef.current = { key: askKey, facilities, at: Date.now(), owner: gen, controller: recommendationController, answer };
+                // 실패한 답은 이어 쓰지 않는다.
+                answer.catch(() => { if (byTypeAskRef.current?.answer === answer) byTypeAskRef.current = null; });
+                return answer;
+              };
+              // 이어받은 요청이 실패하면(잠든 서버) 예전처럼 이 실행이 한 번 새로 묻는다.
+              const { recs, relaxed } = sharedAsk
+                ? await sharedAsk.answer.catch((e) => { if (cancelled || recommendationController.signal.aborted) throw e; return ask(); })
+                : await ask();
+              if (relaxed && !cancelled && gen === recommendationGenRef.current) setServerWalkRelaxedFor(`${activeFilter}|${rankBasis}`);
               const byId = new Map(realCands.map(f => [f.id, f]));
               realRanked = recs
                 .filter(r => byId.has(r.facility.id))
@@ -2163,7 +2189,8 @@ export default function MainPage() {
                   // (기존 {...base, spot, reason} 은 r.facility 페이로드를 통째로 버려 상세가 유실됐다.)
                   const rf = r.facility;
                   return {
-                    ...base,
+                    // 소개글은 목록에 없다 — 원문(overview)은 아래에서, 번역(features.overview_i18n)은 여기서 응답 것으로 채운다.
+                    ...fillPlaceTexts(base, { overview: null, overviewI18n: overviewI18nOf(rf.features) }),
                     operatingHours: rf.operatingHours ?? base?.operatingHours ?? null,
                     imageUrl: rf.imageUrl ?? base?.imageUrl ?? null,
                     address: rf.address ?? base?.address ?? null,
@@ -2287,10 +2314,13 @@ export default function MainPage() {
     return () => {
       cancelled = true;
       if (firstPickTimer) clearTimeout(firstPickTimer);
-      recommendationController.abort();
-      if (recommendationAbortRef.current === recommendationController) {
-        recommendationAbortRef.current = null;
-      }
+      // 바로 뒤이어 도는 실행이 이 요청을 이어받을 수 있다 — 그 실행이 끝난 다음(마이크로태스크)에, 이어받지 않았을 때만 끊는다.
+      queueMicrotask(() => {
+        const ask = byTypeAskRef.current;
+        if (ask?.controller === recommendationController && ask.owner !== gen) return;
+        recommendationController.abort();
+        if (recommendationAbortRef.current === recommendationController) recommendationAbortRef.current = null;
+      });
     };
     // voiceFilterIds 는 dep로 두지 않는다(필터 변경은 onFilter가 직접 처리; effect는 ref로 최신값 읽음 → 더블셋/경합 방지).
     // rejectedIds, savedIds 도 dep에서 제외하여 거절/저장 시 불필요한 백엔드 API 재호출(점수/순위 리셋 현상)을 방지.
@@ -2436,7 +2466,8 @@ export default function MainPage() {
         longitude: fac.longitude,
         address: fac.address ?? null,
         phone: fac.phone ?? null,
-        features: fac.features ?? null,
+        // 핀으로 연 곳은 목록에 소개 번역이 없다 — 카드가 읽어 둔 글을 함께 저장한다(저장 상세가 여기서 읽는다).
+        features: fillPlaceTexts(fac, placeTexts.get(fac.id)).features ?? null,
         // 혼잡 근거 없음(null)은 '한산(blue)'으로 합성하지 않고 unknown 으로 저장(CONGESTION_TRUST_SPEC).
         // 등급 경계는 운영자 설정(busyAt)을 따른다 — 저장 시점의 등급이 화면 배지와 어긋나면 안 된다.
         trafficStatus: typeof fac.congestionLevel !== 'number'

@@ -14,7 +14,6 @@ import { AccountProvider } from "@/lib/account";
 // 서비스 지역(경주 · 내부 검증 지역) — 계정 역할을 읽으므로 AccountProvider 안쪽(lib/regionContext.tsx).
 import { RegionProvider } from "@/lib/regionContext";
 import RegionBadge from "@/components/shell/RegionBadge";
-import MotionProvider from "@/components/shell/MotionProvider";
 import ThemeProvider from "@/components/shell/ThemeProvider";
 import { DARK_MODE_ENABLED } from "@/lib/theme";
 import ThemeToaster from "@/components/shell/ThemeToaster";
@@ -88,7 +87,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {/* 경주에서는 자식을 늘 같은 key 로 그려 다시 마운트하지 않는다. 내부 지역 표시는 내부 지역에서만 뜬다. */}
             <RegionProvider>
             <RegionBadge />
-            <MotionProvider>
             {/* 점검 모드면 아래 전부를 점검 안내로 대체한다(관광객 경로 한정 — 관리자·상인
                 콘솔은 점검을 푸는 쪽이라 제외). 문구가 i18n 이라 I18nProvider 안쪽에 둔다. */}
             <PublicSettingsProvider>
@@ -99,7 +97,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <PageTransition>{children}</PageTransition>
             </GuideProvider>
             </PublicSettingsProvider>
-            </MotionProvider>
             </RegionProvider>
             </AccountProvider>
           </I18nProvider>

@@ -50,7 +50,7 @@ export function GoldenHourBadge({
   className?: string;
 }) {
   const t = useT();
-  const [data, setData] = useState<GoldenHourData | null>(null);
+  const [data, setData] = useState<(GoldenHourData & { endsAt: number }) | null>(null);
   const [scheduled, setScheduled] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -66,7 +66,7 @@ export function GoldenHourBadge({
     let active = true;
     loadGoldenHour(facilityId)
       .then((res) => {
-        if (active) setData(res);
+        if (active) setData({ ...res, endsAt: new Date().setHours(res.end ?? 0, 0, 0, 0) });
       })
       .catch(() => {
         // 백엔드 미기동/네트워크 실패 — 배지 없이 조용히 숨긴다(카드 나머지는 영향 없음).
@@ -84,7 +84,8 @@ export function GoldenHourBadge({
     };
   }, []);
 
-  if (!data || !data.available || data.start == null || data.end == null) return null;
+  // 켜 둔 화면에서 지난 시간대는 숨긴다. 시(hour)로만 재면 자정 뒤에 어제 값이 '오늘'로 되살아난다.
+  if (!data || !data.available || data.start == null || data.end == null || Date.now() >= data.endsAt) return null;
 
   const { start, end } = data;
 

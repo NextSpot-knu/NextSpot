@@ -34,6 +34,18 @@ assert.equal(buildSelectedCandidate(home, 'pin', [rec], origin), rec);
 const searched = buildSelectedCandidate(home, 'search', [rec], origin);
 assert.equal(searched.userPicked, true);
 assert.equal(searched.recommendationId, 'r1');
+// 목록 시설에는 소개글이 없다 — 검색으로 연 추천 장소도 추천 응답의 소개(원문 · 번역)를 그대로 보여 준다
+const listed = { ...home, contentid: '126207', features: { source: 'tourapi', parking: '가능' } } as unknown as HomeFacility;
+const recWithTexts = {
+  ...rec, facility: { ...rec.facility, overview: '첨성대 옆 찻집', features: { source: 'tourapi', overviewI18n: { en: 'Teahouse' } } },
+} as unknown as RecommendationResponse;
+const about = buildSelectedCandidate(listed, 'search', [recWithTexts], origin).facility;
+assert.equal(about.overview, '첨성대 옆 찻집');
+assert.deepEqual(about.features, { source: 'tourapi', parking: '가능', overviewI18n: { en: 'Teahouse' } });
+// 글이 아직 실려 있는 옛 목록(24시간 저장분)은 그 글 그대로
+const oldList = { ...listed, overview: '저장된 글' } as unknown as HomeFacility;
+assert.equal(buildSelectedCandidate(oldList, 'search', [recWithTexts], origin).facility.overview, '저장된 글');
+assert.equal(buildSelectedCandidate(oldList, 'pin', [], origin).facility.overview, '저장된 글');
 // 목록 밖이면 장소만
 const outside = buildSelectedCandidate(home, 'pin', [], origin);
 assert.equal(outside.userPicked, true);

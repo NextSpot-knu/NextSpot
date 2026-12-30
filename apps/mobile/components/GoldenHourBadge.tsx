@@ -28,7 +28,7 @@ const NOTIFY_HIT_SLOP = { top: 12, bottom: 12, left: 4, right: 4 };
 
 export function GoldenHourBadge({ facilityId, className = '' }: { facilityId?: string | null; className?: string }) {
   const t = useT();
-  const [golden, setGolden] = useState<GoldenHour | null>(null);
+  const [golden, setGolden] = useState<(GoldenHour & { endsAt: number }) | null>(null);
   const [notify, setNotify] = useState<GoldenNotifyState>(initialGoldenNotifyState);
   const busyRef = useRef(false);
   const tapSeqRef = useRef(0);
@@ -39,7 +39,7 @@ export function GoldenHourBadge({ facilityId, className = '' }: { facilityId?: s
     const controller = new AbortController();
     let alive = true;
     void fetchGoldenHour(facilityId, controller.signal).then((g) => {
-      if (alive) setGolden(g);
+      if (alive) setGolden(g && { ...g, endsAt: new Date().setHours(g.end, 0, 0, 0) });
     });
     return () => {
       alive = false;
@@ -71,7 +71,8 @@ export function GoldenHourBadge({ facilityId, className = '' }: { facilityId?: s
     };
   }, [facilityId, hasGolden]);
 
-  if (!golden || !facilityId) return null;
+  // 켜 둔 화면에서 지난 시간대는 숨긴다(웹과 같다).
+  if (!golden || !facilityId || Date.now() >= golden.endsAt) return null;
   const start = String(golden.start);
   const end = String(golden.end);
   const scheduled = notify === 'scheduled';

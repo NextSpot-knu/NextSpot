@@ -6,6 +6,7 @@
 // 세션이 나중에 생기면(SIGNED_IN) 실패 화면을 스스로 다시 채운다(웹 I22).
 // 가정 시각 프리셋(D11 ①, G5a-05): 고른 시각을 by-type `assumed_at`·대기 기준 시각·권역 곡선·캐시에 쓴다. 바꾸면 로더부터 다시.
 // 화면에 돌아올 때(D16 ⓑ, G5a-24): 웹은 라우트가 다시 마운트되며 캐시를 먼저 그린 뒤 로더 없이 다시 받는다 — 앱은 포커스마다 같게.
+// 켜 둔 '지금' 보드는 받은 지 한 시간이 지나면 조용히 다시 받는다(웹과 같은 boardRefetchDue) — 도착 전망·대기 분·오늘 휴무는 받은 때의 답이다.
 // '다시 시도'(D16 ⓓ, G5a-23): 웹처럼 백오프만 풀고 다시 받는다. 자동 재시도 표식은 되돌리지 않는다.
 import { useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -19,7 +20,7 @@ import { assumedAtIsoForPreset } from '~/lib/core/assumedTime';
 import { createPublicClient } from '~/lib/core/supabase';
 import { useI18n } from '~/lib/i18n/I18nProvider';
 import { REGION } from '@/lib/region';
-import { arrivalHourOf, boardWaitBaseMs, estimateWait, type WaitEstimate } from '@/lib/waitEstimate';
+import { arrivalHourOf, boardRefetchDue, boardWaitBaseMs, estimateWait, type WaitEstimate } from '@/lib/waitEstimate';
 
 import { fetchAreaDemandCurve, sessionAreaDemandCurve } from './api';
 import { curveBaseKey, curveForBase, mergeAreaCurve, usableCurve, type AreaDemandCurve } from './areaCurve';
@@ -28,6 +29,7 @@ import {
   BOARD_TYPES,
   PER_TYPE_LIMIT,
   buildSector,
+  dropStaleLiveDemand,
   estimateLevelsOf,
   mergeSectors,
   type BoardRow,
@@ -42,8 +44,8 @@ const USER_LOCATION = { lat: REGION.center.lat, lng: REGION.center.lng };
 interface Run {
   id: number;
   controller: AbortController;
-  /** 끝났거나 끊겼다 — 예약된 자동 재시도만 남은 run 은 아직 진행 중이다. 포커스 새로고침이 받는 중인 조회를 끊지 않게 쓴다. */
-  done: boolean;
+  /** 끝났거나 끊긴 시각. 도는 중(예약된 자동 재시도만 남은 run 포함)이면 null. 새로고침이 받는 중인 조회를 끊지 않게 쓴다. */
+  endedAt: number | null;
 }
 
 type Settled = PromiseSettledResult<Awaited<ReturnType<typeof recommendByType>>>;
@@ -82,7 +84,8 @@ export function useWaitingBoard(): WaitingBoard {
   const [loading, setLoading] = useState(initial === null);
   const [failed, setFailed] = useState(false);
 
-  const hasResultsRef = useRef(initial !== null);
+  /** 화면의 결과를 받은 시각(캐시면 저장된 시각). 결과가 없으면 null. */
+  const receivedAtRef = useRef<number | null>(initial?.savedAt ?? null);
   const renderedPresetRef = useRef<string | null>(initial !== null ? preset : null);
   const failedRef = useRef(false);
   const loadingRef = useRef(initial === null);
@@ -101,12 +104,13 @@ export function useWaitingBoard(): WaitingBoard {
   }, []);
 
   const fetchBoard = useCallback(
-    async (continued?: Run) => {
+    // timed: 켜 둔 화면의 한 시간 새로고침 — 전부 실패하면 곧바로 되묻지 않는다(다음 시도가 5분 뒤에 있다).
+    async (continued?: Run, timed = false) => {
       let run = continued;
       if (!run) {
         runRef.current?.controller.abort();
-        if (runRef.current) runRef.current.done = true;
-        run = { id: (runRef.current?.id ?? 0) + 1, controller: new AbortController(), done: false };
+        if (runRef.current) runRef.current.endedAt = Date.now();
+        run = { id: (runRef.current?.id ?? 0) + 1, controller: new AbortController(), endedAt: null };
         runRef.current = run;
       }
       const thisRun = run;
@@ -117,24 +121,24 @@ export function useWaitingBoard(): WaitingBoard {
       staleOnFocusRef.current = false;
       setPartialBoard(null);
       // 화면에 같은 가정 시각의 결과가 이미 있으면 조용한 새로고침(로더 생략) — 스테일-우선.
-      const silent = hasResultsRef.current && renderedPresetRef.current === preset;
+      const silent = receivedAtRef.current !== null && renderedPresetRef.current === preset;
       setLoading(!silent);
       loadingRef.current = !silent;
       setFailed(false);
       failedRef.current = false;
       const showFailed = () => {
-        thisRun.done = true;
+        thisRun.endedAt = Date.now();
         setFailed(true);
         failedRef.current = true;
         setSectors(null);
         setPartialBoard(null);
         setLoading(false);
         loadingRef.current = false;
-        hasResultsRef.current = false;
+        receivedAtRef.current = null;
         renderedPresetRef.current = null;
       };
       const keepCached = () => {
-        thisRun.done = true;
+        thisRun.endedAt = Date.now();
         setPartialBoard(null);
         setLoading(false);
         loadingRef.current = false;
@@ -173,7 +177,7 @@ export function useWaitingBoard(): WaitingBoard {
       }
 
       // 두 번째 패스: 실패한 유형만, 2초 뒤, 여전히 하나씩.
-      if (results.some((r) => r.status === 'rejected')) {
+      if (results.some((r) => r.status === 'rejected') && (!timed || results.some((r) => r.status === 'fulfilled'))) {
         if (stale()) return;
         await new Promise((resolve) => setTimeout(resolve, 2000));
         for (let i = 0; i < BOARD_TYPES.length; i++) {
@@ -190,6 +194,7 @@ export function useWaitingBoard(): WaitingBoard {
 
       if (stale()) return; // 다른 프리셋으로 바뀌었다 — 이 결과는 그리지도 캐시하지도 않는다
       if (results.every((r) => r.status === 'rejected')) {
+        if (timed) return keepCached();
         const allUnavailable = results.every((r) => r.status === 'rejected' && isServiceUnavailable(r.reason));
         if (allUnavailable && !unavailableRetriedRef.current) {
           unavailableRetriedRef.current = true;
@@ -210,15 +215,17 @@ export function useWaitingBoard(): WaitingBoard {
         results.map((r, i) => (r.status === 'fulfilled' ? buildSector(BOARD_TYPES[i], r.value, localeRef.current) : undefined)),
         silent ? (sectorsRef.current ?? []) : [],
       );
-      thisRun.done = true;
+      const endedAt = Date.now();
+      thisRun.endedAt = endedAt;
       setSectors(next);
       setPartialBoard(null);
       setLoading(false);
       loadingRef.current = false;
-      hasResultsRef.current = true;
       renderedPresetRef.current = preset;
+      receivedAtRef.current = endedAt; // 일부만 받았어도 한 시간 뒤에 다시 묻는다(웹과 같다)
       // 남긴 이전 구역이 있으면 저장하지 않는다 — 옛 구역이 새 저장 시각을 달고 24시간 한도를 넘겨 살지 않게.
-      if (!silent || results.every((r) => r.status === 'fulfilled')) saveBoardCache(next, preset);
+      if (silent && results.some((r) => r.status === 'rejected')) return;
+      saveBoardCache(next, preset, endedAt);
     },
     [later, preset],
   );
@@ -234,7 +241,7 @@ export function useWaitingBoard(): WaitingBoard {
     else staleOnFocusRef.current = true;
     const timers = timersRef.current;
     return () => {
-      if (runRef.current) runRef.current.done = true;
+      if (runRef.current) runRef.current.endedAt = Date.now();
       runRef.current?.controller.abort();
       timers.forEach(clearTimeout);
     };
@@ -251,8 +258,8 @@ export function useWaitingBoard(): WaitingBoard {
         if (!staleOnFocusRef.current) return;
       }
       // 받는 중인 조회는 끊지 않는다(M2) — 이전 프리셋의 결과가 남아 있어도 진행 중이면 그대로 둔다.
-      if (runRef.current && !runRef.current.done) return;
-      if (staleOnFocusRef.current || hasResultsRef.current || (failedRef.current && !loadingRef.current)) {
+      if (runRef.current && runRef.current.endedAt === null) return;
+      if (staleOnFocusRef.current || receivedAtRef.current !== null || (failedRef.current && !loadingRef.current)) {
         void fetchBoardRef.current();
       }
     }, []),
@@ -279,6 +286,14 @@ export function useWaitingBoard(): WaitingBoard {
   // 대기·순서·한산 시각은 5분 박자(boardWaitBaseMs)로만 다시 센다. 가정 시각이면 그 시각이 기준이다.
   const [nowMs, setNowMs] = useState(() => Date.now());
   useFocusedInterval(() => setNowMs(Date.now()), 30 * 1000);
+
+  // 받은 지 한 시간이 지난 '지금' 보드. 박자는 위 30초 시계다(다른 탭·백그라운드에서는 멈추고 돌아오면 바로).
+  // 가정 시각은 묻지 않는다 — 정해 둔 시각에 대한 답이라 '지금'이라고 말하지 않는다.
+  useEffect(() => {
+    if (preset === 'now' && boardRefetchDue(nowMs, receivedAtRef.current, runRef.current?.endedAt ?? null)) {
+      void fetchBoardRef.current(undefined, true);
+    }
+  }, [nowMs, preset]);
 
   // ── 보조 피드: 시설별 혼잡 추정 · 권역 수요 곡선. 둘 다 실패해도 내장 시간대 곡선으로 계속한다. ──
   // 추정은 관측 시각이 든 원본을 두고 계산할 때 60분을 본다(홈 useFacilities 와 같다).
@@ -351,5 +366,13 @@ export function useWaitingBoard(): WaitingBoard {
   );
 
   const partial = partialBoard?.preset === preset ? partialBoard.sectors : null;
-  return { sectors, partial, loading, failed, retry, estimateLevels, waitOf };
+  return {
+    sectors: dropStaleLiveDemand(sectors, nowMs),
+    partial: dropStaleLiveDemand(partial, nowMs),
+    loading,
+    failed,
+    retry,
+    estimateLevels,
+    waitOf,
+  };
 }

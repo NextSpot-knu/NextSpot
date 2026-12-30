@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { apiClient } from './api-client';
-import { curveForBase, fetchAreaDemandCurve, forecastArrivalTimes, mergeAreaCurve } from './areaDemandCurve';
+import { curveBaseKey, curveForBase, fetchAreaDemandCurve, forecastArrivalTimes, mergeAreaCurve } from './areaDemandCurve';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -260,9 +260,10 @@ async function main() {
     const prev = { now: good, '1790000000000': { 15: 0.2 } };
     assert.equal(mergeAreaCurve(prev, 'now', {}), prev, '빈 재조회가 같은 기준의 곡선을 지웠다');
     assert.equal(curveForBase(mergeAreaCurve(prev, 'now', {}), 'now'), good);
-    const fresh = { 13: 0.1 };
-    const replaced = mergeAreaCurve(prev, 'now', fresh);
-    assert.equal(replaced.now, fresh, '새 곡선이 들어가지 않았다');
+    // 시각별로 합친다 — 13:05 의 재조회는 14시부터만 준다. 통째로 바꾸면 지금 도착할 13시가 지워져 곡선을 못 쓴다.
+    const replaced = mergeAreaCurve(prev, 'now', { 14: 0.1, 15: 0.2 });
+    assert.deepEqual(replaced.now, { 13: 0.4, 14: 0.1, 15: 0.2 }, '일부 시각만 받은 재조회가 받아 둔 시각을 지웠다');
+    assert.deepEqual(good, { 13: 0.4, 14: 0.5 }, '받아 둔 곡선을 제자리에서 고쳤다');
     assert.equal(replaced['1790000000000'], prev['1790000000000'], '다른 기준의 곡선을 건드렸다');
     assert.notEqual(replaced, prev, '상태 갱신은 새 객체여야 한다');
     // 처음 보는 기준의 빈 결과는 '알고 보니 없음' 으로 기록하고, 오늘 곡선을 빌려 쓰지 않는다.
@@ -271,6 +272,13 @@ async function main() {
     assert.equal(curveForBase(empty, '1791000000000'), null, '다른 기준(오늘) 곡선이 새 기준에 쓰였다');
     // 프로토타입 키는 '이미 있음' 이 아니다.
     assert.deepEqual(mergeAreaCurve({}, 'toString', {}), { toString: {} });
+  }
+
+  // --- curveBaseKey: '지금' 곡선은 KST 날짜로 가른다(시만 들고 있어 자정을 넘기면 어제 곡선이 쓰인다) --------
+  {
+    assert.equal(curveBaseKey(null, Date.parse('2026-10-05T14:59:00Z')), 'now:2026-10-05');
+    assert.equal(curveBaseKey(null, Date.parse('2026-10-05T15:00:00Z')), 'now:2026-10-06');
+    assert.equal(curveBaseKey(1790000000000, NOW), '1790000000000');
   }
 
   // --- 화면 배선 가드 (병합·기준 격리·프리셋 읽은 뒤 조회) --------------------------

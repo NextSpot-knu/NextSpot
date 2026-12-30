@@ -10,6 +10,7 @@ import { buildSpotComparisons, type SpotComparison, type SpotComparisonCandidate
 import { displayWalkingMinutes } from '~/features/explore/port/walking';
 
 import { haversineMeters } from '@/lib/map/geo';
+import { fillPlaceTexts, overviewI18nOf } from '@/lib/placeTexts';
 import type { HomeFacility } from './homeModel';
 
 /** 카드를 연 방식 — 웹 FacilityRecord.pickKind(+ 추천 1위로 자동으로 연 것). */
@@ -63,7 +64,11 @@ export function buildSelectedCandidate(
   const forced = kind === 'search' || kind === 'place';
   if (rec && !forced) return withEstimate(rec);
   const place = cardFacilityFromHome(facility);
-  if (rec) return withEstimate({ ...rec, facility: { ...rec.facility, ...place }, userPicked: true });
+  if (rec) {
+    // 소개글은 목록 시설에 없다 — 목록 값으로 덮어도 추천 응답에 실려 온 글은 남긴다.
+    const texts = { overview: rec.facility.overview ?? null, overviewI18n: overviewI18nOf(rec.facility.features) };
+    return withEstimate({ ...rec, facility: { ...rec.facility, ...fillPlaceTexts(place, texts) }, userPicked: true });
+  }
   // 목록 밖이면 서버 거리·도보 분이 없다 — 기준점에서 직선거리를 채워 카드가 도보 분을 추정하게 한다(웹 scoreFacility).
   return withEstimate({ facility: place, userPicked: true, distanceM: haversineMeters(origin.lat, origin.lng, facility.latitude, facility.longitude) });
 }

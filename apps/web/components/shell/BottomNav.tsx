@@ -4,10 +4,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Home, Bookmark, Timer, Route, User, Store, Landmark } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
 import { useT } from '@/lib/i18n/I18nProvider';
 import { GuideButton } from '@/components/guide/GuideProvider';
-import { haptic, interactionSpring } from '@/lib/motion';
+import { haptic } from '@/lib/motion';
 import { useAccount } from '@/lib/account';
 import { consoleLinks } from '@/lib/consoleLinks';
 
@@ -104,7 +103,7 @@ export default function BottomNav() {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               return (
-                <motion.button
+                <button
                   key={tab.id}
                   onClick={() => handleTabClick(tab)}
                   aria-current={isActive ? 'page' : undefined}
@@ -119,7 +118,7 @@ export default function BottomNav() {
                   <span className={`relative z-10 text-[11px] font-medium leading-tight text-center break-keep ${isActive ? 'text-gold-deep' : ''}`}>
                     {tab.label}
                   </span>
-                </motion.button>
+                </button>
               );
             })}
           </div>
@@ -178,22 +177,20 @@ export default function BottomNav() {
         </div>
         <div className="relative flex justify-around items-center w-full">
           {/* 활성 탭 가로 슬라이딩 인디케이터 — 탭 한 칸 폭(100/N %)의 틀을 transform 으로만 옮긴다(x = 칸 수 × 100%).
-              예전에는 left 를 움직여 매 프레임 배치를 다시 계산했다(10-10 인터랙션 감사). 알약은 틀 가운데. */}
-          <motion.div
+              예전에는 left 를 움직여 매 프레임 배치를 다시 계산했다(10-10 인터랙션 감사). 알약은 틀 가운데.
+              250ms 곡선은 lib/motion 의 interactionSpring 을 옮긴 값이다(궤적 차이 1.4% 이내) — 껍데기는 framer-motion 을 싣지 않는다. */}
+          <div
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-0 flex justify-center"
-            style={{ width: `${100 / tabs.length}%` }}
-            initial={false}
-            animate={{ x: `${activeIndex * 100}%` }}
-            transition={interactionSpring}
+            className="pointer-events-none absolute inset-y-0 left-0 flex justify-center transition-transform duration-[250ms] ease-[cubic-bezier(0.25,0.2,0.2,1)]"
+            style={{ width: `${100 / tabs.length}%`, transform: `translateX(${activeIndex * 100}%)` }}
           >
             <span className="h-12 w-14 rounded-2xl bg-gold/15" />
-          </motion.div>
+          </div>
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
-              <motion.button
+              <button
                 key={tab.id}
                 onClick={() => handleTabClick(tab)}
                 aria-current={isActive ? 'page' : undefined}
@@ -207,7 +204,7 @@ export default function BottomNav() {
                 <span className={`${(tab as { mobileLabelClass?: string }).mobileLabelClass ?? 'text-[11px]'} font-medium whitespace-nowrap ${isActive ? 'text-gold-deep' : ''}`}>
                   {tab.label}
                 </span>
-              </motion.button>
+              </button>
             );
           })}
         </div>

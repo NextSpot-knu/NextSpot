@@ -68,6 +68,7 @@ import { haptic } from '~/lib/platform/haptics';
 import { openExternalUrl, openPhone, openWalkingDirections } from '~/lib/platform/links';
 import { colors, shadows, springs } from '~/lib/theme/tokens';
 import { LIVE_FLASH_MS, LIVE_REFRESH_COOLDOWN_MS, refreshedFields, type LiveField } from '@/lib/liveDetailDiff';
+import { fillPlaceTexts } from '@/lib/placeTexts';
 import { nextSheetState, sheetElastic, type SheetState } from '@/lib/sheetSnap';
 
 import { acceptCandidate, keepCandidate, rejectCandidate, type NavigationMode, type NotifyFn } from './actions';
@@ -80,6 +81,7 @@ import { DayForecast, GoldenHourLine } from './Extras';
 import { loadHiddenPhotos } from './photoSafety';
 import { hoursAnswerNotRecorded, type ReportLevel } from './reportCore';
 import { localReportLevel } from './tripLoop';
+import { usePlaceTexts } from './usePlaceTexts';
 import type { CompareAnchor, SheetCandidate } from './types';
 
 /** 지금 걸린 여행 조건 칩(웹 CardCondition) — 홈이 만들어 넘긴다(G3-06). */
@@ -239,15 +241,14 @@ export function CardSkeleton({ label }: { label: string }) {
 type CardBodyProps = RecommendationCardProps & { selected: SheetCandidate };
 
 function CardBody(props: CardBodyProps) {
-  const { selected: c, candidates, compactPeek = true, showCompare = true, showListRank = true } = props;
+  const { selected, candidates, compactPeek = true, showCompare = true, showListRank = true } = props;
   const { t, locale } = useI18n();
   const busyAt = useBusyThreshold();
   const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
   const nav = useTabInsets();
   const { height: windowHeight } = useWindowDimensions();
-  const f = c.facility;
-  const id = String(f.id);
+  const id = String(selected.facility.id);
   const maxHeight = Math.max(240, windowHeight - nav.barHeight - nav.gap - insets.top - 160);
 
   // ── 높이 상태(웹 isMinimized · isExpanded) ───────────────────────────────────────────
@@ -265,6 +266,10 @@ function CardBody(props: CardBodyProps) {
     setWhyOpen(false);
     setSpotOpen(false);
   }
+  // 장소 목록은 소개글을 싣지 않는다 — 없으면 카드가 열릴 때 읽어 채운다. 채운 후보를 그대로 저장(킵)에도 쓴다.
+  const { texts, waiting: overviewWaiting } = usePlaceTexts(selected.facility, locale, isExpanded);
+  const c = useMemo(() => (texts ? { ...selected, facility: fillPlaceTexts(selected.facility, texts) } : selected), [selected, texts]);
+  const f = c.facility;
   const sheetState: SheetState = isMinimized ? 'minimized' : isExpanded ? 'expanded' : 'normal';
   const peekShown = compactPeek && isMinimized;
   const onPeekChangeRef = useRef(props.onPeekChange);
@@ -833,6 +838,7 @@ function CardBody(props: CardBodyProps) {
         comparisonReason={props.comparisonReason}
         now={now}
         flash={flash}
+        overviewWaiting={overviewWaiting}
         liveLoading={liveLoading}
         cooldown={cooldown}
         liveAt={liveAt}
@@ -1016,6 +1022,8 @@ type FullBodyProps = {
   comparisonReason?: string;
   now: Date | null;
   flash: LiveField[];
+  /** 소개글을 읽는 중 — 상세에 그 자리를 비워 둔다. */
+  overviewWaiting: boolean;
   liveLoading: boolean;
   cooldown: boolean;
   liveAt: Date | null;
@@ -1489,11 +1497,12 @@ function Details(p: FullBodyProps) {
         </View>
       )}
 
-      {model.overview && (
+      {(model.overview || p.overviewWaiting) && (
         <View onLayout={p.measure('rowOverview')}>
           <LiveFlash flash={has('overview')}>
             <Text className="mb-[2px] text-[10px] leading-[15px] text-muk-soft" weight="bold">{t('card.about')}</Text>
-            <Text className="text-[12px] leading-[19.5px]" numberOfLines={6}>{model.overview}</Text>
+            {/* 글을 받는 중이면 6줄 자리를 비워 둔다 — 글이 뜰 때 아래 주소 · 전화가 손 밑에서 밀리지 않게. */}
+            <Text className={cn('text-[12px] leading-[19.5px]', !model.overview && 'min-h-[117px]')} numberOfLines={6}>{model.overview}</Text>
           </LiveFlash>
         </View>
       )}

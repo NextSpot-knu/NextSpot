@@ -14,7 +14,7 @@
 // "예측 서버 연결 안 됨" 빈 상태 + 재시도 버튼을 보여준다(course/page.tsx 의 ErrorState 와 동일 사상).
 // 정적 export(SSR) 안전: 브라우저 전용 API 는 쓰지 않는다(REGION 은 순수 상수).
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronRight } from "lucide-react";
@@ -36,10 +36,10 @@ import { createPublicClient } from "@/lib/supabase";
 import type { CongestionKey } from "@/lib/congestionScale";
 // 카드를 누르면 그 장소 둘레의 같은 종류 대안(I25) — 좌표·종류를 넘긴다.
 import { buildRecommendHref } from "@/lib/recommendOrigin";
-import { congestionDisplay, parseCongestionEstimate } from "@/lib/congestionEstimate";
+import { congestionDisplay, ESTIMATE_MAX_AGE_MS, estimatesFromFeed, parseCongestionEstimate } from "@/lib/congestionEstimate";
 // 보드의 세 숫자(예상 대기 · 혼잡 등급 · 한산해지는 시각)의 단일 소스.
-import { estimateWait, displayArrivalTime, showsCalmLine, calmAfterClose, heroWaitCandidate, arrivalHourOf, boardWaitBaseMs, type WaitEstimate } from "@/lib/waitEstimate";
-import { curveForBase, fetchAreaDemandCurve, mergeAreaCurve, sessionAreaDemandCurve, type AreaDemandCurve } from "@/lib/areaDemandCurve";
+import { estimateWait, displayArrivalTime, showsCalmLine, calmAfterClose, heroWaitCandidate, arrivalHourOf, boardRefetchDue, boardWaitBaseMs, type WaitEstimate } from "@/lib/waitEstimate";
+import { curveBaseKey, curveForBase, fetchAreaDemandCurve, mergeAreaCurve, sessionAreaDemandCurve, type AreaDemandCurve } from "@/lib/areaDemandCurve";
 import { areaDemandDisclosure } from "@/lib/areaDemandPresentation";
 // 분으로 말할 근거가 없는 카드는 등급으로 말한다 — 등급 경계는 지도·카드와 같은 공용 판정을 쓴다.
 import { REGION } from "@/lib/region";
@@ -82,6 +82,7 @@ import { boardCrowdView, orderByWaitThenPhoto, waitHeadlineKey, waitHeadlineOf, 
 import { splitHeadlineValue } from "@/lib/headlineSplit";
 // '혼잡' 경계는 운영자 설정(지도·대안·코스와 같은 눈금) — 이 보드만 0.75 로 등급을 매기면 같은 곳이 화면마다 다른 등급이 된다.
 import { useBusyThreshold } from "@/components/shell/PublicSettingsProvider";
+import { usePolling } from "@/lib/usePolling";
 
 // 시설 종류 이모지 — course/page.tsx TYPE_OPTIONS 와 동일 매핑(레포 전역 관례 통일).
 const TYPE_EMOJI: Record<string, string> = {
@@ -191,6 +192,8 @@ interface Sector {
 interface BoardRun {
   id: number;
   controller: AbortController;
+  /** 끝난 시각. 도는 중(예약된 자동 재시도 포함)이면 null. */
+  endedAt: number | null;
 }
 
 // 대표 카드의 사진 자리(고정 높이 112px). 아래에는 늘 장소 표지(PlacePhotoFallback)가 깔려 있고, 사진이 있으면
@@ -706,7 +709,8 @@ export default function WaitingBoardPage() {
   //   · /congestion/estimates : 공영주차 실측 + 관광 통계로 만든 시설별 혼잡 추정(0~1)
   //   · /area-demand/forecast : 앞으로 6시간 정시별 권역 주차 수요 전망(한산해지는 시각의 근거)
   // 둘 다 실패해도 보드는 내장 시간대 곡선으로 계속 세 숫자를 보여준다(빈칸 금지).
-  const [estimateLevels, setEstimateLevels] = useState<Record<string, number>>({});
+  // 추정은 원본(관측 시각 포함)을 두고 아래에서 그릴 때마다 60분을 본다 — 켜 둔 화면이 지난 추정을 '지금'으로 말하지 않게.
+  const [estimateById, setEstimateById] = useState<Record<string, unknown>>({});
   // 대표 카드마다 몇 번째 사진 후보를 띄우는지(깨진 사진은 건너뛴다). 보이는 사진 URL 과 그 출처는
   // 렌더 중에 이 커서에서 함께 계산한다 — 출처가 사진보다 한 커밋 늦게 따라오는 틈이 없다.
   const [photoCursors, setPhotoCursors] = useState<Record<string, PhotoCursor>>({});
@@ -723,7 +727,7 @@ export default function WaitingBoardPage() {
       return next === current || !next ? prev : { ...prev, [facilityId]: next };
     });
   }, []);
-  // 권역 수요 곡선은 **기준 시각별로** 따로 둔다(키: 'now' 또는 프리셋 시각 ms). 하나만 두면 프리셋을
+  // 권역 수요 곡선은 **기준 시각별로** 따로 둔다(키: curveBaseKey). 하나만 두면 프리셋을
   // 바꿨을 때 새 곡선이 비어 있는 동안 오늘 곡선이 남아 토요일 카드에 오늘의 '한산해지는 시각'이 붙었다.
   // 이미 받은 기준으로 돌아가면 다시 받지 않은 채 바로 그 곡선을 쓴다(깜빡임 없음).
   const [areaCurves, setAreaCurves] = useState<Record<string, AreaDemandCurve>>({});
@@ -740,35 +744,39 @@ export default function WaitingBoardPage() {
   const [nowMs, setNowMs] = useState<number | null>(null);
   useEffect(() => {
     setNowMs(Date.now());
-    const id = setInterval(() => setNowMs(Date.now()), 30 * 1000);
-    return () => clearInterval(id);
   }, []);
+  // 숨은 탭에서는 멈추고 돌아오면 바로 맞춘다(usePolling) — 아래 곡선 조회가 이 시계를 따른다.
+  usePolling(() => setNowMs(Date.now()), 30 * 1000);
   const effectiveBaseMs = baseAtMs ?? nowMs;
   // 대기·순서·한산 시각은 5분 박자로만 다시 센다(boardWaitBaseMs) — 도착 시각 글자만 위 30초 시계를 따른다.
   const waitBaseMs = baseAtMs ?? (nowMs === null ? null : boardWaitBaseMs(nowMs));
-  const baseKey = baseAtMs === null ? 'now' : String(baseAtMs);
+  const baseKey = curveBaseKey(baseAtMs, nowMs ?? 0);
+  // '지금' 곡선은 켜 둔 채 정시가 바뀌면 다시 받는다(세션 곡선도 정시마다 한 번이다). 가정 시각의 곡선은 한 번이면 된다.
+  const curveHour = baseAtMs === null && nowMs !== null ? Math.floor(nowMs / (60 * 60 * 1000)) : null;
   const areaCurve = curveForBase(areaCurves, baseKey);
 
-  useEffect(() => {
+  // 낡은 추정(60분)·어긋난 모양은 공용 파서가 거른다.
+  const estimateLevels = useMemo(() => {
+    const levels: Record<string, number> = {};
+    if (nowMs === null) return levels;
+    for (const [facilityId, raw] of Object.entries(estimateById)) {
+      const parsed = parseCongestionEstimate(raw, new Date(nowMs));
+      if (parsed) levels[facilityId] = parsed.level;
+    }
+    return levels;
+  }, [estimateById, nowMs]);
+  const loadEstimates = useCallback(async () => {
     // 추정 피드는 경주 공영주차·관광 통계로 만든 값이다 — 그 기능이 꺼진 지역(내부 검증 지역)에서는 묻지 않는다.
     if (!pack.features.estimates) return;
-    let alive = true;
-    void (async () => {
-      try {
-        // 지도 · 대안 화면과 같은 피드 스냅숏(세션 공용, lib/areaNow.ts) — /main 에서 방금 받았으면 GET 을 다시 보내지 않는다.
-        const feed = await loadSharedCongestionEstimates();
-        if (!alive || !feed?.available) return;
-        const next: Record<string, number> = {};
-        // 신선도(60분)·모양 검증은 공용 파서에 맡긴다 — 낡은 추정으로 '지금'을 말하지 않는다.
-        for (const [facilityId, raw] of Object.entries(feed.estimates ?? {})) {
-          const parsed = parseCongestionEstimate(raw);
-          if (parsed) next[facilityId] = parsed.level;
-        }
-        setEstimateLevels(next);
-      } catch { /* 추정 피드 없음 — 아래 폴백(권역 수요·상대지수)으로 계산한다 */ }
-    })();
-    return () => { alive = false; };
+    try {
+      // 지도 · 대안 화면과 같은 피드 스냅숏(세션 공용, lib/areaNow.ts) — /main 에서 방금 받았으면 GET 을 다시 보내지 않는다.
+      const feed = await loadSharedCongestionEstimates();
+      if (feed?.available) setEstimateById(estimatesFromFeed(feed));
+    } catch { /* 추정 피드 없음 — 직전 원본은 60분 판정에 맡기고, 그 뒤에는 폴백(권역 수요·상대지수)으로 계산한다 */ }
   }, [pack.features.estimates]);
+  useEffect(() => { void loadEstimates(); }, [loadEstimates]);
+  // 주차 원본 수집이 10분 박자라 그보다 자주 물어도 같은 값이다.
+  usePolling(loadEstimates, 10 * 60 * 1000);
 
   // 내부 검증 지역의 '지금 이 일대' — 지역 중심에서 가장 가까운 지금 구역(lib/areaNow nearestCurrentZone). 경주는 묻지 않는다.
   const [areaZone, setAreaZone] = useState<AreaNowZone | null>(null);
@@ -803,7 +811,7 @@ export default function WaitingBoardPage() {
       setAreaCurves((prev) => mergeAreaCurve(prev, baseKey, curve));
     })();
     return () => { alive = false; controller.abort(); };
-  }, [baseAtMs, baseKey, presetHydrated, pack.features.areaDemandForecast]);
+  }, [baseAtMs, baseKey, curveHour, presetHydrated, pack.features.areaDemandForecast]);
 
   // 카드 한 장의 세 숫자. 렌더 중 여러 번 불리므로 순수 계산만 한다(네트워크 없음).
   const waitOf = useCallback(
@@ -837,7 +845,8 @@ export default function WaitingBoardPage() {
   const serviceUnavailableRetriedRef = useRef(false);
   // 스테일-우선: 화면에 결과가 이미 있으면(캐시 또는 직전 성공) 이후 조회는 조용히 돌고,
   // 실패해도 에러 화면으로 갈아치우지 않는다. preset 이 바뀌면 로더를 다시 보여준다.
-  const hasRenderedResultsRef = useRef(false);
+  // 값은 그 결과를 **받은 시각**(캐시면 저장된 시각), 화면에 결과가 없으면 null.
+  const boardReceivedAtRef = useRef<number | null>(null);
   const renderedPresetRef = useRef<string | null>(null);
   // 화면이 지금 가리키는 가정 시각. 조회 도중 프리셋이 바뀌면 옛 조회는 남은 유형을 묻지 않고 결과도 버린다 —
   // 늦게 끝난 옛 조회가 새 배지 아래에 옛 시각의 보드를 그리거나 캐시에 옛 프리셋을 남기지 않게.
@@ -858,7 +867,7 @@ export default function WaitingBoardPage() {
       if (!Array.isArray(cached.sectors) || cached.sectors.length === 0) return;
       if (typeof cached.savedAt !== "number" || Date.now() - cached.savedAt > BOARD_CACHE_MAX_AGE_MS) return;
       if ((cached.preset ?? "now") !== getStoredAssumedPreset()) return; // 다른 가정 시각의 결과는 안 보여준다
-      hasRenderedResultsRef.current = true;
+      boardReceivedAtRef.current = cached.savedAt;
       renderedPresetRef.current = cached.preset ?? "now";
       setSectors(cached.sectors);
       setLoading(false); // 이후 fetchBoard 가 백그라운드로 갱신
@@ -875,11 +884,12 @@ export default function WaitingBoardPage() {
   );
 
   // continued: 같은 run 의 자동 재시도만 넘긴다. 없으면 새 run 을 열고 이전 run 을 끊는다.
-  const fetchBoard = useCallback(async (continued?: BoardRun) => {
+  // timed: 켜 둔 화면의 한 시간 새로고침 — 전부 실패하면 곧바로 되묻지 않는다(다음 시도가 5분 뒤에 있다).
+  const fetchBoard = useCallback(async (continued?: BoardRun, timed = false) => {
     let run = continued;
     if (!run) {
       boardRunRef.current?.controller.abort();
-      run = { id: (boardRunRef.current?.id ?? 0) + 1, controller: new AbortController() };
+      run = { id: (boardRunRef.current?.id ?? 0) + 1, controller: new AbortController(), endedAt: null };
       boardRunRef.current = run;
     }
     const thisRun = run;
@@ -892,19 +902,26 @@ export default function WaitingBoardPage() {
     setPartialBoard(null);
     // 화면에 같은 가정 시각의 결과가 이미 있으면 조용한 새로고침(로더 생략) — 스테일-우선.
     // 다른 프리셋을 불러오던 로더가 떠 있을 수 있으니 여기서 내린다: 화면의 보드가 곧 이 프리셋의 보드다.
-    const silentRefresh = hasRenderedResultsRef.current && renderedPresetRef.current === assumedPreset;
+    const silentRefresh = boardReceivedAtRef.current !== null && renderedPresetRef.current === assumedPreset;
     setLoading(!silentRefresh);
     setFailed(false);
     failedRef.current = false;
     const showFailed = () => {
+      thisRun.endedAt = Date.now();
       setFailed(true);
       failedRef.current = true;
       setSectors(null);
       setPartialBoard(null);
       setLoading(false);
       // 화면에 보드가 없다 — 이 프리셋으로 다시 와도 빈 화면에서 조용히 기다리지 않고 로더부터 보여 준다.
-      hasRenderedResultsRef.current = false;
+      boardReceivedAtRef.current = null;
       renderedPresetRef.current = null;
+    };
+    // 조용한 새로고침이 실패했다 — 화면의 보드를 그대로 둔다(에러로 갈아치우지 않는다).
+    const keepBoard = () => {
+      thisRun.endedAt = Date.now();
+      setPartialBoard(null);
+      setLoading(false);
     };
 
     // 4유형을 병렬 조회하되 allSettled 로 부분 실패를 흡수한다 — 일부만 살아 있어도 나머지 섹터는 채운다.
@@ -928,7 +945,7 @@ export default function WaitingBoardPage() {
         setTimeout(() => { void fetchBoard(thisRun); }, Math.min(5000, Math.max(2500, ensureAnonymousSession.retryInMs())));
         return;
       }
-      if (silentRefresh) { setPartialBoard(null); setLoading(false); return; } // 캐시 결과 유지
+      if (silentRefresh) return keepBoard();
       showFailed();
       return;
     }
@@ -957,7 +974,7 @@ export default function WaitingBoardPage() {
     // 호출은 콜드 경로(JWKS 캐시·풀 연결)에서 일시 503 이 나기 쉽고, 몇 초 뒤 단건 재시도는
     // 거의 통과한다(라이브 실측: 첫 호출만 503, 이후 전부 200). 섹터 하나가 비면 심사위원에겐
     // 구멍으로 보이므로 여기서 메운다.
-    if (results.some((r) => r.status === "rejected")) {
+    if (results.some((r) => r.status === "rejected") && (!timed || results.some((r) => r.status === "fulfilled"))) {
       if (stale()) return;
       await new Promise((resolve) => setTimeout(resolve, 2000));
       for (let i = 0; i < BOARD_TYPES.length; i++) {
@@ -987,6 +1004,7 @@ export default function WaitingBoardPage() {
     });
 
     if (!anySucceeded) {
+      if (timed) return keepBoard();
       const allServiceUnavailable = results.every(
         (result) => result.status === "rejected" && isServiceUnavailable(result.reason)
       );
@@ -997,7 +1015,7 @@ export default function WaitingBoardPage() {
           setTimeout(() => { void fetchBoard(thisRun); }, 500);
           return; // loading 유지 — 503 자동 재시도는 1회로 제한
         }
-        if (silentRefresh) { setPartialBoard(null); setLoading(false); return; } // 캐시 결과 유지 — 에러로 갈아치우지 않는다
+        if (silentRefresh) return keepBoard();
         showFailed();
         return;
       }
@@ -1009,7 +1027,7 @@ export default function WaitingBoardPage() {
         setTimeout(() => { void fetchBoard(thisRun); }, 2500);
         return; // loading 유지(스켈레톤) — 유예는 유한(1회)이라 무한 스켈레톤 아님
       }
-      if (silentRefresh) { setPartialBoard(null); setLoading(false); return; } // 캐시 결과 유지
+      if (silentRefresh) return keepBoard();
       showFailed();
       return;
     }
@@ -1018,15 +1036,17 @@ export default function WaitingBoardPage() {
     setSectors(nextSectors);
     setPartialBoard(null);
     setLoading(false);
-    hasRenderedResultsRef.current = true;
+    const endedAt = Date.now();
+    thisRun.endedAt = endedAt;
     renderedPresetRef.current = assumedPreset;
+    boardReceivedAtRef.current = endedAt; // 일부만 받았어도 한 시간 뒤에 다시 묻는다 — 한 유형이 계속 실패해도 5분마다 네 유형을 묻지 않게
     // 성공 결과를 캐시에 남긴다 — 다음 방문은 즉시 그리고 백그라운드 갱신(스테일-우선).
     // 남긴 이전 섹터가 있으면 저장하지 않는다 — 옛 섹터가 새 저장 시각을 달고 24시간 한도를 넘겨 살지 않게.
     if (silentRefresh && results.some((r) => r.status !== "fulfilled")) return;
     try {
       window.localStorage.setItem(
         BOARD_CACHE_KEY,
-        JSON.stringify({ sectors: nextSectors, savedAt: Date.now(), preset: assumedPreset }),
+        JSON.stringify({ sectors: nextSectors, savedAt: endedAt, preset: assumedPreset }),
       );
     } catch { /* 저장소 차단/용량 — 캐시 없이도 동작 동일 */ }
     // assumedPreset 이 바뀌면 새 가정 시각으로 다시 조회한다(나머지는 ref/마운트 1회 캡처).
@@ -1041,6 +1061,13 @@ export default function WaitingBoardPage() {
     void fetchBoard();
     return () => boardRunRef.current?.controller.abort();
   }, [fetchBoard, presetHydrated]);
+
+  // 켜 둔 '지금' 보드는 받은 지 한 시간이 지나면 조용히 다시 받는다 — 도착 전망·대기 분·오늘 휴무는 받은 때의 답이다.
+  // 박자는 위 30초 시계(숨은 탭에서는 멈추고 돌아오면 바로). 가정 시각은 묻지 않는다 — 정해 둔 시각에 대한 답이라 '지금'이라고 말하지 않는다.
+  useEffect(() => {
+    if (nowMs === null || assumedPreset !== "now") return;
+    if (boardRefetchDue(nowMs, boardReceivedAtRef.current, boardRunRef.current?.endedAt ?? null)) void fetchBoard(undefined, true);
+  }, [nowMs, assumedPreset, fetchBoard]);
 
   // 자가 회복(I22): 익명 세션이 나중에 생기면(SessionBootstrap 이 다음 창에 다시 물어 성공) 실패 화면의 보드를
   // 스스로 다시 채운다 — '다시 시도'를 누르거나 새로고침하지 않아도 된다. 실패 화면일 때만(failedRef).
@@ -1064,7 +1091,17 @@ export default function WaitingBoardPage() {
   // 화면에 보이는 섹션만 본다: 로딩 중에는 이 프리셋의 부분 섹션(없으면 로더 — 칩도 없다), 다 찬 뒤에는 보드.
   // 로더 뒤에 남은 옛 프리셋 보드의 최단 대기가 새 배지 옆에 서지 않는다. 섹션이 늘수록 칩은 내려가기만 한다.
   const partialSectors = partialBoard?.preset === assumedPreset ? partialBoard.sectors : null;
-  const shownSectors = loading ? partialSectors : sectors;
+  const visibleSectors = loading ? partialSectors : sectors;
+  // 추정이 끊기면 카드는 추천을 받은 때의 주변 수요로 말한다 — 그 실시간 주차 관측도 같은 60분까지만 '지금'이다.
+  const shownSectors = useMemo(() => {
+    const expired = (row: BoardRow) =>
+      nowMs !== null && row.areaDemandMode === "live" &&
+      nowMs - Date.parse(row.areaDemandParkingEvidence?.observedAt ?? "") > ESTIMATE_MAX_AGE_MS;
+    return visibleSectors?.map((sector) => ({
+      ...sector,
+      rows: sector.rows.map((row) => (expired(row) ? { ...row, areaDemandLevel: null, arrivalAction: null } : row)),
+    })) ?? null;
+  }, [visibleSectors, nowMs]);
   const bestWait = (() => {
     if (!shownSectors) return null;
     let best: { minutes: number; estimated: boolean } | null = null;
@@ -1093,7 +1130,7 @@ export default function WaitingBoardPage() {
   // 도착 중인 섹션으로 판정하면 섹션이 올 때마다 카드 문구가 뒤집힌다. 줄 세우기는 그대로다(같은 waitHeadlineKey).
   // 다수결(리뷰 10-07): 카드의 80% 이상이 같은 등급이면 그 등급을 한 줄로 말하고, 다른 등급의 카드만 자기 등급을 남긴다
   // (23장 '보통' 사이의 '여유' 한 장이 곧 '여기는 덜 붐벼요' 다 — lib/boardOrder.boardCrowdMembers).
-  const committedSectors = loading ? null : sectors;
+  const committedSectors = loading ? null : shownSectors;
   const gradedRows: string[] = [];
   const uniformLevels: number[] = [];
   const gradedCalmHours: (number | null)[] = [];

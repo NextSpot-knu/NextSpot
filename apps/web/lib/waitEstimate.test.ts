@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   arrivalHourOf,
+  boardRefetchDue,
   boardWaitBaseMs,
   calmAfterClose,
   compareWaitMinutes,
@@ -292,6 +293,19 @@ for (const input of [
       assert.doesNotMatch(text, /한산|calm|空い|すいて|清静|空闲/i, `${locale}: 한산 시각 없는 머리글이 한산을 말한다 — ${text}`);
     }
   }
+}
+
+// --- 켜 둔 보드를 다시 받을 때 ----------------------------------------------------------
+{
+  const MIN = 60_000;
+  const t = BASE_AT.getTime();
+  assert.equal(boardRefetchDue(t + 59 * MIN, t, t), false, '한 시간 안인데 다시 받는다');
+  assert.equal(boardRefetchDue(t + 60 * MIN, t, t), true, '한 시간이 지났는데 받지 않는다');
+  assert.equal(boardRefetchDue(t + 90 * MIN, t, null), false, '받는 중인데 또 받는다');
+  assert.equal(boardRefetchDue(t + 64 * MIN, t, t + 60 * MIN), false, '실패한 뒤 5분을 쉬지 않는다');
+  assert.equal(boardRefetchDue(t + 65 * MIN, t, t + 60 * MIN), true, '실패한 뒤 5분이 지났는데 받지 않는다');
+  assert.equal(boardRefetchDue(t + 3 * 60 * MIN, t, t + 178 * MIN), false, '저장본(3시간 전)이라도 방금 실패했으면 쉰다');
+  assert.equal(boardRefetchDue(t + 90 * MIN, null, t), false, '화면에 보드가 없는데 조용히 받는다');
 }
 
 // --- 5분 박자 기준 시각 · 도착 시각 -------------------------------------------------------

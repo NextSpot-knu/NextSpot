@@ -406,6 +406,9 @@ function RecommendContent() {
   const recommendationsRef = useRef<RecommendationResponse[]>([]);
   const repromptCountRef = useRef(0);
   const startingRef = useRef(false);
+  // 발화 번호 — 브라우저는 끊긴 발화에도 나중에 onerror 를 낸다. 멈췄거나 새로 말했으면 옛 발화의 다음 동작을 버린다(공용 훅과 같다).
+  const speakSeqRef = useRef(0);
+  const speechEndRef = useRef<(() => void) | null>(null); // 지금 하는 말의 다음 할 일(한 번만 돈다)
 
   // 상태와 ref를 동시에 갱신(비동기 콜백에서 stale 값 방지).
   const setVoice = (s: "idle" | "speaking" | "listening" | "thinking") => {
@@ -418,6 +421,7 @@ function RecommendContent() {
   };
   // 음성 비서 즉시 정리(수동 조작/언마운트/모달 전환/새 추천 도착 시). 후속 헬퍼에 의존하지 않게 위쪽에 정의.
   const quietAssistant = () => {
+    speakSeqRef.current++;
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
     try { assistantRecRef.current?.abort?.(); } catch { /* noop */ }
     if (listenTimeoutRef.current) { clearTimeout(listenTimeoutRef.current); listenTimeoutRef.current = null; }
@@ -481,15 +485,8 @@ function RecommendContent() {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
-  // 언마운트 시 정리(발화/인식/타이머).
-  useEffect(() => {
-    return () => {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
-      try { assistantRecRef.current?.abort?.(); } catch { /* noop */ }
-      if (listenTimeoutRef.current) clearTimeout(listenTimeoutRef.current);
-      if (speakFollowupRef.current) clearTimeout(speakFollowupRef.current);
-    };
-  }, []);
+  // 언마운트 시 정리 — 상태(idle)까지 돌려야 끊긴 듣기의 늦은 onerror 가 떠난 화면에서 다시 묻지 않는다.
+  useEffect(() => () => quietAssistant(), []);
 
   // Load User ID
   useEffect(() => {
@@ -1129,10 +1126,17 @@ function RecommendContent() {
   // 고른 언어로 말하고 듣는다(계획 B5 I21) — 영어 화면에서 한국어 목소리가 영어 문장을 읽던 문제.
   const speechLang = speechLangFor(locale);
 
-  // 한 문장 발화. 상태 전이는 호출자가 관리. onEnd는 정상/오류/미지원/음소거 모두에서 호출(흐름 보장).
+  // 한 문장 발화. 상태 전이는 호출자가 관리. onEnd는 정상/오류/미지원/음소거 모두에서 호출(흐름 보장) — 멈췄거나 새 발화로 바뀐 것만 뺀다.
   const speak = (text: string, onEnd?: () => void) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window) || mutedRef.current) {
+    const seq = ++speakSeqRef.current;
+    const end = () => {
+      if (seq !== speakSeqRef.current) return;
+      speakSeqRef.current++;
       onEnd?.();
+    };
+    speechEndRef.current = end;
+    if (typeof window === "undefined" || !("speechSynthesis" in window) || mutedRef.current) {
+      end();
       return;
     }
     try {
@@ -1143,11 +1147,11 @@ function RecommendContent() {
       u.pitch = 1.0;
       const v = pickVoice(voicesRef.current || [], speechLang);
       if (v) u.voice = v;
-      u.onend = () => onEnd?.();
-      u.onerror = () => onEnd?.();
+      u.onend = end;
+      u.onerror = end;
       window.speechSynthesis.speak(u);
     } catch {
-      onEnd?.();
+      end();
     }
   };
 
@@ -1169,6 +1173,7 @@ function RecommendContent() {
   };
 
   const finishAssistant = (text?: string) => {
+    speakSeqRef.current++;
     clearListenTimeout();
     if (speakFollowupRef.current) { clearTimeout(speakFollowupRef.current); speakFollowupRef.current = null; }
     try { assistantRecRef.current?.abort?.(); } catch { /* noop */ }
@@ -1393,13 +1398,7 @@ function RecommendContent() {
       startAssistant();
       return;
     }
-    // 발화 중 탭 = 바지인(말 끊고 바로 듣기)
-    if (voiceStateRef.current === "speaking") {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
-      startAssistantListening();
-      return;
-    }
-    quietAssistant();
+    quietAssistant(); // 어떤 상태든 멈춘다 — 이름이 '음성 안내 정지' 다(지도 화면과 같다)
   };
 
   const toggleAssistantMute = () => {
@@ -1408,11 +1407,7 @@ function RecommendContent() {
     setAssistantMuted(next);
     if (next && typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
-      // 발화 중 음소거 시 utterance.onend가 안 와 흐름이 멈출 수 있으니 곧바로 듣기로 전환(STT는 유지).
-      if (voiceStateRef.current === "speaking") {
-        if (speakFollowupRef.current) { clearTimeout(speakFollowupRef.current); speakFollowupRef.current = null; }
-        startAssistantListening();
-      }
+      speechEndRef.current?.(); // 끊긴 말의 다음 할 일(듣기 · 다음 카드 · 길안내)만 잇는다 — 끊김 신호가 늦거나 안 오는 브라우저가 있다
     }
   };
 

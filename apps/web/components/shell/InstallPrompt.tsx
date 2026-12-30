@@ -17,12 +17,11 @@
 //   - iOS Safari: beforeinstallprompt 자체가 없는 플랫폼이라 조건 충족 시 배너를 바로 띄우고,
 //     '설치' 탭 시 프로그래밍적 설치 대신 '공유 → 홈 화면에 추가' 안내 시트(3단계 텍스트 도식)를 연다.
 //
-// 팔레트·포털·모션 관례는 FestivalBanner/VisitCheckCard 를 따른다(한지 웜톤 + body 포털 + framer-motion).
+// 팔레트·포털·모션 관례는 FestivalBanner/VisitCheckCard 를 따른다(한지 웜톤 + body 포털). 움직임만 CSS 다 — 이 배너는 모든 화면에
+// 실리는 껍데기라 framer-motion 을 끌어오면 안 된다. 곡선은 lib/motion 의 sheetSpring 을 옮긴 값(궤적 차이 1% 이내).
 
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { sheetSpring } from '@/lib/motion';
 import { X, Share, SquarePlus, Smartphone } from 'lucide-react';
 import { useT } from '@/lib/i18n/I18nProvider';
 
@@ -174,80 +173,73 @@ export function InstallPrompt() {
 
   return createPortal(
     <>
-      <AnimatePresence>
-        <motion.div
-          key="install-prompt"
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 24 }}
-          transition={sheetSpring}
-          className="fixed z-[54] left-1/2 -translate-x-1/2 bottom-[calc(var(--tourist-nav-clearance)+8px+env(safe-area-inset-bottom))] w-full max-w-sm px-4"
-        >
-          <div className="relative bg-white/95 backdrop-blur-2xl border border-line rounded-3xl p-4 shadow-[0_8px_30px_rgba(43,35,32,0.16)]">
-            {/* 상단 장식 라인 */}
-            <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-gold/60 to-transparent" />
+      <div
+        className="install-prompt-in fixed z-[54] left-1/2 -translate-x-1/2 bottom-[calc(var(--tourist-nav-clearance)+8px+env(safe-area-inset-bottom))] w-full max-w-sm px-4"
+      >
+        <div className="relative bg-white/95 backdrop-blur-2xl border border-line rounded-3xl p-4 shadow-[0_8px_30px_rgba(43,35,32,0.16)]">
+          {/* 상단 장식 라인 */}
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-gold/60 to-transparent" />
 
-            <div className="flex items-start gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element -- 정적 export, 로컬 아이콘 에셋(unoptimized) */}
-              <img
-                src="/icon-192.png"
-                alt={t('install.iconAlt')}
-                width={40}
-                height={40}
-                className="w-10 h-10 shrink-0 rounded-xl border border-line shadow-sm"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-muk leading-snug break-keep">{t('install.title')}</p>
-                <p className="text-[11px] text-muk-soft mt-0.5 leading-snug break-keep">{t('install.subtitle')}</p>
-              </div>
-            </div>
-
-            <div className="flex gap-2 mt-3">
-              <button
-                type="button"
-                onClick={handleLater}
-                className="flex-1 bg-hanji-deep hover:bg-terracotta/10 hover:text-terracotta hover:border-terracotta/30 text-muk-soft font-bold py-2.5 rounded-2xl border border-line toss-pressable text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-              >
-                {t('install.later')}
-              </button>
-              <button
-                type="button"
-                onClick={handleInstall}
-                className="flex-1 bg-gradient-to-r from-gold to-terracotta hover:from-gold-deep hover:to-terracotta text-white font-bold py-2.5 rounded-2xl toss-pressable text-xs shadow-[0_4px_14px_rgba(193,85,59,0.25)] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-              >
-                {t('install.install')}
-              </button>
+          <div className="flex items-start gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element -- 정적 export, 로컬 아이콘 에셋(unoptimized) */}
+            <img
+              src="/icon-192.png"
+              alt={t('install.iconAlt')}
+              width={40}
+              height={40}
+              className="w-10 h-10 shrink-0 rounded-xl border border-line shadow-sm"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-muk leading-snug break-keep">{t('install.title')}</p>
+              <p className="text-[11px] text-muk-soft mt-0.5 leading-snug break-keep">{t('install.subtitle')}</p>
             </div>
           </div>
-        </motion.div>
-      </AnimatePresence>
 
-      {/* iOS 안내 시트 — '공유 → 홈 화면에 추가' 3단계를 아이콘+텍스트 도식으로 보여준다. */}
-      <AnimatePresence>
-        {showIosSheet && (
-          <motion.div
-            key="install-ios-sheet"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[61] flex items-end sm:items-center justify-center"
-          >
+          <div className="flex gap-2 mt-3">
             <button
               type="button"
-              aria-label={t('common.close')}
-              tabIndex={-1}
-              onClick={() => setShowIosSheet(false)}
-              className="absolute inset-0 bg-muk/40 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ y: 40, opacity: 0, scale: 0.98 }}
-              animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 40, opacity: 0, scale: 0.98 }}
-              transition={sheetSpring}
+              onClick={handleLater}
+              className="flex-1 bg-hanji-deep hover:bg-terracotta/10 hover:text-terracotta hover:border-terracotta/30 text-muk-soft font-bold py-2.5 rounded-2xl border border-line toss-pressable text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            >
+              {t('install.later')}
+            </button>
+            <button
+              type="button"
+              onClick={handleInstall}
+              className="flex-1 bg-gradient-to-r from-gold to-terracotta hover:from-gold-deep hover:to-terracotta text-white font-bold py-2.5 rounded-2xl toss-pressable text-xs shadow-[0_4px_14px_rgba(193,85,59,0.25)] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            >
+              {t('install.install')}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* iOS 안내 시트 — '공유 → 홈 화면에 추가' 3단계를 아이콘+텍스트 도식으로 보여준다.
+          닫는 움직임을 도중에 되돌릴 수 있게 DOM 에 두고 visibility 로 숨긴다(숨은 동안 포커스·화면 읽기 대상이 아니다). */}
+      {variant === 'ios' && (
+        <div
+          className={`fixed inset-0 z-[61] flex items-end sm:items-center justify-center transition-[opacity,visibility] duration-300 ease-[cubic-bezier(0.25,0.1,0.35,1)] ${
+            showIosSheet ? 'opacity-100' : 'invisible opacity-0'
+          }`}
+        >
+          <button
+            type="button"
+            aria-label={t('common.close')}
+            tabIndex={-1}
+            onClick={() => setShowIosSheet(false)}
+            className="absolute inset-0 bg-muk/40 backdrop-blur-sm"
+          />
+          {/* 움직임은 겉 틀에 준다 — 판의 .bg-hanji 는 globals.css 에서 색 전환(transition)을 따로 정해 여기 값을 덮는다. */}
+          <div
+            className={`relative w-full max-w-sm transition-[opacity,translate,scale] duration-[260ms] ease-[cubic-bezier(0.25,0.15,0.25,1)] ${
+              showIosSheet ? '' : 'opacity-0 translate-y-10 scale-[0.98]'
+            }`}
+          >
+            <div
               role="dialog"
               aria-modal="true"
               aria-labelledby="install-ios-sheet-title"
-              className="relative w-full max-w-sm bg-hanji border border-line rounded-t-3xl sm:rounded-3xl shadow-[0_-8px_40px_rgba(43,35,32,0.2)] sm:shadow-[0_20px_60px_rgba(43,35,32,0.25)] overflow-hidden"
+              className="relative bg-hanji border border-line rounded-t-3xl sm:rounded-3xl shadow-[0_-8px_40px_rgba(43,35,32,0.2)] sm:shadow-[0_20px_60px_rgba(43,35,32,0.25)] overflow-hidden"
             >
               <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-transparent via-gold/60 to-transparent" />
 
@@ -291,10 +283,10 @@ export function InstallPrompt() {
                   {t('install.iosConfirm')}
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </div>
+          </div>
+        </div>
+      )}
     </>,
     document.body,
   );

@@ -158,6 +158,15 @@ export function boardWaitBaseMs(nowMs: number): number {
   return Math.floor(nowMs / BOARD_WAIT_TICK_MS) * BOARD_WAIT_TICK_MS;
 }
 
+/**
+ * 켜 둔 '지금' 보드를 조용히 다시 받을 때인가 — 받은 지 한 시간이 지났을 때 한 번. 받는 중이면 아니고,
+ * 지난 조회가 실패로 끝났으면(받은 시각이 그대로다) 끝난 뒤 5분은 쉰다. 웹 app/waiting 과 앱 useWaitingBoard 가 같이 쓴다.
+ */
+export function boardRefetchDue(nowMs: number, receivedAt: number | null, lastRunEndedAt: number | null): boolean {
+  return receivedAt !== null && lastRunEndedAt !== null
+    && nowMs - receivedAt >= 60 * 60 * 1000 && nowMs - lastRunEndedAt >= 5 * 60 * 1000;
+}
+
 /** 도착 시각(KST 시, 0 이상 24 미만) — 기준 시각 + 이동 분. estimateWait 의 arrivalHour 와 같은 식. */
 export function arrivalHourOf(baseAt: Date, travelMinutes: number | null | undefined): number {
   const hour = kstHourOf(baseAt) + Math.max(0, finite(travelMinutes) ?? 0) / 60;

@@ -158,10 +158,7 @@ export function useVoiceAssistant<T>(opts: VoiceAssistantOptions<T>): VoiceAssis
     document.addEventListener("visibilitychange", onHide);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
-      try { recRef.current?.abort?.(); } catch { /* noop */ }
-      if (listenTimerRef.current) clearTimeout(listenTimerRef.current);
-      if (followupRef.current) clearTimeout(followupRef.current);
+      stop(); // 끊긴 발화·듣기의 이벤트는 떠난 뒤에 온다 — 상태까지 꺼 둬야 길안내·듣기로 이어지지 않는다
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -270,6 +267,7 @@ export function useVoiceAssistant<T>(opts: VoiceAssistantOptions<T>): VoiceAssis
     // 카드 없이 켠 세션도 명령·음식 요청은 받는다(item=null). 수락·다음·자세히는 카드가 있어야 뜻이 있다.
     const item = itemRef.current;
     setVoiceState("thinking");
+    const seq = speakSeqRef.current;
     repromptRef.current = 0;
     const o = optsRef.current;
     const utterance = alts[0] || "";
@@ -280,8 +278,8 @@ export function useVoiceAssistant<T>(opts: VoiceAssistantOptions<T>): VoiceAssis
     } catch {
       turn = { action: "unknown" }; // 해석/네트워크 실패 → 키워드 추측 없이 재질문
     }
-    if ((stateRef.current as VoiceState) === "idle") return; // 해석 대기(await) 중 취소/정지됐으면 중단
-    if (itemRef.current !== item) return; // 해석 중 카드가 바뀌었으면(새 카드 narrate 중) 이 턴 폐기(stale)
+    // 기다리는 사이 멈췄거나 새로 말했으면(같은 카드에서 다시 켬 · 새 카드 읽기) 이 답은 버린다 — 둘 다 번호를 올린다.
+    if (seq !== speakSeqRef.current) return;
     const spokenText = serverSpoken(turn.spoken);
     const needsItem = ["accept", "next", "reject", "negative", "details"].includes((turn.action || "").toLowerCase());
     if (!item && needsItem && !pendingSuggestionRef.current) { reprompt(); return; }

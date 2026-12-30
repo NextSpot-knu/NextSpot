@@ -74,6 +74,11 @@ export function forecastArrivalTimes(baseAt: Date, nowMs: number): ForecastArriv
   return out;
 }
 
+/** 곡선의 기준 시각 키 — 가정 시각이면 그 시각, 지금이면 KST 날짜까지. 곡선은 시(0~23)만 들고 있어 날짜가 없으면 내일 어제 곡선이 쓰인다. */
+export function curveBaseKey(baseAtMs: number | null, nowMs: number): string {
+  return baseAtMs === null ? `now:${new Date(nowMs + KST_OFFSET_MS).toISOString().slice(0, 10)}` : String(baseAtMs);
+}
+
 /** 기준 시각별로 모아 둔 곡선에서 지금 기준의 것만 꺼낸다. 다른 기준의 곡선은 절대 쓰지 않는다. */
 export function curveForBase(curves: Record<string, AreaDemandCurve>, baseKey: string): AreaDemandCurve | null {
   const curve = Object.prototype.hasOwnProperty.call(curves, baseKey) ? curves[baseKey] : undefined;
@@ -82,7 +87,7 @@ export function curveForBase(curves: Record<string, AreaDemandCurve>, baseKey: s
 
 /**
  * 새로 받은 곡선을 기준 시각별 맵에 넣는다. 순수 함수 — 바뀔 것이 없으면 prev 를 그대로 돌려준다.
- * - 빈 재조회(예: 프리셋을 바꿨다 돌아왔는데 전망 서버가 5xx)는 같은 기준의 좋은 곡선을 지우지 않는다.
+ * - 일부 시각만 받거나 빈 재조회(예: 프리셋을 바꿨다 돌아왔는데 전망 서버가 5xx)는 같은 기준에서 받아 둔 시각을 지우지 않는다.
  * - 그 기준에 아직 아무것도 없으면 빈 곡선도 넣는다('알고 보니 없음' — 다시 묻지 않고 내장 곡선을 쓴다).
  * - 다른 기준의 곡선은 건드리지 않는다.
  */
@@ -93,7 +98,7 @@ export function mergeAreaCurve(
 ): Record<string, AreaDemandCurve> {
   const known = Object.prototype.hasOwnProperty.call(prev, baseKey);
   if (Object.keys(curve).length === 0 && known) return prev;
-  return { ...prev, [baseKey]: curve };
+  return { ...prev, [baseKey]: known ? { ...prev[baseKey], ...curve } : curve };
 }
 
 /**

@@ -61,18 +61,21 @@ void (async () => {
     await apiClient.get('/api/v1/freshness', { region: 'testbed' });
     setActiveRegion('testbed');
     await apiClient.get('/api/v1/freshness', { region: PUBLIC_REGION_ID });
+    await apiClient.get('/api/v1/account/me', { region: PUBLIC_REGION_ID });
   } finally {
     globalThis.fetch = realFetch;
     setActiveRegion(PUBLIC_REGION_ID);
   }
-  assert.equal(seen.length, 5);
+  assert.equal(seen.length, 6);
   assert.equal(seen[3].get(REGION_HEADER), 'testbed', '요청에 준 지역이 헤더로 가지 않았다');
   assert.equal(seen[4].has(REGION_HEADER), false, '경주로 준 요청에 지금 지역(내부) 헤더가 붙었다');
   assert.equal(seen[0].has(REGION_HEADER), false, '경주 요청에 지역 헤더가 붙었다');
   assert.equal(seen[1].get(REGION_HEADER), 'testbed');
   assert.equal(seen[2].has(REGION_HEADER), false, '경주로 돌아온 뒤에도 지역 헤더가 남았다');
-  // 경주 요청의 헤더 집합은 지역 기능 전과 같다(Content-Type 만 — 테스트 환경에는 세션이 없다).
-  assert.deepEqual([...seen[0].keys()].sort(), ['content-type']);
+  // 경주의 공개 조회는 머리글이 하나도 없다(사전 요청이 없다). 그 밖의 경주 요청은 지역 기능 전과 같다
+  // (Content-Type 만 — 테스트 환경에는 세션이 없다).
+  assert.deepEqual([...seen[0].keys()], []);
+  assert.deepEqual([...seen[5].keys()], ['content-type']);
   console.log('regionHeaders request() wiring passed');
 })().catch((err) => {
   console.error(err);

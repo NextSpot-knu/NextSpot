@@ -7,7 +7,7 @@ import type { Locale } from "./i18n/config";
 import { ensureAnonymousSession } from "./anonymousSession";
 import { uniqueSyntheticRecommendationIds } from "./recommendationIds";
 import { ttlPromiseCache } from "./ttlPromiseCache";
-import { getActiveRegion } from "./regionRuntime";
+import { getActiveRegion, isPublicRegion } from "./regionRuntime";
 import { regionRequestHeaders } from "./regionHeaders";
 import {
   asksForStroller,
@@ -147,23 +147,46 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
   region?: string;
 }
 
-async function request(path: string, options: RequestOptions = {}) {
-  // 1. Supabase JWT 토큰 추출
-  const { data: { session } } = await supabase.auth.getSession();
-  const token = session?.access_token;
+/**
+ * 서버가 로그인도 지역 머리글도 보지 않는 조회. Content-Type(json)·Authorization 이 붙으면 브라우저가 요청마다
+ * CORS 사전 요청(OPTIONS)을 먼저 보내므로, 이 경로들은 세션을 기다리지 않고 머리글 없이 보낸다.
+ * **정확한 경로만**(질의 제외) 적는다. 서버 쪽 짝은 apps/api/tests/structure/test_public_web_reads.py 가 잠근다.
+ */
+const PUBLIC_GET_PATHS: ReadonlySet<string> = new Set([
+  "/api/v1/infrastructures",
+  "/api/v1/congestion/estimates",
+  "/api/v1/freshness",
+  "/api/v1/system/public-settings",
+  "/api/v1/weather",
+  "/api/v1/restrooms",
+  "/api/v1/events",
+  "/api/v1/area-demand/forecast",
+  "/api/v1/area-demand/parking-lots",
+  "/predict/golden-hour",
+]);
 
+async function request(path: string, options: RequestOptions = {}) {
   const headers = new Headers(options.headers);
-  headers.set("Content-Type", "application/json");
-  if (token) {
-    // Authorization 을 덮어쓰는 프록시 뒤에 놓일 경우를 대비해 Supabase JWT 를
-    // X-Supabase-Authorization 으로도 함께 실어 보낸다(백엔드 get_current_user 가
-    // X-(Forwarded|Supabase)-Authorization 을 우선 확인한다).
-    //
-    // 지금 배포에는 그런 프록시가 없다 — Vercel 정적 export → Render 직접 호출이다.
-    // 20줄 위 주석이 "대회용 API Gateway 경유는 제거됨" 이라고 적어 둔 그것이고, 예전 이 자리
-    // 주석은 반대로 "프로덕션은 게이트웨이 경유" 라고 단언해 서로 어긋나 있었다.
-    headers.set("Authorization", `Bearer ${token}`);
-    headers.set("X-Supabase-Authorization", `Bearer ${token}`);
+  // 내부 지역을 보는 동안은 지역 머리글 때문에 어차피 사전 요청이 생긴다 — 예전 길 그대로 보낸다.
+  const isPublicRead = options.method === "GET" && PUBLIC_GET_PATHS.has(path.split("?", 1)[0])
+    && isPublicRegion(options.region ?? getActiveRegion());
+  if (!isPublicRead) {
+    // 1. Supabase JWT 토큰 추출
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token;
+
+    headers.set("Content-Type", "application/json");
+    if (token) {
+      // Authorization 을 덮어쓰는 프록시 뒤에 놓일 경우를 대비해 Supabase JWT 를
+      // X-Supabase-Authorization 으로도 함께 실어 보낸다(백엔드 get_current_user 가
+      // X-(Forwarded|Supabase)-Authorization 을 우선 확인한다).
+      //
+      // 지금 배포에는 그런 프록시가 없다 — Vercel 정적 export → Render 직접 호출이다.
+      // 이 파일 위쪽 주석이 "대회용 API Gateway 경유는 제거됨" 이라고 적어 둔 그것이고, 예전 이 자리
+      // 주석은 반대로 "프로덕션은 게이트웨이 경유" 라고 단언해 서로 어긋나 있었다.
+      headers.set("Authorization", `Bearer ${token}`);
+      headers.set("X-Supabase-Authorization", `Bearer ${token}`);
+    }
   }
   // 내부 지역을 보고 있을 때만 지역 헤더를 싣는다(lib/regionHeaders — 경주는 빈 객체라 요청이 오늘과 같다).
   for (const [name, value] of Object.entries(regionRequestHeaders(options.region ?? getActiveRegion()))) {

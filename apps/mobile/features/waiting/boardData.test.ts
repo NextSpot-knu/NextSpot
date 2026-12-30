@@ -6,6 +6,7 @@ import {
   boardMeasuredLevel,
   buildSector,
   displayWalkingMinutes,
+  dropStaleLiveDemand,
   estimateLevelOf,
   estimateLevelsOf,
   menusOf,
@@ -117,6 +118,27 @@ assert.equal(estimateLevelOf(null, NOW), null);
 // 60분 판정은 받은 때가 아니라 계산하는 때 — 같은 원본이 한 시간 뒤에는 사라진다
 assert.deepEqual(estimateLevelsOf({ a: est, b: null }, NOW), { a: 0.3 });
 assert.deepEqual(estimateLevelsOf({ a: est }, new Date(NOW.getTime() + 56 * 60_000)), {});
+
+// 실시간 주차로 만든 '주변 수요'도 60분 — 지난 행만 등급·출발 제안을 내리고, 지난 것이 없으면 받은 객체 그대로다
+{
+  const live = (id: string, mode: 'live' | 'forecast', observedAt: string | null): BoardRow => ({
+    ...base, facilityId: id, areaDemandLevel: 0.8, arrivalAction: 'choose_calmer',
+    areaDemandParkingEvidence: { level: 0.8, mode, observedAt, radiusM: 500 },
+  });
+  const board = [
+    { type: 'cafe', rows: [live('live', 'live', fresh), live('forecast', 'forecast', fresh), live('unknown', 'live', null)] },
+    { type: 'culture', rows: [{ ...base, facilityId: 'stats', areaDemandLevel: 0.4 }] },
+  ];
+  assert.equal(dropStaleLiveDemand(board, NOW.getTime()), board);
+  assert.equal(dropStaleLiveDemand(board, NOW.getTime() + 55 * 60_000), board); // 관측 뒤 딱 60분까지
+  const later = dropStaleLiveDemand(board, NOW.getTime() + 56 * 60_000)!;
+  assert.deepEqual(later[0].rows.map((r) => [r.areaDemandLevel, r.arrivalAction]), [[null, null], [0.8, 'choose_calmer'], [0.8, 'choose_calmer']]);
+  assert.equal(later[0].rows[0].areaDemandParkingEvidence, board[0].rows[0].areaDemandParkingEvidence);
+  assert.equal(later[0].rows[1], board[0].rows[1]); // 안 지난 행과 구역은 같은 객체
+  assert.equal(later[1], board[1]);
+  assert.equal(board[0].rows[0].areaDemandLevel, 0.8); // 원본은 그대로(캐시에는 받은 값이 간다)
+  assert.equal(dropStaleLiveDemand(null, NOW.getTime()), null);
+}
 
 // 일부 실패(undefined)는 이전 구역을 제자리에 남기고, 받았지만 0곳(null)은 뺀다
 {

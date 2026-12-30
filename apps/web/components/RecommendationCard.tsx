@@ -41,6 +41,8 @@ import { placeVisual } from '@/lib/placeVisual';
 import { categoryPhotoUrl } from '@/lib/categoryPhoto';
 import { isCompactMapViewportNow, useCompactMapViewport } from '@/lib/useCompactMapViewport';
 import { useRegion } from '@/lib/regionContext';
+import { fillPlaceTexts, overviewI18nOf } from '@/lib/placeTexts';
+import { usePlaceTexts } from '@/lib/usePlaceTexts';
 import { useKakaoMapsLoaded } from '@/lib/map/kakaoSdk';
 import { zoneEvidenceLines, zoneKeyGrade, type ZoneEvidence } from '@/lib/zoneEvidence';
 
@@ -820,13 +822,15 @@ export function RecommendationCard({
   // 내부 키까지 재귀적으로 camelCase 변환하므로 보통 overviewI18n 이지만, supabase 직접 폴백 경로는
   // 원본 snake_case 를 그대로 들고 올 수 있어 둘 다 지원한다(firstMenu/restDateRaw 와 동일 관례).
   // 현재 로케일이 ko 면 항상 원문(overview)만 쓴다 — 번역이 없어도 지금처럼 한국어 원문(기존 동작 불변).
-  const overviewI18n = (facility?.features?.overviewI18n ?? facility?.features?.overview_i18n) as
-    | Record<string, string>
-    | null
-    | undefined;
+  // 장소 목록은 두 글을 싣지 않는다 — 핀 · 검색으로 연 카드는 카드가 열릴 때 그 장소 한 행을 읽어 채운다(lib/usePlaceTexts).
+  const { texts: placeTexts, waiting: overviewWaiting } = usePlaceTexts(facility, {
+    locale, canRead: regionFeatures.supabaseFallback, detailsOpen: isExpanded,
+  });
+  const about = facility && fillPlaceTexts(facility, placeTexts);
+  const overviewI18n = overviewI18nOf(about?.features);
   const translatedOverview = locale !== 'ko' ? overviewI18n?.[locale] : undefined;
   // 실시간 조회 결과가 있으면 캐시값 위에 덧씌운다(값이 비면 캐시값 그대로 — 추가만).
-  const displayOverview = translatedOverview || liveDetail?.overview || facility?.overview;
+  const displayOverview = translatedOverview || liveDetail?.overview || about?.overview;
 
   // '실시간 정보 새로고침'(TourAPI live-detail) — contentid/contenttypeid 가 있는 TourAPI 적재분만 노출.
   // 계획 B2 3번: 카드 얼굴(사진 바로 아래)의 36px 버튼. 성공하면 '방금 갱신 · HH:MM' 과 짧은 알림, 상세를 열고
@@ -1809,10 +1813,11 @@ export function RecommendationCard({
           )}
 
           {/* 소개(TourAPI overview, 비-ko 로케일이면 배치 번역 우선) — 장소 판단에 충분하도록 6줄까지 표시. */}
-          {displayOverview && (
+          {(displayOverview || overviewWaiting) && (
             <div className={flashClass('overview')} data-refreshed={flashAttr('overview')}>
               <span className="text-muk-soft block text-[10px] font-bold mb-0.5">{t('card.about')}</span>
-              <p className="text-muk leading-relaxed line-clamp-6">{displayOverview}</p>
+              {/* 글을 받는 중이면 6줄 자리를 비워 둔다 — 글이 뜰 때 아래 주소 · 전화가 손 밑에서 밀리지 않게. */}
+              <p className={`text-muk leading-relaxed line-clamp-6 ${displayOverview ? '' : 'min-h-[6lh]'}`}>{displayOverview}</p>
             </div>
           )}
 

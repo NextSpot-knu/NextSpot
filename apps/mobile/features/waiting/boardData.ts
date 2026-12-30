@@ -153,6 +153,21 @@ export function estimateLevelsOf(estimates: Record<string, unknown>, now: Date):
   return levels;
 }
 
+/**
+ * 실시간 주차로 만든 '주변 수요'(등급·출발 제안)도 관측 뒤 60분까지만 '지금'이다(웹 waiting/page.tsx 의 shownSectors). 관광 통계·이력 전망은 그대로 둔다.
+ * 지난 행이 없는 구역과 보드는 받은 객체 그대로 돌려준다.
+ */
+export function dropStaleLiveDemand(sectors: Sector[] | null, nowMs: number): Sector[] | null {
+  const stale = ({ areaDemandParkingEvidence: parking }: BoardRow) =>
+    parking?.mode === 'live' && nowMs - Date.parse(parking.observedAt ?? '') > ESTIMATE_MAX_AGE_MS;
+  if (!sectors?.some((s) => s.rows.some(stale))) return sectors;
+  return sectors.map((s) =>
+    s.rows.some(stale)
+      ? { ...s, rows: s.rows.map((row) => (stale(row) ? { ...row, areaDemandLevel: null, arrivalAction: null } : row)) }
+      : s,
+  );
+}
+
 /** 소개글 — 비-ko 로케일이면 배치 번역(features.overview_i18n)을 먼저. 없으면 주소. */
 export function overviewOf(rec: RecommendationResponse, locale: string): string | null {
   const features = rec.facility.features ?? {};
