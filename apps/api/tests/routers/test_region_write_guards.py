@@ -447,7 +447,7 @@ def test_search_approve_of_a_seoul_place_is_422(client):
 
 
 def test_search_approve_does_not_reveal_whether_a_seoul_contentid_is_held(client):
-    """관리자(심사 계정 포함)가 승인 응답으로 개발자 전용 서울 묶음의 구성을 떠볼 수 없다 — 두 경우의 응답이 같다."""
+    """관리자가 승인 응답으로 개발자 전용 서울 묶음의 구성을 떠볼 수 없다 — 두 경우의 응답이 같다."""
     held, _, _ = _approve_held_seoul_contentid(client)
     unheld, _ = _approve_unheld_seoul_place(client)
     assert held.status_code == unheld.status_code

@@ -447,7 +447,6 @@ def test_developer_with_seoul_header_gets_only_seoul_candidates_with_zone_eviden
     ("tourist", {}),
     ("merchant", {}),
     ("admin", {}),
-    ("admin", {"email": authz.JUDGE_ADMIN_EMAIL}),  # 심사용 공유 계정
     ("tourist", {"is_anonymous": True}),
 ])
 def test_non_developer_seoul_header_resolves_to_gyeongju(client, role, kw):

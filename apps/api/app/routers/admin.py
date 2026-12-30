@@ -17,10 +17,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core.config import settings as app_settings
-from app.core.authz import ROLE_ADMIN, forbid_judge_admin, get_current_profile, require_role
+from app.core.authz import ROLE_ADMIN, get_current_profile, require_role
 from app.core.executors import run_admin_io
 from app.core.internal_accounts import filter_internal_roles, internal_ids_from_rows, is_internal_user
-from app.core.region import INTERNAL_REGIONS, PUBLIC_REGION, apply_region, run_region_scoped
+from app.core.region import INTERNAL_REGIONS, PUBLIC_REGION, apply_region
 from app.core.supabase import fetch_all_rows, supabase_admin
 from app.services import briefing_service, congestion_estimator_service, estimated_report_service
 from app.services import reference_snapshot
@@ -61,11 +61,6 @@ INQUIRY_STATUSES = {"new", "in_progress", "resolved"}  # inquiries.status CHECK 
 # ⚠️ 이 값은 CHECK 제약에 매여 있다. 마이그레이션 20260906120000 이 적용되지 않은 DB 에
 # 이 코드가 먼저 닿으면 오버라이드가 통째로 500 이 된다(배포 순서: 마이그레이션 먼저).
 _ADMIN_OVERRIDE_SOURCE = "admin_override"
-
-# 심사용 관리자 계정(authz.JUDGE_ADMIN_EMAIL)으로는 막는 쓰기 두 곳의 거부 문구.
-# 쿠폰 정책 슬라이더(PATCH /facilities/{id})는 기능설명서 F5 ⑤ 시연 경로라 막지 않는다.
-_JUDGE_SETTINGS_DETAIL = "심사용 계정에서는 전체 설정을 바꿀 수 없어요."
-_JUDGE_DELETE_DETAIL = "심사용 계정에서는 장소를 숨길 수 없어요."
 
 
 # =========================================================================
@@ -295,15 +290,13 @@ async def update_facility(facility_id: str, req: FacilityUpdate):
     fields = {k: v for k, v in req.model_dump().items() if v is not None}
     if not fields:
         raise HTTPException(status_code=422, detail="수정할 필드가 없습니다.")
-    def _write(with_region: bool) -> list[dict]:
+    def _write() -> list[dict]:
         # 공개 지역(경주) 시설만 고친다 — 서울(개발자 전용) 시설은 없는 시설과 같은 404(쿼리 안에서 거른다).
         query = supabase_admin.table("facilities").update(fields).eq("id", facility_id)
-        if with_region:
-            query = apply_region(query, PUBLIC_REGION)
-        return query.execute().data or []
+        return apply_region(query, PUBLIC_REGION).execute().data or []
 
     try:
-        rows = await run_admin_io(run_region_scoped, _write, region=PUBLIC_REGION)
+        rows = await run_admin_io(_write)
         if not rows:
             raise HTTPException(status_code=404, detail="해당 시설을 찾을 수 없습니다.")
         reference_snapshot.mark_dirty("facilities")
@@ -318,7 +311,7 @@ async def update_facility(facility_id: str, req: FacilityUpdate):
         raise HTTPException(status_code=500, detail="시설 수정에 실패했습니다.")
 
 
-@router.delete("/facilities/{facility_id}", dependencies=[Depends(forbid_judge_admin(_JUDGE_DELETE_DETAIL))])
+@router.delete("/facilities/{facility_id}")
 async def delete_facility(facility_id: str):
     # 행을 지우지 않고 숨긴다. 지우면 쿠폰·소유권·혼잡 기록이 함께 지워지고(CASCADE), 장소는 밤 적재가 새 id 로 다시 넣는다.
     def _mark_hidden(features: dict) -> None:
@@ -368,14 +361,12 @@ async def override_congestion(facility_id: str, req: CongestionOverride):
     # 1. 시설 존재 검증 + capacity 조회 (없는 facility_id 로의 FK 위반/유령 로그 방지)
     #    PK 단건 조회라 limit(1) 은 의도된 상한이다(페이지네이션 대상 아님).
     #    공개 지역(경주) 시설만 — 서울 시설은 404(쿼리 안에서 거른다. congestion_logs 트리거도 막는다).
-    def _read(with_region: bool) -> list[dict]:
+    def _read() -> list[dict]:
         query = supabase_admin.table("facilities").select("id, capacity").eq("id", facility_id)
-        if with_region:
-            query = apply_region(query, PUBLIC_REGION)
-        return query.limit(1).execute().data or []
+        return apply_region(query, PUBLIC_REGION).limit(1).execute().data or []
 
     try:
-        fac_rows = await run_admin_io(run_region_scoped, _read, region=PUBLIC_REGION)
+        fac_rows = await run_admin_io(_read)
     except Exception as e:
         logger.error("admin_congestion_lookup_failed", facility_id=facility_id, error=str(e))
         raise HTTPException(status_code=500, detail="혼잡도 설정에 실패했습니다.")
@@ -447,7 +438,7 @@ async def get_settings():
         raise HTTPException(status_code=500, detail="시스템 설정 조회에 실패했습니다.")
 
 
-@router.put("/settings", dependencies=[Depends(forbid_judge_admin(_JUDGE_SETTINGS_DETAIL))])
+@router.put("/settings")
 async def update_settings(req: SettingsUpdate):
     try:
         payload = req.model_dump()
@@ -479,26 +470,6 @@ class InquiryStatusUpdate(BaseModel):
     # 무제한 본문을 받아 둘 이유가 없다(초과는 422 로 즉시 되돌려 준다 — 잘라서 저장하면
     # 관리자가 쓴 것과 저장된 것이 달라진다).
     reply_body: str | None = Field(default=None, max_length=5000)
-
-
-def _is_missing_reply_columns(exc: Exception) -> bool:
-    """답변 컬럼(reply_body/replied_at/replied_by)이 아직 없는 DB인가.
-
-    마이그레이션(20260907091000)은 원격 SQL Editor 에서 사람이 적용한다 — 백엔드 배포가
-    먼저 나가는 순서가 실제로 가능하다. 그때 **문의 상태 변경까지 같이 죽으면 안 된다.**
-    이 오류만 골라내 status 만으로 한 번 더 시도하고, 답변이 저장되지 않았다는 사실을
-    응답(reply_saved=false)으로 알린다. account.py 의 _is_missing_requested_role 과 같은 방식이다.
-
-    두 가지 오류 문구를 모두 잡는다(실측):
-      · UPDATE 페이로드에 없는 컬럼  → PGRST204 "Could not find the 'reply_body' column
-        of 'inquiries' in the schema cache"
-      · SELECT 에 없는 컬럼          → 42703 "column inquiries.reply_body does not exist"
-    마이그레이션 적용을 확인하면 이 폴백은 지워도 된다.
-    """
-    text = str(exc).lower()
-    return any(column in text for column in ("reply_body", "replied_at", "replied_by")) and (
-        "pgrst204" in text or "42703" in text or "column" in text or "schema cache" in text
-    )
 
 
 @router.get("/inquiries")
@@ -535,13 +506,8 @@ async def update_inquiry_status(
 ):
     """문의 상태 변경 + (선택) 답변 본문 저장.
 
-    응답은 갱신된 행에 두 필드를 **덧붙여** 돌려준다 — 화면이 '무엇이 실제로 일어났는지'를
-    말할 수 있어야 하기 때문이다(이 화면의 결함이 정확히 그 지점이었다):
-      · reply_saved            — 답변 본문이 실제로 저장됐는가
-      · reply_unavailable_reason — 저장하지 못했다면 그 이유("schema_missing")
-
-    답변을 보내지 않았을 때(reply_body=None)는 reply_saved=false 지만 이유도 없다 —
-    '저장 실패' 가 아니라 '저장할 것이 없었다' 이므로 화면이 둘을 구분해야 한다.
+    응답은 갱신된 행에 reply_saved(이번 요청이 답변 본문을 저장했는가)를 **덧붙여** 돌려준다 —
+    화면이 '무엇이 실제로 일어났는지'를 말할 수 있어야 하기 때문이다(이 화면의 결함이 정확히 그 지점이었다).
     """
     if req.status not in INQUIRY_STATUSES:
         raise HTTPException(status_code=422, detail=f"status 는 {sorted(INQUIRY_STATUSES)} 중 하나여야 합니다.")
@@ -554,28 +520,14 @@ async def update_inquiry_status(
         payload["replied_at"] = datetime.now(timezone.utc).isoformat()
         payload["replied_by"] = profile["id"]
 
-    def _update(data: dict):
-        return supabase_admin.table("inquiries").update(data).eq("id", inquiry_id).execute()
-
     reply_saved = reply_body is not None
-    reply_unavailable_reason: str | None = None
     try:
-        res = await run_admin_io(_update, payload)
+        res = await run_admin_io(
+            supabase_admin.table("inquiries").update(payload).eq("id", inquiry_id).execute
+        )
     except Exception as exc:
-        if reply_body is not None and _is_missing_reply_columns(exc):
-            # 마이그레이션 미적용 DB — 상태 변경까지 같이 죽이지 않는다. 대신 답변이
-            # 저장되지 않았다는 사실을 반드시 응답에 실어 보낸다(조용한 성공 금지).
-            logger.warning("admin_inquiry_reply_column_missing", inquiry_id=inquiry_id)
-            reply_saved = False
-            reply_unavailable_reason = "schema_missing"
-            try:
-                res = await run_admin_io(_update, {"status": req.status})
-            except Exception as retry_exc:
-                logger.error("admin_inquiry_update_failed", inquiry_id=inquiry_id, error=str(retry_exc))
-                raise HTTPException(status_code=500, detail="문의 상태 변경에 실패했습니다.") from None
-        else:
-            logger.error("admin_inquiry_update_failed", inquiry_id=inquiry_id, error=str(exc))
-            raise HTTPException(status_code=500, detail="문의 상태 변경에 실패했습니다.") from None
+        logger.error("admin_inquiry_update_failed", inquiry_id=inquiry_id, error=str(exc))
+        raise HTTPException(status_code=500, detail="문의 상태 변경에 실패했습니다.") from None
 
     if not res.data:
         raise HTTPException(status_code=404, detail="해당 문의를 찾을 수 없습니다.")
@@ -585,11 +537,7 @@ async def update_inquiry_status(
         status=req.status,
         reply_saved=reply_saved,
     )
-    return {
-        **res.data[0],
-        "reply_saved": reply_saved,
-        "reply_unavailable_reason": reply_unavailable_reason,
-    }
+    return {**res.data[0], "reply_saved": reply_saved}
 
 
 # =========================================================================
@@ -886,15 +834,12 @@ def _fetch_internal_region_recommendation_ids(since: str) -> frozenset[str] | No
 
 
 def _fetch_public_facility_rows() -> list[dict]:
-    """model-trust 의 시설 전량 — 공개 지역(경주)만, 지역은 쿼리 안에서(region 컬럼 전이면 경주 폴백)."""
+    """model-trust 의 시설 전량 — 공개 지역(경주)만, 지역은 쿼리 안에서 건다."""
 
-    def _read(with_region: bool) -> list[dict]:
-        def _filters(query):  # range 페이지 경계 고정
-            return (apply_region(query, PUBLIC_REGION) if with_region else query).order("id")
+    def _filters(query):  # range 페이지 경계 고정
+        return apply_region(query, PUBLIC_REGION).order("id")
 
-        return fetch_all_rows(supabase_admin, "facilities", "id,name,type,is_active", _POSTGREST_PAGE_SIZE, _filters)
-
-    return run_region_scoped(_read, region=PUBLIC_REGION)
+    return fetch_all_rows(supabase_admin, "facilities", "id,name,type,is_active", _POSTGREST_PAGE_SIZE, _filters)
 
 
 @router.get("/model-trust")

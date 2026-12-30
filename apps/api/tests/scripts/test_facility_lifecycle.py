@@ -1,8 +1,7 @@
 # 폐업·표출중단 자동 감지(2차 기획 1위) — 신규 기능 테스트.
 #
 #   A. app.routers.infrastructures.fetch_active_facilities
-#      추천/코스/예측/시설목록이 공용으로 쓰는 is_active 필터 래퍼. is_active 컬럼이 아직 배포되지
-#      않은 상태(마이그레이션 미적용, PostgREST 42703)에서도 500 대신 필터 없이 폴백해야 한다.
+#      추천/코스/예측/시설목록이 공용으로 쓰는 is_active 필터 래퍼.
 #   B. scripts/ingest_tourapi.py 의 --sync 스텝(showflag 동기화)
 #      area_based_sync_list() 결과(showflag)를 facilities.is_active 에 반영 + app_events 기록.
 #
@@ -57,14 +56,13 @@ def _page(rows, rng):
 
 
 class _StatefulFacilitiesTable:
-    """.execute() 호출 횟수를 세고, raise_once 가 있으면 1회차만 그 예외를 던진다(폴백 재시도 검증용).
+    """.execute() 호출 횟수를 센다.
     그 외 체이닝 메서드(select/eq/gte/...)는 전부 self 를 반환해 흡수한다."""
 
     CAP = 1000  # PostgREST 단일 응답 상한 — 오류가 아니라 조용히 잘린 200 이 온다.
 
-    def __init__(self, rows, raise_once: Exception | None = None):
+    def __init__(self, rows):
         self.rows = rows
-        self._raise_once = raise_once
         self.call_count = 0
         self._range: tuple[int, int] | None = None
 
@@ -88,8 +86,6 @@ class _StatefulFacilitiesTable:
 
     def execute(self):
         self.call_count += 1
-        if self._raise_once is not None and self.call_count == 1:
-            raise self._raise_once
         rows = self.rows
         if self._range is not None:
             start, end = self._range
@@ -114,7 +110,7 @@ def _sync_payload(items: list[dict], total: int | None = None) -> dict:
 
 
 # =========================================================================
-# A. fetch_active_facilities — is_active 필터 적용 + 컬럼 부재 폴백
+# A. fetch_active_facilities — is_active 필터 적용
 # =========================================================================
 
 def test_fetch_active_facilities_applies_is_active_filter():
@@ -147,28 +143,8 @@ def test_fetch_active_facilities_applies_is_active_filter():
     assert ("order", "id") in recorded
 
 
-def test_fetch_active_facilities_falls_back_when_column_missing():
-    """is_active 컬럼 미배포(42703) → 필터 없이 재조회해 500 대신 전체 목록 반환(무중단 저하)."""
-    calls: list = []
-
-    def fake_fetch_all_rows(client, table, select, apply_filters=None):
-        if table != "facilities":  # 출처 표 조회는 세지 않는다
-            return []
-        calls.append(apply_filters)
-        if len(calls) == 1:
-            raise _missing_column_error()
-        return [{"id": "f1"}, {"id": "f2"}]
-
-    with patch.object(infrastructures, "fetch_all_rows", side_effect=fake_fetch_all_rows):
-        import asyncio
-        result = asyncio.run(infrastructures.fetch_active_facilities(object(), "*"))
-
-    assert result == [{"id": "f1"}, {"id": "f2"}]
-    assert len(calls) == 2  # 1차(필터 시도, 42703) → 2차(무필터 재조회)
-
-
 def test_fetch_active_facilities_reraises_unrelated_errors():
-    """is_active 무관 오류는 폴백하지 않고 그대로 전파(500 처리는 라우터의 기존 예외 핸들러 몫)."""
+    """오류는 그대로 전파(500 처리는 라우터의 기존 예외 핸들러 몫)."""
     def fake_fetch_all_rows(client, table, select, apply_filters=None):
         raise RuntimeError("network down")
 
@@ -176,29 +152,6 @@ def test_fetch_active_facilities_reraises_unrelated_errors():
         import asyncio
         with pytest.raises(RuntimeError, match="network down"):
             asyncio.run(infrastructures.fetch_active_facilities(object(), "*"))
-
-
-def test_infrastructures_endpoint_falls_back_when_column_missing_end_to_end():
-    """GET /api/v1/infrastructures 전체 경로: 컬럼 부재에도 500 이 아니라 200 + is_active=None."""
-    row = {
-        "id": "f1", "name": "시설", "type": "restaurant", "latitude": 35.8, "longitude": 129.2,
-        "capacity": 10, "operating_hours": None, "features": None,
-    }
-    fac_table = _StatefulFacilitiesTable([row], raise_once=_missing_column_error())
-    fake_client = _StatefulSupabase({"facilities": fac_table})
-
-    with patch.object(infrastructures, "supabase_client", fake_client), \
-         patch.object(infrastructures, "fetch_latest_congestion_for_all", new=AsyncMock(return_value={})):
-        app = FastAPI()
-        app.include_router(infrastructures.router)
-        client = TestClient(app)
-        res = client.get("/api/v1/infrastructures")
-
-    assert res.status_code == 200
-    body = res.json()
-    assert len(body) == 1
-    assert body[0]["is_active"] is None  # 값 조회 불가 — 지어내지 않고 정직하게 None
-    assert fac_table.call_count == 2
 
 
 class _FilteringFacilitiesTable(_StatefulFacilitiesTable):

@@ -1,13 +1,13 @@
 """서비스 지역(region) — 경주는 공개, 서울은 내부(개발자) 전용.
 
 `docs/SEOUL_TESTBED_PLAN.md` S3. 서울은 **역할이 developer 인 계정만** 볼 수 있는 두 번째 지역이다.
-관리자(admin)는 외부 정부 관제 역할이고 심사위원이 함께 쓰는 계정도 admin 이라 서울을 보지 않는다.
+관리자(admin)는 외부 정부 관제 역할이라 서울을 보지 않는다.
 관광객·사장님·게스트도 마찬가지다.
 
 ## 격리의 두 겹
   · DB — `facilities` 의 RESTRICTIVE 정책(`facilities_public_region_only`)이 브라우저 역할(anon·authenticated)에
     region='gyeongju' 행만 보여 준다. service_role 은 RLS 를 우회하므로 아래가 필요하다.
-  · API — service_role 로 시설을 읽는 곳은 **쿼리 안에서** region 을 건다(`apply_region` · `run_region_scoped`).
+  · API — service_role 로 시설을 읽는 곳은 **쿼리 안에서** region 을 건다(`apply_region`).
     읽은 뒤 dict 로 거르는 방식은 쓰지 않는다. 키가 없는 행(`facility_region(row) is None`)은 공개가 아니다.
 
 ## 요청의 지역은 서버가 정한다
@@ -15,17 +15,12 @@
 다시 판정한다(`resolve_request_region`). 헤더가 없으면 I/O 0회로 경주다 — 경주 경로는 이 모듈이 생기기 전과
 글자 하나 다르지 않게 돈다.
 
-## 컬럼이 아직 없을 때(배포 순서)
-API 가 마이그레이션보다 먼저 나가면 region 컬럼이 없어 42703 이 난다. 그때 경주는 필터 없이 다시 읽고
-(`facilities_region_column_missing_fallback` 경고), 다른 지역은 빈 결과다 — 순서가 틀려도 경주는 멀쩡하고
-서울만 비어 보인다.
 """
 
 from __future__ import annotations
 
-import asyncio
-from collections.abc import Callable, Mapping
-from typing import Any, TypeVar
+from collections.abc import Mapping
+from typing import Any
 
 import structlog
 from fastapi import Depends, HTTPException, Request, status
@@ -47,13 +42,11 @@ REGION_HEADER = "X-NextSpot-Region"
 # (없으면 지역 격리를 모르는 구 API 가 떠 있다는 뜻 → 서울 행을 끈다).
 REGION_ISOLATION_VERSION = 1
 
-# 내부 지역을 볼 수 있는 역할 — developer 하나(2026-10-31 사용자 결정). admin 은 외부 관제 역할이고
-# 심사용 공유 계정(authz.JUDGE_ADMIN_EMAIL)도 admin 이라 넣지 않는다. 환경변수로 넓힐 수 없게 상수로 둔다.
+# 내부 지역을 볼 수 있는 역할 — developer 하나(2026-10-31 사용자 결정). admin 은 외부 관제 역할이라
+# 넣지 않는다. 환경변수로 넓힐 수 없게 상수로 둔다.
 INTERNAL_REGION_VIEWER_ROLES: frozenset[str] = frozenset({authz.ROLE_DEVELOPER})
 
 _FORBIDDEN_DETAIL = "이 기능에 접근할 권한이 없습니다."
-
-T = TypeVar("T")
 
 
 def apply_region(query: Any, region: str) -> Any:
@@ -62,10 +55,7 @@ def apply_region(query: Any, region: str) -> Any:
 
 
 def facility_region(row: Mapping[str, Any] | None) -> str | None:
-    """시설 행의 지역. 키가 없거나 비었으면 None — **None 은 공개가 아니다**(fail-closed).
-
-    경주로 간주하는 곳은 컬럼이 없는 42703 분기(`run_region_scoped`) 하나뿐이다.
-    """
+    """시설 행의 지역. 키가 없거나 비었으면 None — **None 은 공개가 아니다**(fail-closed)."""
     if not isinstance(row, Mapping):
         return None
     value = row.get("region")
@@ -83,44 +73,6 @@ def normalize_region(value: Any) -> str | None:
     """알려진 지역 이름이면 소문자로, 아니면 None."""
     text = str(value or "").strip().lower()
     return text if text in KNOWN_REGIONS else None
-
-
-def is_missing_region_column(exc: BaseException) -> bool:
-    """facilities.region 컬럼이 아직 없는가(PostgREST 42703 + 메시지에 region).
-
-    is_active 등 다른 컬럼의 42703 과 구분한다 — 그쪽은 각자의 폴백이 있고, 여기서 삼키면 안 된다.
-    """
-    code = str(getattr(exc, "code", "") or "")
-    message = str(getattr(exc, "message", None) or exc).lower()
-    if "region" not in message:
-        return False
-    return code == "42703" or ("column" in message and "does not exist" in message)
-
-
-def run_region_scoped(make_query: Callable[[bool], T], *, region: str) -> T | list:
-    """지역 필터를 건 읽기를 실행한다(동기 — async 경로에서는 to_thread 안에서 부르거나 `arun_region_scoped`).
-
-    ``make_query(True)`` 는 지역 필터를 건 읽기를 실행해 결과(대개 행 목록)를 돌려준다. region 컬럼이 없어
-    42703 이 나면:
-      · 경주 → ``make_query(False)`` 로 필터 없이 다시 읽는다(컬럼이 없으면 모든 행이 경주다).
-      · 그 밖의 지역 → ``[]``(그 지역 행이 존재할 수 없다).
-    다른 오류는 그대로 올린다.
-    """
-    try:
-        return make_query(True)
-    except Exception as exc:
-        if not is_missing_region_column(exc):
-            raise
-        if region != PUBLIC_REGION:
-            logger.warning("facilities_region_column_missing_internal_empty", region=region)
-            return []
-        logger.warning("facilities_region_column_missing_fallback", region=region)
-        return make_query(False)
-
-
-async def arun_region_scoped(make_query: Callable[[bool], T], *, region: str) -> T | list:
-    """`run_region_scoped` 의 async 짝 — 동기 읽기를 워커 스레드에서 돌린다."""
-    return await asyncio.to_thread(run_region_scoped, make_query, region=region)
 
 
 def can_view_internal_regions(profile: Mapping[str, Any] | None) -> bool:

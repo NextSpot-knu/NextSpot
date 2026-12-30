@@ -12,7 +12,7 @@ service_role 로 읽어 RLS 를 우회한다. 그래서 service_role 읽기 하�
 
 ## 무엇이면 통과하나
 읽기를 감싼 함수(안쪽 함수에서 바깥 함수까지 어느 한 겹)에 다음 중 하나가 있으면 지역을 건 것으로 본다.
-  · ``apply_region(`` · ``run_region_scoped(`` · ``arun_region_scoped(``
+  · ``apply_region(``
   · ``.eq("region", …)`` · ``.neq("region", …)`` · ``.eq("<임베드>.region", …)`` · ``.eq(<이름에 REGION 이 든 상수>, …)``
   · 키워드 인자 ``region=`` 를 넘기는 호출
 아니면 아래 `ALLOWLIST` 에 (경로, 함수) 와 한 줄 이유가 있어야 한다.
@@ -70,7 +70,7 @@ _TABLE_READ_METHODS = frozenset({"select", "update", "delete"})
 _EMBED = re.compile(r"\bfacilities\s*(?:!|\()")
 
 _MARKER_TEXT = re.compile(
-    r"apply_region\(|\barun_region_scoped\(|\brun_region_scoped\("
+    r"apply_region\("
     r"|\.n?eq\(\s*[\"'](?:[A-Za-z_][\w]*\.)?region[\"']"
     r"|\.eq\(\s*[A-Za-z_][\w.]*REGION[\w]*\s*,"
 )
@@ -253,7 +253,7 @@ def test_every_facilities_read_filters_region_or_is_allowlisted():
     reads, _ = scan_tree()
     offenders = [site for site in reads if _key(site) not in ALLOWLIST]
     assert not offenders, (
-        "지역 필터 없는 facilities 읽기 — apply_region/run_region_scoped 를 쓰거나 ALLOWLIST 에 이유와 함께 넣으세요:\n"
+        "지역 필터 없는 facilities 읽기 — apply_region 을 쓰거나 ALLOWLIST 에 이유와 함께 넣으세요:\n"
         + "\n".join(str(site) for site in offenders)
     )
 
@@ -328,21 +328,14 @@ def leaky_constant_user():
 
 _POSITIVE = '''
 import asyncio
-from app.core.region import PUBLIC_REGION, apply_region, arun_region_scoped, run_region_scoped
+from app.core.region import PUBLIC_REGION, apply_region
 from app.core.supabase import supabase_admin
 
 async def scoped_by_id(fid):
-    def _read(with_region):
+    def _read():
         q = supabase_admin.table("facilities").select("id").eq("id", fid)
-        if with_region:
-            q = apply_region(q, PUBLIC_REGION)
-        return q.execute().data
-    return await arun_region_scoped(_read, region=PUBLIC_REGION)
-
-def scoped_lambda():
-    return run_region_scoped(
-        lambda wr: supabase_admin.table("facilities").select("*").execute().data, region=PUBLIC_REGION
-    )
+        return apply_region(q, PUBLIC_REGION).execute().data
+    return await asyncio.to_thread(_read)
 
 def scoped_eq():
     return supabase_admin.table("facilities").select("*").eq("region", "gyeongju").execute()

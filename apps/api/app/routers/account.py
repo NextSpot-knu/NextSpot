@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core.authz import get_current_profile
-from app.core.region import PUBLIC_REGION, apply_region, arun_region_scoped
+from app.core.region import PUBLIC_REGION, apply_region
 from app.core.supabase import get_current_user, supabase_admin, verify_supabase_token
 from app.services import reference_snapshot
 from app.core.verification_evidence import clear_verification_evidence
@@ -163,19 +163,6 @@ def _region_rejected(exc: Exception) -> bool:
     return "facility_region_not_public" in text
 
 
-def _is_missing_requested_role(exc: Exception) -> bool:
-    """requested_role 컬럼이 아직 없는 DB인가.
-
-    마이그레이션(20260902130000)은 원격 SQL Editor 에서 사람이 적용한다 — 백엔드 배포가
-    먼저 나가는 순서가 실제로 가능하다. 그때 사업자 신청까지 같이 죽으면 안 되므로
-    이 오류만 골라내 컬럼 없이 한 번 더 시도한다. 마이그레이션 적용을 확인하면 지워도 된다.
-    """
-    text = str(exc).lower()
-    return "requested_role" in text and (
-        "pgrst204" in text or "column" in text or "schema cache" in text
-    )
-
-
 class VerificationRequestCreate(BaseModel):
     store_name: str = Field(min_length=1, max_length=200)
     # 연락처는 필수다 — 카카오 계정은 이메일이 없을 수 있고, 심사는 사람이 연락해서 진행한다.
@@ -284,15 +271,13 @@ async def _ensure_facility_selectable(facility_id: str) -> None:
     except (ValueError, AttributeError, TypeError):
         raise HTTPException(status_code=422, detail="선택한 가게를 찾을 수 없습니다.") from None
 
-    def _read(with_region: bool) -> list[dict]:
+    def _read() -> list[dict]:
         # 공개 지역(경주) 가게만 고를 수 있다 — 서울(개발자 전용) 가게는 없는 가게와 같은 422(S3).
         query = supabase_admin.table("facilities").select("id").eq("id", str(facility_id)).eq("is_active", True)
-        if with_region:
-            query = apply_region(query, PUBLIC_REGION)
-        return query.limit(1).execute().data or []
+        return apply_region(query, PUBLIC_REGION).limit(1).execute().data or []
 
     try:
-        rows = await arun_region_scoped(_read, region=PUBLIC_REGION)
+        rows = await asyncio.to_thread(_read)
     except Exception as exc:
         logger.error(
             "verification_facility_lookup_failed", facility_id=str(facility_id), error=str(exc)
@@ -414,36 +399,16 @@ async def create_verification_request(
         "requested_role": body.requested_role,
     }
 
-    def _insert(data: dict):
-        return supabase_admin.table("business_verification_requests").insert(data).execute()
-
-    # 아래 실패 갈래들은 하나같이 "신청 행은 없는데 파일은 올라가 있는" 상태로 끝난다.
-    # 그 상태를 남기지 않는 것이 _discard_uploaded_evidence 의 일이다(그 독스트링 참조).
     try:
-        res = await asyncio.to_thread(_insert, payload)
+        res = await asyncio.to_thread(
+            supabase_admin.table("business_verification_requests").insert(payload).execute
+        )
     except Exception as exc:
-        if _is_missing_requested_role(exc):
-            if body.requested_role != "merchant":
-                # 관리자 신청을 사업자 신청으로 조용히 바꿔 저장하면 심사자가 잘못된 권한을 준다.
-                logger.error("verification_request_role_column_missing", user_id=profile["id"])
-                await _discard_uploaded_evidence(profile["id"], body.document_path)
-                raise HTTPException(
-                    status_code=503,
-                    detail="신청을 접수하지 못했습니다. 잠시 후 다시 시도해 주세요.",
-                ) from None
-            logger.warning("verification_request_legacy_schema", user_id=profile["id"])
-            payload.pop("requested_role", None)
-            try:
-                res = await asyncio.to_thread(_insert, payload)
-            except Exception as retry_exc:
-                # 오류를 **먼저** 만든다(로그 순서가 실제 원인 → 정리 순이 되도록).
-                failure = _insert_failure(profile["id"], retry_exc)
-                await _discard_uploaded_evidence(profile["id"], body.document_path)
-                raise failure from None
-        else:
-            failure = _insert_failure(profile["id"], exc)
-            await _discard_uploaded_evidence(profile["id"], body.document_path)
-            raise failure from None
+        # 신청 행은 없는데 파일은 올라가 있는 상태를 남기지 않는다(_discard_uploaded_evidence 독스트링).
+        # 오류를 **먼저** 만든다(로그 순서가 실제 원인 → 정리 순이 되도록).
+        failure = _insert_failure(profile["id"], exc)
+        await _discard_uploaded_evidence(profile["id"], body.document_path)
+        raise failure from None
     row = (res.data or [{}])[0]
     return VerificationRequestView(
         id=str(row.get("id")),
@@ -475,57 +440,39 @@ async def _facility_names(facility_ids: list[str]) -> dict[str, str | None]:
 
 
 async def _public_facilities_by_id(facility_ids: list[str], columns: str) -> list[dict]:
-    """공개 지역(경주) 시설만 id 로 읽는다 — 지역은 쿼리 안에서(region 컬럼 전이면 경주 폴백)."""
+    """공개 지역(경주) 시설만 id 로 읽는다 — 지역은 쿼리 안에서 건다."""
 
-    def _read(with_region: bool) -> list[dict]:
+    def _read() -> list[dict]:
         query = supabase_admin.table("facilities").select(columns).in_("id", facility_ids)
-        if with_region:
-            query = apply_region(query, PUBLIC_REGION)
-        return query.execute().data or []
+        return apply_region(query, PUBLIC_REGION).execute().data or []
 
-    return await arun_region_scoped(_read, region=PUBLIC_REGION)
+    return await asyncio.to_thread(_read)
 
 
 @router.get("/verification-requests/mine")
 async def my_verification_requests(profile: dict = Depends(get_current_profile)):
     if profile["is_anonymous"]:
         return {"items": []}
-    def _select(columns: str):
-        return (
+    try:
+        res = await asyncio.to_thread(
             supabase_admin.table("business_verification_requests")
-            .select(columns)
+            .select(
+                "id, store_name, facility_id, status, review_note, created_at, "
+                "reviewed_at, contact, document_path, requested_role"
+            )
             .eq("user_id", profile["id"])
             .order("created_at", desc=True)
             .limit(20)
-            .execute()
+            .execute
         )
-
-    # reviewed_at/contact/document_path 는 최초 마이그레이션(20260827140000)부터 있던 칼럼이라
-    # requested_role 과 달리 '컬럼 없음' 폴백이 필요 없다.
-    base = (
-        "id, store_name, facility_id, status, review_note, created_at, "
-        "reviewed_at, contact, document_path"
-    )
-    try:
-        res = await asyncio.to_thread(_select, base + ", requested_role")
     except Exception as exc:
-        if _is_missing_requested_role(exc):
-            # 컬럼이 없는 DB — 신청 이력 자체는 보여 줘야 한다(전부 사업자 신청이다).
-            try:
-                res = await asyncio.to_thread(_select, base)
-            except Exception as retry_exc:
-                logger.warning(
-                    "verification_mine_failed", user_id=profile["id"], error=str(retry_exc)
-                )
-                return {"items": []}
-        else:
-            # 표 미배포 환경에서도 화면이 깨지지 않게 빈 목록으로 폴백한다.
-            logger.warning("verification_mine_failed", user_id=profile["id"], error=str(exc))
-            return {"items": []}
+        # 표 미배포 환경에서도 화면이 깨지지 않게 빈 목록으로 폴백한다.
+        logger.warning("verification_mine_failed", user_id=profile["id"], error=str(exc))
+        return {"items": []}
     items: list[dict] = []
     linked_ids: list[str] = []
     for row in res.data or []:
-        item = {"requested_role": "merchant", **dict(row)}
+        item = dict(row)
         # 증빙 **경로는 절대 응답에 넣지 않는다** — 첨부 여부(bool)만 내려준다.
         # 버킷은 비공개이고 정책상 본인 폴더만 읽히지만, 경로를 알려 주는 순간 그 정책을
         # 뚫어 볼 실마리(파일명 규칙·다른 uid 폴더의 존재)를 함께 넘겨 주는 셈이 된다.

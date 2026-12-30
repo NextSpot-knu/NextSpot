@@ -5,7 +5,7 @@
   · 정적 웹 번들에는 서울 이름·좌표가 없다 — 웹은 내부 계정일 때만 여기서 받아 간다.
 
 공통 규칙
-  · 가드 `require_internal_region_viewer` — JWT 없음 401, developer 가 아니면 403(관리자·심사 계정 포함).
+  · 가드 `require_internal_region_viewer` — JWT 없음 401, developer 가 아니면 403(관리자 포함).
   · 응답 `Cache-Control: private, no-store` — 공유 캐시·브라우저 디스크에 남기지 않는다.
   · 접근마다 `internal_region_access` 로그(user_id·경로).
   · `{region}` 이 내부 지역이 아니면 404(경주는 공개 경로 /infrastructures 를 쓴다).

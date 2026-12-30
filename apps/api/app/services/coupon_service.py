@@ -25,7 +25,7 @@ from datetime import datetime, timedelta, timezone
 
 import structlog
 
-from app.core.region import PUBLIC_REGION, apply_region, arun_region_scoped
+from app.core.region import PUBLIC_REGION, apply_region
 from app.services.merchant_boost import apply_merchant_boosts
 
 logger = structlog.get_logger()
@@ -106,16 +106,14 @@ async def issue_coupon_if_partner(
 
 
 async def _is_public_facility(supabase, facility_id) -> bool:
-    """공개 지역(경주) 시설인가 — 지역을 건 단건 조회(region 컬럼 전이면 경주 폴백). 조회 실패는 발급 안 함."""
+    """공개 지역(경주) 시설인가 — 지역을 건 단건 조회. 조회 실패는 발급 안 함."""
 
-    def _read(with_region: bool) -> list[dict]:
+    def _read() -> list[dict]:
         query = supabase.table("facilities").select("id").eq("id", facility_id)
-        if with_region:
-            query = apply_region(query, PUBLIC_REGION)
-        return query.limit(1).execute().data or []
+        return apply_region(query, PUBLIC_REGION).limit(1).execute().data or []
 
     try:
-        return bool(await arun_region_scoped(_read, region=PUBLIC_REGION))
+        return bool(await asyncio.to_thread(_read))
     except Exception as e:  # noqa: BLE001 — best-effort: 확인하지 못하면 발급하지 않는다(닫힌 쪽)
         logger.warning("coupon_region_check_failed", facility_id=facility_id, error=str(e))
         return False

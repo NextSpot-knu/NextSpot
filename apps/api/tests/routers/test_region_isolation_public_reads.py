@@ -31,15 +31,6 @@ GJ2_ID = "00000000-0000-4000-8000-0000000000a2"
 SEOUL_ID = "00000000-0000-4000-8000-0000000000b1"
 
 
-class MissingRegionColumn(Exception):
-    """PostgREST 42703 — region 컬럼이 아직 없다(마이그레이션 전)."""
-
-    def __init__(self, table: str = "facilities") -> None:
-        self.code = "42703"
-        self.message = f"column {table}.region does not exist"
-        super().__init__(self.message)
-
-
 def _cmp(value):
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return (0, value)
@@ -150,8 +141,6 @@ class RecordingQuery:
             rows = self._insert if isinstance(self._insert, list) else [self._insert]
             self.db.inserted.setdefault(self.table, []).extend(copy.deepcopy(rows))
             return SimpleNamespace(data=copy.deepcopy(rows), count=None)
-        if self.table in self.db.region_missing and any(c == "region" for c, _, _ in self.filters):
-            raise MissingRegionColumn(self.table)
         rows = [r for r in self.db.tables.get(self.table, []) if self._match(r)]
         for column, desc in reversed(self.orders):
             rows.sort(key=lambda r, c=column: _cmp(r.get(c)), reverse=desc)
@@ -169,9 +158,8 @@ class RecordingQuery:
 
 
 class RecordingDB:
-    def __init__(self, tables: dict[str, list[dict]], *, region_missing: set[str] | None = None) -> None:
+    def __init__(self, tables: dict[str, list[dict]]) -> None:
         self.tables = {name: [dict(r) for r in rows] for name, rows in tables.items()}
-        self.region_missing = set(region_missing or ())
         self.queries: list[RecordingQuery] = []
         self.inserted: dict[str, list[dict]] = {}
 

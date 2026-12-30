@@ -67,11 +67,6 @@ def test_non_developer_roles_are_downgraded(user_id):
     assert _resolve(_request("seoul"), _user(user_id)) == region.PUBLIC_REGION
 
 
-def test_judge_admin_is_downgraded():
-    judge = _user(ADMIN_USER_ID, email=authz.JUDGE_ADMIN_EMAIL)
-    assert _resolve(_request("seoul"), judge) == region.PUBLIC_REGION
-
-
 def test_anonymous_developer_is_downgraded():
     assert _resolve(_request("seoul"), _user(DEVELOPER_USER_ID, is_anonymous=True)) == region.PUBLIC_REGION
 
@@ -102,7 +97,6 @@ def test_unknown_region_header_is_public():
         ({"role": "developer", "is_anonymous": False}, True),
         ({"role": "developer", "is_anonymous": True}, False),
         ({"role": "admin", "is_anonymous": False}, False),
-        ({"role": "admin", "is_anonymous": False, "email": authz.JUDGE_ADMIN_EMAIL}, False),
         ({"role": "merchant", "is_anonymous": False}, False),
         ({"role": "tourist", "is_anonymous": False}, False),
         ({}, False),
@@ -137,56 +131,6 @@ def test_facility_region_missing_key_is_not_public():
     assert region.facility_region({"region": "gyeongju"}) == "gyeongju"
     assert not region.is_public_facility({})
     assert region.is_public_facility({"region": "gyeongju"})
-
-
-class _MissingRegion(Exception):
-    code = "42703"
-    message = "column facilities.region does not exist"
-
-
-def test_run_region_scoped_falls_back_for_gyeongju_only():
-    calls: list[bool] = []
-
-    def make(with_region: bool):
-        calls.append(with_region)
-        if with_region:
-            raise _MissingRegion()
-        return [{"id": "a"}]
-
-    assert region.run_region_scoped(make, region="gyeongju") == [{"id": "a"}]
-    assert calls == [True, False]
-
-    calls.clear()
-    assert region.run_region_scoped(make, region="seoul") == []
-    assert calls == [True]
-
-
-def test_run_region_scoped_raises_other_errors():
-    class _IsActiveMissing(Exception):
-        code = "42703"
-        message = "column facilities.is_active does not exist"
-
-    def make_other(_with_region: bool):
-        raise _IsActiveMissing()
-
-    with pytest.raises(_IsActiveMissing):
-        region.run_region_scoped(make_other, region="gyeongju")
-
-    def make_runtime(_with_region: bool):
-        raise RuntimeError("network down")
-
-    with pytest.raises(RuntimeError):
-        region.run_region_scoped(make_runtime, region="gyeongju")
-
-
-def test_arun_region_scoped_matches_sync():
-    def make(with_region: bool):
-        if with_region:
-            raise _MissingRegion()
-        return ["ok"]
-
-    assert asyncio.run(region.arun_region_scoped(make, region="gyeongju")) == ["ok"]
-    assert asyncio.run(region.arun_region_scoped(make, region="seoul")) == []
 
 
 def test_apply_region_uses_an_in_query_equality():

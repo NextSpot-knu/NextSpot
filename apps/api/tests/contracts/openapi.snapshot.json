@@ -6448,7 +6448,7 @@
   },
   "/api/v1/admin/inquiries/{inquiry_id}": {
    "patch": {
-    "description": "문의 상태 변경 + (선택) 답변 본문 저장.\n\n응답은 갱신된 행에 두 필드를 **덧붙여** 돌려준다 — 화면이 '무엇이 실제로 일어났는지'를\n말할 수 있어야 하기 때문이다(이 화면의 결함이 정확히 그 지점이었다):\n  · reply_saved            — 답변 본문이 실제로 저장됐는가\n  · reply_unavailable_reason — 저장하지 못했다면 그 이유(\"schema_missing\")\n\n답변을 보내지 않았을 때(reply_body=None)는 reply_saved=false 지만 이유도 없다 —\n'저장 실패' 가 아니라 '저장할 것이 없었다' 이므로 화면이 둘을 구분해야 한다.",
+    "description": "문의 상태 변경 + (선택) 답변 본문 저장.\n\n응답은 갱신된 행에 reply_saved(이번 요청이 답변 본문을 저장했는가)를 **덧붙여** 돌려준다 —\n화면이 '무엇이 실제로 일어났는지'를 말할 수 있어야 하기 때문이다(이 화면의 결함이 정확히 그 지점이었다).",
     "operationId": "update_inquiry_status_api_v1_admin_inquiries__inquiry_id__patch",
     "parameters": [
      {
@@ -8351,7 +8351,7 @@
   },
   "/api/v1/inquiries/mine": {
    "get": {
-    "description": "내가 낸 문의 목록(최신순) — 관리자 답변이 있으면 함께 준다.\n\n반환: { items: [...], replySupported: bool }\n\nreplySupported 가 필요한 이유: 답변 컬럼이 없는 DB 에서 items 의 reply_body 는 전부\n없다. 그 상태를 화면이 \"아직 답변이 없어요\" 로 그리면 **기다리면 온다는 거짓말**이 된다\n(답변을 저장할 자리 자체가 없으므로 기다려도 오지 않는다). 두 상태를 구분해 준다.",
+    "description": "내가 낸 문의 목록(최신순) — 관리자 답변이 있으면 함께 준다. 반환: { items: [...] }",
     "operationId": "my_inquiries_api_v1_inquiries_mine_get",
     "responses": {
      "200": {

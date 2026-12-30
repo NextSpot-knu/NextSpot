@@ -34,62 +34,24 @@ router = APIRouter(prefix="/api/v1/inquiries", tags=["inquiries"])
 # 지원 문의의 성질상 사실상 없다. PostgREST 응답 캡(1000)보다 작아 조용한 절단도 없다.
 _MINE_LIMIT = 100
 
-# 답변 컬럼이 아직 없는 DB 에서도 문의 목록 자체는 보여 줘야 한다(마이그레이션은 사람이
-# 원격 SQL Editor 에서 적용하므로 백엔드가 먼저 배포되는 순서가 실제로 가능하다).
-_BASE_COLUMNS = "id, type, title, content, status, created_at"
-_REPLY_COLUMNS = "reply_body, replied_at"
-
-
-def _is_missing_reply_columns(exc: Exception) -> bool:
-    """답변 컬럼이 아직 없는 DB인가(admin.py 의 같은 이름 헬퍼와 같은 판정).
-
-    SELECT 경로의 실측 오류는 42703 "column inquiries.reply_body does not exist" 다.
-    """
-    text = str(exc).lower()
-    return any(column in text for column in ("reply_body", "replied_at")) and (
-        "pgrst204" in text or "42703" in text or "column" in text or "schema cache" in text
-    )
-
-
 @router.get("/mine")
 async def my_inquiries(current_user: dict = Depends(get_current_user)):
-    """내가 낸 문의 목록(최신순) — 관리자 답변이 있으면 함께 준다.
-
-    반환: { items: [...], replySupported: bool }
-
-    replySupported 가 필요한 이유: 답변 컬럼이 없는 DB 에서 items 의 reply_body 는 전부
-    없다. 그 상태를 화면이 "아직 답변이 없어요" 로 그리면 **기다리면 온다는 거짓말**이 된다
-    (답변을 저장할 자리 자체가 없으므로 기다려도 오지 않는다). 두 상태를 구분해 준다.
-    """
+    """내가 낸 문의 목록(최신순) — 관리자 답변이 있으면 함께 준다. 반환: { items: [...] }"""
     user_id = current_user["id"]
-
-    def _select(columns: str):
-        return (
-            supabase_admin.table("inquiries")
-            .select(columns)
+    try:
+        res = await asyncio.to_thread(
+            lambda: supabase_admin.table("inquiries")
+            .select("id, type, title, content, status, created_at, reply_body, replied_at")
             .eq("user_id", user_id)
             .order("created_at", desc=True)
             .limit(_MINE_LIMIT)
             .execute()
         )
-
-    reply_supported = True
-    try:
-        res = await asyncio.to_thread(_select, f"{_BASE_COLUMNS}, {_REPLY_COLUMNS}")
     except Exception as exc:
-        if _is_missing_reply_columns(exc):
-            logger.warning("inquiries_mine_legacy_schema", user_id=user_id)
-            reply_supported = False
-            try:
-                res = await asyncio.to_thread(_select, _BASE_COLUMNS)
-            except Exception as retry_exc:
-                logger.error("inquiries_mine_failed", user_id=user_id, error=str(retry_exc))
-                raise HTTPException(status_code=500, detail="문의 내역을 불러오지 못했습니다.") from None
-        else:
-            # 빈 목록으로 폴백하지 않는다 — '문의한 적 없음' 과 '조회 실패' 는 다른 사실이고,
-            # 여기서 뭉개면 사용자는 자기가 보낸 문의가 사라진 줄 안다.
-            logger.error("inquiries_mine_failed", user_id=user_id, error=str(exc))
-            raise HTTPException(status_code=500, detail="문의 내역을 불러오지 못했습니다.") from None
+        # 빈 목록으로 폴백하지 않는다 — '문의한 적 없음' 과 '조회 실패' 는 다른 사실이고,
+        # 여기서 뭉개면 사용자는 자기가 보낸 문의가 사라진 줄 안다.
+        logger.error("inquiries_mine_failed", user_id=user_id, error=str(exc))
+        raise HTTPException(status_code=500, detail="문의 내역을 불러오지 못했습니다.") from None
 
     items = [
         {
@@ -99,10 +61,9 @@ async def my_inquiries(current_user: dict = Depends(get_current_user)):
             "content": row.get("content"),
             "status": row.get("status") or "new",
             "created_at": row.get("created_at"),
-            # 컬럼이 없는 DB 에서도 키 자체는 준다(프런트가 optional 분기를 하나만 갖도록).
             "reply_body": row.get("reply_body"),
             "replied_at": row.get("replied_at"),
         }
         for row in (res.data or [])
     ]
-    return {"items": items, "replySupported": reply_supported}
+    return {"items": items}

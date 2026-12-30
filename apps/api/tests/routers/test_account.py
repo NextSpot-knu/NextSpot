@@ -268,17 +268,8 @@ def test_account_me_response_keys_follow_the_snake_case_convention():
 
 
 # =========================================================================
-# 역할 변경 신청 — 마이그레이션이 늦게 적용돼도 안전해야 한다
+# 역할 변경 신청
 # =========================================================================
-# requested_role 컬럼은 원격 SQL Editor 에서 사람이 적용한다. 백엔드 배포가 먼저 나가는
-# 순서가 실제로 가능하고, 그때 두 가지가 동시에 참이어야 한다:
-#   · 사업자 신청은 **그대로 성공한다** (컬럼 없이 한 번 더 시도)
-#   · 관리자 신청은 **절대 사업자 신청으로 둔갑하지 않는다** (역할을 잃고 저장되면
-#     심사자가 신청서만 보고 엉뚱한 권한을 준다) → 503 으로 정직하게 실패한다
-MISSING_COLUMN_ERROR = (
-    "{'code': 'PGRST204', 'message': \"Could not find the 'requested_role' column "
-    "of 'business_verification_requests' in the schema cache\"}"
-)
 
 
 class FakeInsert:
@@ -287,8 +278,6 @@ class FakeInsert:
 
     def execute(self):
         self.table.inserts.append(dict(self.payload))
-        if self.table.missing_column and "requested_role" in self.payload:
-            raise RuntimeError(MISSING_COLUMN_ERROR)
         if self.table.duplicate:
             raise RuntimeError("duplicate key value violates unique constraint")
         if self.table.transient:
@@ -301,7 +290,6 @@ class FakeTable:
 
     def __init__(self):
         self.inserts = []
-        self.missing_column = False
         self.duplicate = False
         self.transient = False
 
@@ -361,48 +349,15 @@ def test_developer_cannot_be_requested(request_client):
     assert table.inserts == []
 
 
-def test_merchant_request_survives_a_missing_column(request_client):
-    """컬럼이 없는 DB — 사업자 신청은 컬럼 없이 다시 시도해 성공해야 한다."""
+def test_a_failed_request_discards_the_uploaded_evidence(request_client):
+    """행은 없는데 파일은 있는 상태로 끝나면 버킷에 사업자등록증이 쌓인다."""
     http, table = request_client
-    table.missing_column = True
-    assert _submit(http, "merchant").status_code == 200
-    assert len(table.inserts) == 2, "재시도가 없었다"
-    assert "requested_role" not in table.inserts[-1]
-
-
-def test_admin_request_fails_loudly_when_the_column_is_missing(request_client):
-    """관리자 신청은 사업자 신청으로 바꿔 저장하느니 실패하는 게 낫다."""
-    http, table = request_client
-    table.missing_column = True
-    res = _submit(http, "admin")
-    assert res.status_code == 503
-    # 두 번째(역할을 뗀) 시도가 있으면 안 된다 — 그게 곧 둔갑이다.
-    assert len(table.inserts) == 1
-    assert table.inserts[0]["requested_role"] == "admin"
-
-
-@pytest.mark.parametrize(
-    "role,transient,status",
-    [
-        ("admin", False, 503),   # 컬럼이 없어 관리자 신청을 접수하지 못한 경우
-        ("merchant", True, 503),  # 컬럼 없이 다시 시도했는데 그 시도도 실패한 경우
-    ],
-    ids=["admin-blocked", "retry-failed"],
-)
-def test_every_legacy_schema_dead_end_discards_the_uploaded_evidence(
-    request_client, role, transient, status
-):
-    """폴백 갈래도 '행은 없는데 파일은 있는' 상태로 끝난다 — 한 갈래만 빠뜨리면 그 갈래가
-    곧 사업자등록증이 쌓이는 통로가 된다."""
-    http, table = request_client
-    table.missing_column = True
-    table.transient = transient
+    table.transient = True
     res = http.post("/api/v1/account/verification-requests", json={
-        "store_name": "가게", "contact": "010-0000-0000",
-        "requested_role": role, "document_path": "u1/proof.jpg",
+        "store_name": "가게", "contact": "010-0000-0000", "document_path": "u1/proof.jpg",
     })
-    assert res.status_code == status
-    assert table.cleared == [(None, "u1/proof.jpg")], "버킷에 사업자등록증이 남았다"
+    assert res.status_code == 503
+    assert table.cleared == [(None, "u1/proof.jpg")]
 
 
 def test_duplicate_request_is_a_conflict(request_client):
@@ -431,25 +386,10 @@ def test_a_transient_failure_is_not_reported_as_a_duplicate(request_client):
         # 아래를 True 로 잡으면 장애가 다시 "이미 신청이 있습니다" 로 돌아간다.
         ("server disconnected without sending a response", False),
         ("new row violates row-level security policy", False),
-        (MISSING_COLUMN_ERROR, False),
     ],
 )
 def test_duplicate_detector_is_narrow(message, expected):
     assert account._is_duplicate_pending(RuntimeError(message)) is expected
-
-
-@pytest.mark.parametrize(
-    "message,expected",
-    [
-        (MISSING_COLUMN_ERROR, True),
-        ("column business_verification_requests.requested_role does not exist", True),
-        # 아래 둘을 True 로 잡으면 진짜 오류를 컬럼 문제로 오인해 조용히 재시도한다.
-        ("duplicate key value violates unique constraint bvr_pending_freeform_uq", False),
-        ("connection reset by peer", False),
-    ],
-)
-def test_missing_column_detector_is_narrow(message, expected):
-    assert account._is_missing_requested_role(RuntimeError(message)) is expected
 
 
 # ── 증빙 경로 — 남의 서류를 자기 신청서에 붙일 수 없어야 한다 ───────────────

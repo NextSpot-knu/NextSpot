@@ -66,7 +66,7 @@ load_dotenv(os.path.join(parent_dir, ".env"))
 
 import httpx
 
-from app.core.region import PUBLIC_REGION, REGION_HEADER, REGION_SEOUL, apply_region, is_missing_region_column
+from app.core.region import PUBLIC_REGION, REGION_HEADER, REGION_SEOUL, apply_region
 from app.services.batch.facility_visibility import is_manually_hidden
 from app.services.crowd.seoul_provider import SEOUL_ZONES
 from app.services.crowd.zone_footprint import (
@@ -233,8 +233,8 @@ def _event(ctx: Context, event: str, props: dict) -> None:
 def _region_column_ok(ctx: Context) -> str | None:
     try:
         ctx.admin.table("facilities").select("id").eq("region", REGION_SEOUL).limit(1).execute()
-    except Exception as exc:  # noqa: BLE001
-        return "region_column_missing" if is_missing_region_column(exc) else "region_column_unreadable"
+    except Exception:  # noqa: BLE001
+        return "region_column_unreadable"
     return None
 
 

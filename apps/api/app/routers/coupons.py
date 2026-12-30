@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 import structlog
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.core.region import PUBLIC_REGION, arun_region_scoped
+from app.core.region import PUBLIC_REGION
 from app.core.supabase import supabase_admin, get_current_user
 
 logger = structlog.get_logger()
@@ -51,18 +51,14 @@ async def list_my_coupons(current_user: dict = Depends(get_current_user)):
     """현재 사용자의 쿠폰 목록 — 시설명/유형을 조인해 반환(발급 최신순)."""
     user_id = current_user["id"]
 
-    def _read(with_region: bool) -> list[dict]:
+    def _read() -> list[dict]:
         # 공개 지역(경주) 시설의 쿠폰만 — !inner 임베드의 region 칸에 지역을 건다(쿼리 안에서 거른다).
         # user_coupons.facility_id 는 NOT NULL + ON DELETE CASCADE 라 !inner 가 경주 행을 빼지 않는다.
-        if with_region:
-            query = supabase_admin.table("user_coupons").select("*, facility:facilities!inner(name, type)")
-            query = query.eq(_FACILITY_REGION, PUBLIC_REGION)
-        else:  # region 컬럼이 아직 없는 DB — 모든 시설이 경주다
-            query = supabase_admin.table("user_coupons").select("*, facility:facilities(name, type)")
-        return query.eq("user_id", user_id).order("issued_at", desc=True).execute().data or []
+        query = supabase_admin.table("user_coupons").select("*, facility:facilities!inner(name, type)")
+        return query.eq(_FACILITY_REGION, PUBLIC_REGION).eq("user_id", user_id).order("issued_at", desc=True).execute().data or []
 
     try:
-        rows = await arun_region_scoped(_read, region=PUBLIC_REGION)
+        rows = await asyncio.to_thread(_read)
     except Exception as e:
         logger.error("coupons_list_failed", user_id=user_id, error=str(e))
         raise HTTPException(status_code=500, detail="쿠폰 목록 조회에 실패했습니다.")

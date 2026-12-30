@@ -1,6 +1,6 @@
 """실시간 데이터 리허설(서울 검증) 화면·API 는 developer 전용이다(2026-10-31 사용자 결정 1).
 
-admin 은 외부 기관 관제 역할이고, 심사위원이 함께 쓰는 공용 데모 계정(authz.JUDGE_ADMIN_EMAIL)도 admin 이다 —
+admin 은 외부 기관 관제 역할이다 —
 서울 대상지 이름·측정 단계·인원 범위·대안 추천·구역 관측 어느 것도 admin 에게 내보내지 않는다.
 pg_cron 수집(기계 토큰)은 그대로 열린다.
 """
@@ -11,7 +11,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.core import authz
 from app.core.config import settings
 from app.routers import engine_validation, engine_validation_admin, engine_validation_calibration
 from app.services import seoul_citydata_service as seoul
@@ -38,7 +37,6 @@ def _client() -> TestClient:
     "headers",
     [
         pytest.param(lambda: role_headers("admin"), id="admin"),
-        pytest.param(lambda: role_headers("admin", email=authz.JUDGE_ADMIN_EMAIL), id="judge-admin"),
         pytest.param(lambda: role_headers("merchant"), id="merchant"),
         pytest.param(lambda: role_headers("tourist"), id="tourist"),
         pytest.param(lambda: role_headers("developer", is_anonymous=True), id="anonymous-developer"),

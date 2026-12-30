@@ -45,7 +45,7 @@ from pydantic import BaseModel, Field
 
 from app.core.authz import get_registered_user
 from app.core.client_ip import client_ip
-from app.core.region import PUBLIC_REGION, apply_region, arun_region_scoped
+from app.core.region import PUBLIC_REGION, apply_region
 from app.core.report_slots import CONGESTION_VOTES_BY_IP, release_report_slot, reserve_report_slot
 # congestion_logs 쓰기는 RLS 우회가 필요해 service_role(supabase_admin) 을 쓴다
 # (infrastructures.simulate_peak / recommendations 와 동일 사유 — anon INSERT 는 RLS 로 거부됨).
@@ -181,15 +181,13 @@ def _region_rejected(exc: Exception) -> bool:
 
 
 async def _public_facility(facility_id: str, columns: str) -> dict | None:
-    """공개 지역(경주) 시설 한 곳. 다른 지역·없음은 None — 지역은 쿼리 안에서 건다(region 컬럼 전이면 경주 폴백)."""
+    """공개 지역(경주) 시설 한 곳. 다른 지역·없음은 None — 지역은 쿼리 안에서 건다."""
 
-    def _read(with_region: bool) -> list[dict]:
+    def _read() -> list[dict]:
         query = supabase_admin.table("facilities").select(columns).eq("id", facility_id)
-        if with_region:
-            query = apply_region(query, PUBLIC_REGION)
-        return query.limit(1).execute().data or []
+        return apply_region(query, PUBLIC_REGION).limit(1).execute().data or []
 
-    rows = await arun_region_scoped(_read, region=PUBLIC_REGION)
+    rows = await asyncio.to_thread(_read)
     return rows[0] if rows else None
 
 

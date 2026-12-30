@@ -7,7 +7,6 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core import authz
 from app.main import app
 from app.routers import internal_regions
 from app.services.crowd import zone_evidence
@@ -92,11 +91,10 @@ def test_requires_a_session(client, seoul_db, path):
         role_headers("tourist"),
         role_headers("merchant"),
         role_headers("admin"),
-        role_headers("admin", email=authz.JUDGE_ADMIN_EMAIL),
         role_headers("tourist", is_anonymous=True),
         role_headers("developer", is_anonymous=True),
     ],
-    ids=["tourist", "merchant", "admin", "judge_admin", "guest", "anonymous_developer"],
+    ids=["tourist", "merchant", "admin", "guest", "anonymous_developer"],
 )
 def test_non_developers_are_forbidden(client, seoul_db, path, headers):
     res = client.get(path, headers=headers)

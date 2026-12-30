@@ -1046,10 +1046,15 @@ def test_admin_inquiries_plain_authorization_header_401(client):
     assert res.status_code == 401
 
 
-def test_admin_inquiries_non_admin_account_403(client):
+@pytest.mark.parametrize("method, path, body", [
+    ("GET", "/api/v1/admin/inquiries", None),
+    ("PUT", "/api/v1/admin/settings", {"notice_text": "x"}),
+    ("DELETE", "/api/v1/admin/facilities/f1", None),
+])
+def test_admin_non_admin_account_403(client, method, path, body):
     """로그인은 됐지만 role 이 admin 이 아니면 403(401 이 아니다 — 인증 자체는 성공했다)."""
-    res = client.get(
-        "/api/v1/admin/inquiries",
+    res = client.request(
+        method, path, json=body,
         headers=_admin_headers("00000000-0000-4000-8000-000000000000"),  # tourist
     )
     assert res.status_code == 403

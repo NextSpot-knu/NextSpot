@@ -39,7 +39,7 @@ from app.core.authz import (
     log_role_audit,
     require_role,
 )
-from app.core.region import PUBLIC_REGION, apply_region, arun_region_scoped, is_missing_region_column
+from app.core.region import PUBLIC_REGION, apply_region
 from app.core.supabase import supabase_admin
 from app.services import reference_snapshot
 # 증빙 삭제는 **core 의 한 함수**만 쓴다. 심사(여기)와 철회·교체(account.py)가 같은 약속을
@@ -115,9 +115,8 @@ async def _developer_count() -> int:
 # =========================================================================
 # public.users 에는 이메일이 없다(auth.users 에만 있고, 그 스키마는 PostgREST 로 노출되지
 # 않는다). 그래서 원래 이 화면은 닉네임·uid 로만 찾을 수 있었는데, **OAuth 가 아닌 자체
-# 이메일 계정은 닉네임이 NULL 이라 어느 쪽으로도 찾히지 않았다** — 심사용 사업자 계정
-# openapi@naver.com 이 정확히 그 경우였다(2026-09-02). 개발자가 아는 유일한 식별자가
-# 이메일인데 그걸로는 검색이 안 되니 계정을 영영 못 찾는다.
+# 이메일 계정은 닉네임이 NULL 이라 어느 쪽으로도 찾히지 않았다**(2026-09-02 실제 사례).
+# 개발자가 아는 유일한 식별자가 이메일인데 그걸로는 검색이 안 되니 계정을 영영 못 찾는다.
 #
 # GoTrue Admin 목록에는 단건 조회나 서버측 필터가 없다. 전체를 한 번 훑어 인덱스를 만들고
 # 짧게 캐시한다. 비싸 보이지만 실제로는 622명 중 실계정이 8명뿐이라(나머지 614명이 익명
@@ -125,7 +124,6 @@ async def _developer_count() -> int:
 # 같은 순회에서 익명 여부도 같이 담는다(_AuthIndex.real_uids). 목록에서 게스트를 걷어내려면
 # 그 정보가 필요한데, public.users 에는 없고 auth.users 에만 있다. 이미 도는 순회에 얹으면
 # 왕복이 늘지 않는다.
-# scripts/seed_judge_accounts.py 의 _find_user_by_email 과 같은 접근이다.
 class _AuthIndex(NamedTuple):
     """auth.users 를 한 번 훑어 만든 부가 정보. PostgREST 로는 볼 수 없는 것들이다.
 
@@ -504,20 +502,6 @@ class RejectDecision(BaseModel):
     reason: str = Field(min_length=1)
 
 
-def _is_missing_requested_role(exc: Exception) -> bool:
-    """requested_role 컬럼이 아직 없는 DB인가.
-
-    account.py 에 같은 판정이 있다. 그런데도 여기 한 벌 더 두는 이유: 이건 마이그레이션
-    20260902130000 이 원격 SQL Editor 에 수동 적용될 때까지만 사는 **한시적 방어**이고,
-    그 하나를 지우려고 심사 큐(dev)가 신청 접수(account)를 import 하면 그 임시 결합이
-    코드에 오래 남는다. 마이그레이션 적용을 확인하면 **두 곳을 같이** 지운다.
-    """
-    text = str(exc).lower()
-    return "requested_role" in text and (
-        "pgrst204" in text or "column" in text or "schema cache" in text
-    )
-
-
 @router.get("/verification-requests")
 async def list_verification_requests(
     status_filter: str = "pending", requested_role: str | None = None, limit: int = 100
@@ -535,35 +519,21 @@ async def list_verification_requests(
     # 본문에 적어 보낸 값**이라 아무도 대조하지 않으면 승인 한 번이 곧 남의 가게 소유권이
     # 된다. 이름이 보이면 최소한 신청서의 store_name 과 눈으로 맞춰 볼 수 있다.
     # (소유권 회수 화면은 이미 같은 임베드를 쓴다 — list_facility_owners 참고.)
-    def _fetch(with_role_filter: bool):
-        # 체이닝은 한 번 쓰면 되돌릴 수 없어(필터가 누적된다) 재시도용으로 매번 새로 만든다.
+    def _fetch():
         query = (
             supabase_admin.table("business_verification_requests")
             .select("*, facilities(name, type)")
             .eq("status", status_filter)
         )
-        if with_role_filter and requested_role:
+        if requested_role:
             query = query.eq("requested_role", requested_role)
         return query.order("created_at").limit(min(limit, 200)).execute()
 
-    try:
-        res = await asyncio.to_thread(_fetch, True)
-    except Exception as exc:
-        if not (requested_role and _is_missing_requested_role(exc)):
-            raise
-        # 컬럼이 없는 DB(마이그레이션 미적용). 여기서 그냥 터지면 심사 큐 화면이 통째로
-        # 500 이라 **사업자 승인도 같이 막힌다** — 컬럼 하나 때문에 잃기엔 큰 기능이다.
-        # 컬럼이 없다 = 모든 신청이 사업자 신청이다(account.py 는 그 DB 에서 관리자 신청
-        # 접수를 503 으로 막는다). 필터 없이 다시 받아 파이썬에서 같은 기준으로 거른다.
-        logger.warning("verification_queue_legacy_schema", requested_role=requested_role)
-        res = await asyncio.to_thread(_fetch, False)
+    res = await asyncio.to_thread(_fetch)
 
     items = []
     for row in res.data or []:
         row = dict(row)
-        if requested_role and (row.get("requested_role") or "merchant") != requested_role:
-            # 위 폴백으로 받은 목록에만 걸린다(정상 DB 는 서버측에서 이미 걸러져 있다).
-            continue
         # 관리자 신청은 facility_id 가 NULL 이라 임베드가 없다 — or {} 로 흡수한다.
         facility = row.pop("facilities", None) or {}
         row["facility_name"] = facility.get("name")
@@ -632,15 +602,13 @@ async def _require_active_facility(facility_id: str) -> None:
         uuid_module.UUID(str(facility_id))
     except (ValueError, AttributeError, TypeError):
         raise HTTPException(status_code=422, detail="선택한 가게를 찾을 수 없습니다.") from None
-    def _read(with_region: bool) -> list[dict]:
-        # 공개 지역(경주) 가게만 — 지역은 쿼리 안에서 건다(region 컬럼 전이면 경주 폴백).
+    def _read() -> list[dict]:
+        # 공개 지역(경주) 가게만 — 지역은 쿼리 안에서 건다.
         query = supabase_admin.table("facilities").select("id, is_active").eq("id", facility_id)
-        if with_region:
-            query = apply_region(query, PUBLIC_REGION)
-        return query.limit(1).execute().data or []
+        return apply_region(query, PUBLIC_REGION).limit(1).execute().data or []
 
     try:
-        rows = await arun_region_scoped(_read, region=PUBLIC_REGION)
+        rows = await asyncio.to_thread(_read)
     except Exception as exc:
         logger.warning("verification_facility_lookup_failed", facility_id=facility_id, error=str(exc))
         raise HTTPException(status_code=503, detail="가게 정보를 확인하지 못했습니다.") from None
@@ -648,7 +616,6 @@ async def _require_active_facility(facility_id: str) -> None:
     if not row and await _exists_outside_public_region(facility_id):
         # 서울(개발자 전용) 가게 — 없는 가게(422)와 갈라 409 로 알린다. 개발자만 오는 경로다.
         raise HTTPException(status_code=409, detail=_REGION_NOT_PUBLIC_DETAIL)
-    # is_active 칼럼이 없는 구 DB에서는 필드가 아예 없다 — '없음'을 '비활성'으로 읽지 않는다.
     if not row or row.get("is_active") is False:
         raise HTTPException(status_code=422, detail="선택한 가게를 찾을 수 없습니다.")
 
@@ -664,9 +631,8 @@ async def _exists_outside_public_region(facility_id: str) -> bool:
 
     try:
         return bool(await asyncio.to_thread(_read))
-    except Exception as exc:  # noqa: BLE001 — region 컬럼 전(42703)이면 모든 가게가 경주다
-        if not is_missing_region_column(exc):
-            logger.warning("verification_facility_region_probe_failed", facility_id=facility_id, error=str(exc))
+    except Exception as exc:  # noqa: BLE001 — 판정 못 하면 '없는 가게'(422)로 답한다
+        logger.warning("verification_facility_region_probe_failed", facility_id=facility_id, error=str(exc))
         return False
 
 
@@ -863,8 +829,7 @@ async def approve_verification(
     if req.get("status") != "pending":
         raise HTTPException(status_code=409, detail="이미 심사가 끝난 요청입니다.")
 
-    # 컬럼이 없는 DB(마이그레이션 미적용)에서는 전부 사업자 신청이다 — 기존 동작 그대로.
-    requested_role = str(req.get("requested_role") or "merchant")
+    requested_role = req.get("requested_role")
     if requested_role not in REVIEWABLE_ROLES:
         raise HTTPException(status_code=409, detail="신청 역할을 알 수 없어 승인할 수 없습니다.")
 

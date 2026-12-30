@@ -30,7 +30,7 @@ from app.core.client_ip import client_ip
 # 리미터는 app/core/rate_limit.py 로 옮겼다(LLM 경로 재사용) — 이 모듈 안의 호출부·테스트는 옛 이름 그대로.
 from app.core.rate_limit import check_rate_limit as _check_rate_limit
 from app.core.rate_limit import rate_limit_or_429 as _rate_limit_or_429
-from app.core.region import PUBLIC_REGION, apply_region, is_missing_region_column, run_region_scoped
+from app.core.region import PUBLIC_REGION, apply_region
 from app.core.supabase import supabase_admin
 from app.services import kakao_place_search_service, llm_client, reference_snapshot, search_rewrite_service
 from app.services.crowd.store import is_missing_table
@@ -443,13 +443,11 @@ def _insert_facility_if_new(row: dict) -> bool:
     관제 적재는 공개 지역(경주) 행만 다룬다 — 다른 지역 행이 가진 contentid 는 승인 전에 422 로 끊는다
     (_contentid_outside_public_region).
     """
-    def _existing(with_region: bool) -> list[dict]:
+    def _existing() -> list[dict]:
         query = supabase_admin.table("facilities").select("contentid").eq("contentid", row["contentid"])
-        if with_region:
-            query = apply_region(query, PUBLIC_REGION)
-        return query.limit(1).execute().data or []
+        return apply_region(query, PUBLIC_REGION).limit(1).execute().data or []
 
-    if run_region_scoped(_existing, region=PUBLIC_REGION):
+    if _existing():
         return False
     supabase_admin.table("facilities").insert(row).execute()
     return True
@@ -477,15 +475,10 @@ def _region_not_public_error() -> HTTPException:
 
 def _contentid_outside_public_region(contentid: str) -> bool:
     """그 contentid 를 공개 지역 **밖의** 행(서울 — 개발자 전용)이 이미 가졌는가. 쿼리에서 지역을 건다(neq)."""
-    try:
-        rows = (
-            supabase_admin.table("facilities").select("id, region").eq("contentid", contentid)
-            .neq("region", PUBLIC_REGION).limit(1).execute().data or []
-        )
-    except Exception as exc:  # noqa: BLE001
-        if is_missing_region_column(exc):  # 컬럼 전이면 모든 행이 경주다
-            return False
-        raise
+    rows = (
+        supabase_admin.table("facilities").select("id, region").eq("contentid", contentid)
+        .neq("region", PUBLIC_REGION).limit(1).execute().data or []
+    )
     # 지역은 쿼리(neq)가 거른다. 돌아온 행이 실제로 다른 지역 값을 실었는지도 본다 — region 을 고른 조회라
     # 운영에서는 늘 실려 온다(값이 없으면 판정 근거가 없어 막지 않는다. 쓰기는 좌표 CHECK·지역 고정 트리거가 지킨다).
     return any(row.get("region") not in (None, PUBLIC_REGION) for row in rows)
@@ -524,7 +517,7 @@ async def approve_ingest_request(req: IngestApproveRequest):
         logger.error("ingest_approve_region_check_failed", contentid=contentid, error=str(e))
         raise HTTPException(status_code=500, detail="시설 적재에 실패했습니다. 요청은 대기 상태로 유지됩니다.")
     if outside:
-        # 응답은 좌표 CHECK 거절(아래)과 **같다** — 상태·문구가 다르면 관리자(심사 계정 포함)가 contentid 마다
+        # 응답은 좌표 CHECK 거절(아래)과 **같다** — 상태·문구가 다르면 관리자가 contentid 마다
         # '개발자 전용 서울 묶음에 들었는가' 를 떠볼 수 있다. 구분은 서버 로그에만 남긴다.
         logger.info("ingest_approve_rejected_held_outside_region", contentid=contentid, request_id=req.id)
         raise _region_not_public_error()

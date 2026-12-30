@@ -48,7 +48,7 @@ from app.core.authz import (
     require_merchant_console_enabled,
 )
 from app.core.internal_accounts import filter_internal_roles, internal_ids_from_rows, is_internal_user
-from app.core.region import PUBLIC_REGION, apply_region, arun_region_scoped
+from app.core.region import PUBLIC_REGION, apply_region
 from app.core.supabase import fetch_all_rows, supabase_admin
 from app.services import merchant_briefing_service, reference_snapshot
 from app.services.facility_features_service import merge_facility_features
@@ -74,15 +74,13 @@ def assert_owns(ctx: dict, facility_id: str) -> None:
 
 
 async def _public_facility(facility_id: str, columns: str = "id") -> dict | None:
-    """공개 지역(경주) 시설 한 곳 — 지역은 쿼리 안에서 건다(region 컬럼 전이면 경주 폴백). 다른 지역·없음은 None."""
+    """공개 지역(경주) 시설 한 곳 — 지역은 쿼리 안에서 건다. 다른 지역·없음은 None."""
 
-    def _read(with_region: bool) -> list[dict]:
+    def _read() -> list[dict]:
         query = supabase_admin.table("facilities").select(columns).eq("id", facility_id)
-        if with_region:
-            query = apply_region(query, PUBLIC_REGION)
-        return query.limit(1).execute().data or []
+        return apply_region(query, PUBLIC_REGION).limit(1).execute().data or []
 
-    rows = await arun_region_scoped(_read, region=PUBLIC_REGION)
+    rows = await asyncio.to_thread(_read)
     return rows[0] if rows else None
 
 
@@ -129,7 +127,7 @@ _STATS_WINDOW_DAYS = 7
 #   · 추천 노출     — usage_events 'rec_shown'. 손님 화면에 이 가게 카드가 **실제로 그려진** 횟수다.
 #     아래 '노출' 참조.
 #
-# 내부 계정(users.role admin·developer)의 쿠폰·제보·길안내·도착은 세지 않는다 — 팀·심사 계정이 눌러 본
+# 내부 계정(users.role admin·developer)의 쿠폰·제보·길안내·도착은 세지 않는다 — 팀이 눌러 본
 # 기록이 사장님 실적으로 보이면 안 된다. rec_shown 은 계정과 이어지지 않아(usage_events 에 user_id 칼럼이
 # 없다) 뺄 수 없다 — 대신 운영 주소 밖(로컬·미리보기)·자동화(e2e) 접속은 웹이 애초에 남기지 않는다.
 #

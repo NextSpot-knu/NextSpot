@@ -28,7 +28,7 @@ sys.path.append(API_DIR)
 load_dotenv(os.path.join(API_DIR, ".env"))
 
 from app.core.config import settings
-from app.core.region import PUBLIC_REGION, apply_region, run_region_scoped
+from app.core.region import PUBLIC_REGION, apply_region
 from app.core.supabase import fetch_all_rows
 from app.services.predict_service import (
     CANONICAL_TYPES,
@@ -94,13 +94,10 @@ def _baseline_predictions(
 
 def _load_facilities(client, region: str = PUBLIC_REGION) -> list[dict]:
     # 학습 모델은 경주 모델이다 — 서울 시설(개발자 전용)의 종류가 활성 종류 목록에 섞이지 않게 공개 지역으로 고정한다.
-    return run_region_scoped(
-        lambda with_region: fetch_all_rows(
-            client, "facilities", "id,type,is_active",
-            # 페이지마다 다른 요청이다 — 유일 키로 정렬하지 않으면 경계에서 시설이 겹치거나 빠진다.
-            apply_filters=lambda query: (apply_region(query, region) if with_region else query).order("id"),
-        ),
-        region=region,
+    return fetch_all_rows(
+        client, "facilities", "id,type,is_active",
+        # 페이지마다 다른 요청이다 — 유일 키로 정렬하지 않으면 경계에서 시설이 겹치거나 빠진다.
+        apply_filters=lambda query: apply_region(query, region).order("id"),
     )
 
 

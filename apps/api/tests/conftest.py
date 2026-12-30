@@ -249,15 +249,13 @@ def make_test_jwt(sub: str, **claims) -> str:
     return jwt.encode(payload, settings.JWT_SECRET, algorithm="HS256")
 
 
-def role_headers(role: str, *, is_anonymous: bool = False, email: str | None = None) -> dict:
+def role_headers(role: str, *, is_anonymous: bool = False) -> dict:
     """그 역할의 테스트 사용자로 요청을 태우는 헤더(역할은 _TEST_ROLES 가 정한다 — DB 대신).
 
-    ``is_anonymous`` 는 JWT 클레임(게스트 세션), ``email`` 은 인증된 이메일(심사용 관리자 판정 등)이다.
+    ``is_anonymous`` 는 JWT 클레임(게스트 세션)이다.
     """
     sub = _ROLE_USER_IDS[role]
-    claims: dict = {"email": email}
-    if is_anonymous:
-        claims["is_anonymous"] = True
+    claims = {"is_anonymous": True} if is_anonymous else {}
     return {"Authorization": f"Bearer {make_test_jwt(sub, **claims)}"}
 
 

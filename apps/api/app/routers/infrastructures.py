@@ -15,9 +15,6 @@ from app.core.rate_limit import check_rate_limit
 from app.core.region import (
     PUBLIC_REGION,
     apply_region,
-    arun_region_scoped,
-    is_missing_region_column,
-    run_region_scoped,
 )
 from app.core.supabase import supabase_client, supabase_admin, fetch_all_rows
 from app.services import reference_snapshot
@@ -181,8 +178,7 @@ class InfrastructureItem(BaseModel):
     # 폐업·표출중단 자동 감지(2차 기획 1위)의 상태 컬럼.
     #
     # ⚠️ 이 응답에서 이 필드는 **구조적으로 False 가 될 수 없다.** 아래 get_infrastructures 는
-    # fetch_active_facilities 로 is_active=true 인 행만 받으므로, 값은 True 이거나
-    # (is_active 컬럼 미배포 → 42703 무필터 폴백일 때) None 뿐이다.
+    # fetch_active_facilities 로 is_active=true 인 행만 받으므로, 값은 늘 True 다.
     #
     # 예전 주석은 "프런트는 값이 False 일 때만 '운영정보 확인 필요' 배지를 표시한다" 고 적었지만
     # 그건 사실이 아니다: 그 배지는 docs/archive/TOURAPI_EXPANSION.md 의 계획일 뿐 구현된 적이
@@ -255,21 +251,6 @@ def _congestion_info(row: dict, *, now: datetime | None = None) -> dict:
     }
 
 
-def _is_missing_is_active_column(exc: Exception) -> bool:
-    """PostgREST undefined_column(42703) 판정 — facilities.is_active 마이그레이션 미적용 상태에서도
-    500 대신 필터 없이 폴백하기 위한 판별.
-
-    실측(2026-07-15, 실 Supabase 프로젝트에 컬럼 미적용 상태로 조회): supabase-py 2.x 는
-    postgrest.exceptions.APIError(code='42703', message='column facilities.is_active does not exist')
-    를 던진다. supabase-py 버전 차이로 .code 속성이 없을 수 있어 메시지 문자열도 보조로 확인한다.
-    """
-    code = getattr(exc, "code", None)
-    if code == "42703":
-        return True
-    message = str(getattr(exc, "message", None) or exc)
-    return "is_active" in message and "does not exist" in message
-
-
 async def fetch_active_facilities(
     client, select: str = "*", *, region: str = PUBLIC_REGION, extra_filters=None
 ) -> list[dict]:
@@ -280,40 +261,17 @@ async def fetch_active_facilities(
 
     ``region`` 기본값은 공개 지역(경주)이다 — 빠뜨려도 서울이 나오는 일은 없다(fail-closed). 서울은
     내부 경로(routers/internal_regions.py · 엔진의 지역 풀)만 명시해서 읽는다.
-
-    42703(컬럼 없음)은 둘로 나눈다:
-      · region 컬럼이 없다(지역 격리 마이그레이션 전) → 경주는 region 필터 없이 다시 읽고, 다른 지역은 [].
-      · is_active 컬럼이 없다 → 종전처럼 is_active 필터 없이 재조회한다(region 필터는 **유지**). 폐업 감지가
-        아직 준비되지 않았을 뿐 서비스 자체는 무중단이어야 한다(오탐보다 무필터 저하가 낫다는 원칙).
-      · 그 밖의 42703 → 그대로 올린다.
     """
     # 페이지 경계 고정: fetch_all_rows 는 offset(range) 페이지를 **서로 다른 HTTP 요청**으로 받는다.
     # 정렬이 없으면 PostgREST 는 순서를 보장하지 않아, 두 요청 사이에 행이 옮겨지면(좌석 방송·일배치
     # upsert 같은 UPDATE) 한 시설은 두 번, 다른 시설은 0번 온다. 유일 키(id)로 전순서를 건다
     # (admin.py model-trust · simulate_peak 와 같은 규칙).
-    def _read(with_region: bool, with_active: bool) -> list[dict]:
-        def _filters(query):
-            if extra_filters is not None:
-                query = extra_filters(query)
-            if with_region:
-                query = apply_region(query, region)
-            if with_active:
-                query = query.eq("is_active", True)
-            return query.order("id")
+    def _filters(query):
+        if extra_filters is not None:
+            query = extra_filters(query)
+        return apply_region(query, region).eq("is_active", True).order("id")
 
-        return fetch_all_rows(client, "facilities", select, apply_filters=_filters)
-
-    def _scoped(with_region: bool) -> list[dict]:
-        try:
-            return _read(with_region, True)
-        except Exception as e:
-            # region 컬럼 부재는 run_region_scoped 가 처리한다 — 여기서 is_active 폴백으로 삼키지 않는다.
-            if is_missing_region_column(e) or not _is_missing_is_active_column(e):
-                raise
-            logger.warning("facilities_is_active_column_missing_fallback", select=select)
-            return _read(with_region, False)
-
-    rows = await arun_region_scoped(_scoped, region=region)
+    rows = await asyncio.to_thread(fetch_all_rows, client, "facilities", select, apply_filters=_filters)
     try:
         # 출처 표는 **페이지네이션**한다. 단발 select 는 PostgREST 캡(1000행)에서 오류 없이 잘려,
         # localdata 출처가 1000건을 넘는 날 임의의 일부 시설이 조용히 'tourapi'/'kakao' 로 되돌아간다.
@@ -797,15 +755,13 @@ async def simulate_peak(admin_claims: dict = Depends(require_role(ROLE_ADMIN))):
         # 위 독스트링이 말하는 "전 시설" 도, 아래 비율 배정(앞 40%/35%/25%)도 그만큼 거짓이 된다.
         # id 로 정렬해 페이지 경계에서 행이 중복·누락되지 않게 한다(전순서 보장).
         # 모의 로그는 공개 congestion_logs 에 쓴다 — 경주 시설만(서울 시설은 DB 트리거도 거부한다).
-        def _read_facilities(with_region: bool) -> list[dict]:
-            return fetch_all_rows(
-                supabase_client,
-                "facilities",
-                "id, name, type, capacity",
-                apply_filters=lambda q: (apply_region(q, PUBLIC_REGION) if with_region else q).order("id"),
-            )
-
-        facilities = await asyncio.to_thread(run_region_scoped, _read_facilities, region=PUBLIC_REGION)
+        facilities = await asyncio.to_thread(
+            fetch_all_rows,
+            supabase_client,
+            "facilities",
+            "id, name, type, capacity",
+            apply_filters=lambda q: apply_region(q, PUBLIC_REGION).order("id"),
+        )
         if not facilities:
             raise HTTPException(status_code=404, detail="시설 목록을 찾을 수 없습니다.")
         

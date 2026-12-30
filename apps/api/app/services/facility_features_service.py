@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from app.core.region import PUBLIC_REGION, apply_region, run_region_scoped
+from app.core.region import PUBLIC_REGION, apply_region
 
 _ATTEMPTS = 3
 
@@ -17,22 +17,18 @@ def merge_facility_features(client, facility_id: str, change: Callable[[dict], N
     ``columns`` 는 같은 쓰기에 함께 넣을 다른 칸이다.
     """
 
-    def _run(with_region: bool) -> dict | None:
-        def _this(query):
-            query = query.eq("id", facility_id)
-            return apply_region(query, PUBLIC_REGION) if with_region else query  # 서울 시설은 없는 시설과 같다
+    def _this(query):
+        return apply_region(query.eq("id", facility_id), PUBLIC_REGION)  # 서울 시설은 없는 시설과 같다
 
-        for _ in range(_ATTEMPTS):
-            rows = _this(client.table("facilities").select("features, updated_at")).limit(1).execute().data
-            if not rows:
-                return None
-            current = rows[0].get("features")
-            features = dict(current) if isinstance(current, dict) else {}
-            change(features)
-            update = _this(client.table("facilities").update({**columns, "features": features}))
-            saved = update.eq("updated_at", rows[0].get("updated_at")).execute().data
-            if saved:
-                return saved[0]
-        raise RuntimeError("facility_features_conflict")
-
-    return run_region_scoped(_run, region=PUBLIC_REGION)
+    for _ in range(_ATTEMPTS):
+        rows = _this(client.table("facilities").select("features, updated_at")).limit(1).execute().data
+        if not rows:
+            return None
+        current = rows[0].get("features")
+        features = dict(current) if isinstance(current, dict) else {}
+        change(features)
+        update = _this(client.table("facilities").update({**columns, "features": features}))
+        saved = update.eq("updated_at", rows[0].get("updated_at")).execute().data
+        if saved:
+            return saved[0]
+    raise RuntimeError("facility_features_conflict")

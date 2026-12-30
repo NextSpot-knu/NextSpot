@@ -18,7 +18,6 @@ from app.core.config import settings
 from app.core.region import (
     PUBLIC_REGION,
     apply_region,
-    arun_region_scoped,
     resolve_request_region,
 )
 from app.core.network_key import network_key_hash
@@ -225,17 +224,14 @@ async def fetch_user(user_id: str):
 async def fetch_facility(facility_id: str, *, region: str = PUBLIC_REGION):
     """시설 1건 — **요청 지역의 시설만**(쿼리 안의 region 필터). 다른 지역 id 는 없는 시설과 같은 404 다.
 
-    기본값은 공개 지역(경주)이다 — 빠뜨려도 서울 시설이 나오지 않는다(fail-closed). region 컬럼이 아직 없는
-    DB(마이그레이션 전)에서는 경주만 필터 없이 다시 읽는다(core/region.run_region_scoped).
+    기본값은 공개 지역(경주)이다 — 빠뜨려도 서울 시설이 나오지 않는다(fail-closed).
     """
 
-    def _read(with_region: bool) -> list[dict]:
+    def _read() -> list[dict]:
         query = supabase_client.table("facilities").select("*").eq("id", facility_id)
-        if with_region:
-            query = apply_region(query, region)
-        return query.execute().data or []
+        return apply_region(query, region).execute().data or []
 
-    rows = await arun_region_scoped(_read, region=region)
+    rows = await asyncio.to_thread(_read)
     if not rows:
         raise HTTPException(status_code=404, detail="시설 정보를 찾을 수 없습니다.")
     return rows[0]
@@ -1052,22 +1048,17 @@ _RECOMMENDATION_WITH_FACILITY = "*, recommended_facility:facilities!recommended_
 _RECOMMENDED_FACILITY_REGION = "recommended_facility.region"
 
 
-def _select_recommendation_in_region(recommendation_id: str, region: str, *, limit: int | None = None):
-    """동기 — 추천 행 1건을 요청 지역 시설 조인으로 읽는다(region 컬럼이 없는 DB 는 경주만 필터 없이)."""
-
-    def _read(with_region: bool) -> list[dict]:
-        query = (
-            supabase_client.table("recommendations")
-            .select(_RECOMMENDATION_WITH_FACILITY)
-            .eq("id", recommendation_id)
-        )
-        if with_region:
-            query = query.eq(_RECOMMENDED_FACILITY_REGION, region)
-        if limit is not None:
-            query = query.limit(limit)
-        return query.execute().data or []
-
-    return _read
+def _select_recommendation_in_region(recommendation_id: str, region: str, *, limit: int | None = None) -> list[dict]:
+    """동기 — 추천 행 1건을 요청 지역 시설 조인으로 읽는다."""
+    query = (
+        supabase_client.table("recommendations")
+        .select(_RECOMMENDATION_WITH_FACILITY)
+        .eq("id", recommendation_id)
+        .eq(_RECOMMENDED_FACILITY_REGION, region)
+    )
+    if limit is not None:
+        query = query.limit(limit)
+    return query.execute().data or []
 
 
 # 설명(explain)의 공개 지역 읽기 — 시설은 **왼쪽** 임베드(region 칸만)다. 시설이 지워진(FK SET NULL) 경주 추천도
@@ -1077,28 +1068,21 @@ _RECOMMENDATION_WITH_FACILITY_REGION_LEFT = "*, recommended_facility:facilities!
 _RECOMMENDATION_SNAPSHOT_REGION = f"recommendation_snapshot->>{RECOMMENDATION_REGION_KEY}"
 
 
-def _select_public_recommendation_for_explain(recommendation_id: str):
-    """동기 — 공개 지역(경주) 설명용 추천 행 1건. region 컬럼이 없는 DB 는 임베드 없이(모든 시설이 경주다)."""
-
-    def _read(with_region: bool) -> list[dict]:
-        query = (
-            supabase_client.table("recommendations")
-            .select(_RECOMMENDATION_WITH_FACILITY_REGION_LEFT if with_region else "*")
-            .eq("id", recommendation_id)
-            .is_(_RECOMMENDATION_SNAPSHOT_REGION, "null")
-        )
-        if with_region:
-            query = query.eq(_RECOMMENDED_FACILITY_REGION, PUBLIC_REGION)
-        rows = query.limit(1).execute().data or []
-        if not with_region:
-            return rows
-        # 왼쪽 임베드라 지역 필터는 행을 빼지 않고 임베드만 비운다 — 시설 id 가 있는데 임베드가 비었으면 다른 지역 시설이다.
-        return [
-            row for row in rows
-            if row.get("recommended_facility_id") is None or row.get("recommended_facility")
-        ]
-
-    return _read
+def _select_public_recommendation_for_explain(recommendation_id: str) -> list[dict]:
+    """동기 — 공개 지역(경주) 설명용 추천 행 1건."""
+    rows = (
+        supabase_client.table("recommendations")
+        .select(_RECOMMENDATION_WITH_FACILITY_REGION_LEFT)
+        .eq("id", recommendation_id)
+        .is_(_RECOMMENDATION_SNAPSHOT_REGION, "null")
+        .eq(_RECOMMENDED_FACILITY_REGION, PUBLIC_REGION)
+        .limit(1).execute().data or []
+    )
+    # 왼쪽 임베드라 지역 필터는 행을 빼지 않고 임베드만 비운다 — 시설 id 가 있는데 임베드가 비었으면 다른 지역 시설이다.
+    return [
+        row for row in rows
+        if row.get("recommended_facility_id") is None or row.get("recommended_facility")
+    ]
 
 
 async def _fetch_owned_recommendation(
@@ -1110,11 +1094,10 @@ async def _fetch_owned_recommendation(
         raise HTTPException(status_code=404, detail="추천을 찾을 수 없습니다.") from None
     if region == PUBLIC_REGION:
         # 경주 — 시설이 지워진 추천도 스냅샷으로 답한다(S3 전 동작). 서울 행은 쿼리가 뺀다.
-        read = _select_public_recommendation_for_explain(recommendation_id)
+        rows = await asyncio.to_thread(_select_public_recommendation_for_explain, recommendation_id)
     else:
         # 내부 지역 — 그 지역 시설에 걸린 추천만(!inner). 시설이 지워진 내부 지역 추천은 설명하지 않는다.
-        read = _select_recommendation_in_region(recommendation_id, region, limit=1)
-    rows = await arun_region_scoped(read, region=region)
+        rows = await asyncio.to_thread(_select_recommendation_in_region, recommendation_id, region, limit=1)
     if not rows:
         raise HTTPException(status_code=404, detail="추천을 찾을 수 없습니다.")
     row = rows[0]
@@ -2000,9 +1983,7 @@ async def resolve_feedback_target(
     except (ValueError, TypeError, AttributeError):
         raise HTTPException(status_code=404, detail="해당 추천 기록을 찾을 수 없습니다.")
 
-    rows = await arun_region_scoped(
-        _select_recommendation_in_region(recommendation_id, region), region=region
-    )
+    rows = await asyncio.to_thread(_select_recommendation_in_region, recommendation_id, region)
     if not rows:
         raise HTTPException(status_code=404, detail="해당 추천 기록을 찾을 수 없습니다.")
 

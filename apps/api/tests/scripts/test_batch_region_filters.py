@@ -1,7 +1,7 @@
 """배치 스크립트는 기본으로 경주 시설만 읽고 쓴다(SEOUL_TESTBED_PLAN S3 · ingest_mapping_design §5).
 
 서울 시설은 개발자 전용이다. 번역·음식 태깅·좌표 교정은 ``--region`` 으로 서울을 **명시**할 때만 서울을 보고,
-학습·품질·관광 수요 평가·심사 계정 시드·Kakao/LOCALDATA/경주 음식점 보강은 경주로 고정이다.
+학습·품질·관광 수요 평가·Kakao/LOCALDATA/경주 음식점 보강은 경주로 고정이다.
 각 테스트는 시설 읽기(·쓰기) 쿼리에 ``region = gyeongju`` 가 걸렸는지, 그리고 서울 행이 결과에 없는지 본다.
 """
 
@@ -183,30 +183,6 @@ def test_train_reads_only_gyeongju_facilities():
     _assert_gyeongju(rec)
 
 
-def test_train_falls_back_when_region_column_is_missing():
-    import scripts.train as mod
-
-    class Missing(Exception):
-        code = "42703"
-        message = "column facilities.region does not exist"
-
-    class NoRegion(RecDB):
-        def table(self, name):
-            query = super().table(name)
-            original = query.eq
-
-            def eq(column, value):
-                if column == "region":
-                    raise Missing(Missing.message)
-                return original(column, value)
-
-            query.eq = eq
-            return query
-
-    rec = NoRegion({"facilities": [GJ]})
-    assert [r["id"] for r in mod._load_facilities(rec)] == ["g-1"]
-
-
 def test_recommendation_quality_never_sends_a_region_header():
     import scripts.recommendation_quality as mod
 
@@ -230,26 +206,6 @@ def test_evaluate_tourism_demand_pins_region(monkeypatch):
     monkeypatch.setattr(mod, "evaluate_tourism_demand_impact", lambda *_a: {})
     asyncio.run(mod.build_report("2026-10-31"))
     assert seen["region"] == PUBLIC_REGION
-
-
-def test_seed_judge_accounts_only_grants_gyeongju_facilities(monkeypatch, capsys):
-    import scripts.seed_judge_accounts as mod
-
-    rec = RecDB({"facility_owners": [], "facilities": [GJ, SEOUL], "role_audit_log": []})
-    inserted = []
-    original_table = rec.table
-
-    def table(name):
-        query = original_table(name)
-        query.insert = lambda payload: inserted.append((name, payload)) or query
-        return query
-
-    rec.table = table
-    monkeypatch.setattr(mod, "supabase_admin", rec)
-    mod._ensure_ownership("u-1", ["s-1", "g-1"])
-    granted = [p["facility_id"] for name, p in inserted if name == "facility_owners"]
-    assert granted == ["g-1"]
-    _assert_gyeongju(rec, "select")
 
 
 def test_ingest_kakao_places_matches_only_gyeongju_rows(monkeypatch):

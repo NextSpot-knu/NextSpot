@@ -55,11 +55,7 @@ class _Query:
         table: str = "",
         journal: list | None = None,
         update_error: Exception | None = None,
-        missing_columns: set | None = None,
     ):
-        # 아직 마이그레이션이 안 된 DB. PostgREST 는 없는 컬럼으로 필터하면 조회 전체를
-        # 거절한다(PGRST204) — 폴백 경로는 그 거절을 실제로 재현해야만 검증된다.
-        self._missing_columns = missing_columns or set()
         self._rows = rows
         self._insert_error = insert_error
         self._update_error = update_error
@@ -182,12 +178,6 @@ class _Query:
         # 실패한 쓰기도 기록한다 — "어디까지 갔다가 멈췄나" 가 곧 복구 가능성이라, 시도 자체가
         # 검증 대상이다.
         self._journal.append((self._table, self._op))
-        for col, _op, _val in self._filters:
-            if col in self._missing_columns:
-                raise RuntimeError(
-                    "{'code': 'PGRST204', 'message': \"column "
-                    f"{self._table}.{col} does not exist\"}}"
-                )
         hits = [r for r in self._rows if self._matches(r)]
         if self._op == "insert":
             if self._insert_error is not None:
@@ -275,8 +265,6 @@ class _MiniSupabase:
         # {테이블명: 예외} — insert/update 를 실패시켜 부분 실패 경로를 검사한다.
         self.insert_errors: dict[str, Exception] = {}
         self.update_errors: dict[str, Exception] = {}
-        # {테이블명: {컬럼명}} — 마이그레이션 미적용 DB 를 흉내 낸다.
-        self.missing_columns: dict[str, set] = {}
         # (테이블, 연산) 실행 순서. 결과 상태로는 못 보는 계약(쓰기 순서)을 여기서 본다.
         self.calls: list[tuple[str, str]] = []
         # public.users 에는 이메일이 없다 — auth.users 쪽을 따로 들고 있는다.
@@ -289,7 +277,6 @@ class _MiniSupabase:
             table=name,
             journal=self.calls,
             update_error=self.update_errors.get(name),
-            missing_columns=self.missing_columns.get(name),
         )
 
     def writes(self, *tables: str) -> list[tuple[str, str]]:
@@ -789,6 +776,7 @@ def pending_request(db):
             "user_id": TARGET_ID,
             "facility_id": FACILITY_ID,
             "status": "pending",
+            "requested_role": "merchant",
             "document_path": "docs/proof.jpg",
             "business_number_last4": "1234",
             "contact": "owner@example.com",
@@ -1079,17 +1067,6 @@ def test_approving_an_admin_request_never_grants_merchant(client, db, pending_re
             f"/api/v1/dev/verification-requests/{REQUEST_ID}/approve", json={}, headers=_headers()
         )
     assert db.tables["users"][1]["role"] == "admin"
-
-
-def test_legacy_request_without_a_role_is_still_a_merchant_request(client, db, pending_request):
-    """컬럼이 없는 DB의 기존 행(필드 없음)은 예전과 똑같이 사업자 승인으로 동작해야 한다."""
-    pending_request.pop("requested_role", None)
-    with _as("developer"), patch.object(dev, "clear_verification_evidence", new=AsyncMock()):
-        res = client.post(
-            f"/api/v1/dev/verification-requests/{REQUEST_ID}/approve", json={}, headers=_headers()
-        )
-    assert res.status_code == 200
-    assert db.tables["users"][1]["role"] == "merchant"
 
 
 def test_developer_is_never_demoted_by_an_approval(client, db, pending_request):
@@ -1406,39 +1383,6 @@ def test_a_reviewer_correction_still_wins_over_the_linked_facility(
     assert res.status_code == 200
     assert res.json()["facility_id"] == OTHER_FACILITY_ID
     assert db.writes("facilities") == []
-
-
-# ── 심사 큐 — requested_role 컬럼이 없는 DB 에서도 살아 있어야 한다 ──────────
-# 마이그레이션(20260902130000)은 사람이 원격 SQL Editor 에 붙여넣는다. 백엔드 배포가 먼저
-# 나가는 순서가 실제로 가능하고, 그때 큐가 500 이면 **사업자 승인도 같이 막힌다**.
-
-
-def test_the_queue_survives_a_missing_requested_role_column(client, db):
-    db.missing_columns["business_verification_requests"] = {"requested_role"}
-    db.tables["business_verification_requests"] = [
-        {"id": REQUEST_ID, "user_id": TARGET_ID, "status": "pending", "facility_id": FACILITY_ID},
-    ]
-    with _as("developer"):
-        res = client.get(
-            "/api/v1/dev/verification-requests?requested_role=merchant", headers=_headers()
-        )
-    assert res.status_code == 200, res.text
-    assert [r["id"] for r in res.json()["items"]] == [REQUEST_ID]
-
-
-def test_the_admin_queue_is_empty_on_a_legacy_schema(client, db):
-    """컬럼이 없으면 관리자 신청은 애초에 접수될 수 없다(account.py 가 503 으로 막는다).
-    그러니 빈 목록이 사실이다 — 사업자 신청을 관리자 큐에 섞어 보여 주면 안 된다."""
-    db.missing_columns["business_verification_requests"] = {"requested_role"}
-    db.tables["business_verification_requests"] = [
-        {"id": REQUEST_ID, "user_id": TARGET_ID, "status": "pending", "facility_id": FACILITY_ID},
-    ]
-    with _as("developer"):
-        res = client.get(
-            "/api/v1/dev/verification-requests?requested_role=admin", headers=_headers()
-        )
-    assert res.status_code == 200
-    assert res.json()["items"] == []
 
 
 # ── 증빙 서명 URL — 심사자가 서류를 볼 수 있어야 대조가 성립한다 ────────────
